@@ -113,7 +113,7 @@ def counter_jam(ch, sensor, *, window, n_seeds, n_decoy_grid, budget, max_tones,
     return {"n_decoys": list(n_decoy_grid), "series": series}
 
 
-def compute(*, M=C.DEFAULT_M, window=120, n_seeds=25, p_d=0.85, p_fa=0.02,
+def compute(*, M=C.DEFAULT_M, window=120, n_seeds=30, p_d=0.85, p_fa=0.02,
             persistence=(None, 1.0, 0.8, 0.6, 0.5, 0.35, 0.2),
             n_decoy_grid=(0, 1, 2, 3, 4), budget=3.0, max_tones=5,
             jam_families=None, **_) -> dict:
@@ -177,7 +177,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=25)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--window", type=int, default=120)
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)

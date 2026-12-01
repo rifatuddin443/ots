@@ -121,7 +121,7 @@ def _jam_hit_rate(cpred: ConformalChannelPredictor, true, observations, effect, 
     return float(np.mean(hits)) if hits else float("nan")
 
 
-def compute(*, M=C.DEFAULT_M, window=140, n_seeds=12, p_d=0.95, p_fa=0.01,
+def compute(*, M=C.DEFAULT_M, window=140, n_seeds=30, p_d=0.95, p_fa=0.01,
             alpha=0.1, gamma=0.03,
             target_grid=(0.6, 0.7, 0.8, 0.9, 0.95)) -> dict:
     ch = ChannelSet.of_size(M)
@@ -256,7 +256,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=12)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)
     jpath = C.RESULTS_DIR / f"{NAME}.json"

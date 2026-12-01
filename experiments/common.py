@@ -62,12 +62,13 @@ def default_specs(M: int = DEFAULT_M, lcg_seed_max: int = 1024) -> list[Hypothes
 
 def make_bank(channels: ChannelSet, window: int, sensor: SensorModel,
               specs: list[HypothesisSpec], *, emission_kind: str = "sensor_aware",
-              stopping: dict | None = None, h0_mode: str = "uniform"):
+              stopping: dict | None = None, h0_mode: str = "uniform",
+              min_clean: int = 0, h0_prior_floor: float = 0.15):
     return build_bank(
         channels, window, sensor, specs,
         emission={"kind": emission_kind},
         stopping=stopping or {"kind": "msprt", "delta": 0.05},
-        h0_mode=h0_mode,
+        h0_mode=h0_mode, min_clean=min_clean, h0_prior_floor=h0_prior_floor,
     )
 
 

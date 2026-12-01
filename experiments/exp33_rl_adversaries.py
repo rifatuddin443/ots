@@ -71,7 +71,7 @@ def _hopper(name: str, ch: ChannelSet, seed: int):
     raise ValueError(name)
 
 
-def compute(*, M=C.DEFAULT_M, window=150, n_seeds=12, budget=3.0, max_tones=4,
+def compute(*, M=C.DEFAULT_M, window=150, n_seeds=30, budget=3.0, max_tones=4,
             p_d=0.95, p_fa=0.01, quick=False, **_) -> dict:
     if quick:
         n_seeds, window = 5, 100
@@ -156,7 +156,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=12)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--quick", action="store_true")
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)

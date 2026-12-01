@@ -87,7 +87,7 @@ def _mean(dicts: list[dict], key: str) -> float:
     return float(np.mean(vals)) if vals else float("nan")
 
 
-def compute(*, M=C.DEFAULT_M, window=160, n_seeds=20, budget=3.0, max_tones=4,
+def compute(*, M=C.DEFAULT_M, window=160, n_seeds=30, budget=3.0, max_tones=4,
             plan="knapsack", sensor="strong", aggr_grid=(0.0, 0.25, 0.5, 0.75, 1.0),
             **_) -> dict:
     ch = ChannelSet.of_size(M)
@@ -172,7 +172,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=20)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--window", type=int, default=160)
     p.add_argument("--sensor", default="strong", choices=list(SENSORS))
     p.add_argument("--plan", default="knapsack", choices=["knapsack", "conformal", "reactive"])

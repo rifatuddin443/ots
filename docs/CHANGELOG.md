@@ -11,6 +11,35 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — Scaling to M = 64/128, full statistics, sensitivity
+
+- **exp36 (scaling).** M = 16 / 64 / 128, 30 seeds, load-matched (P_fa = 0.16/M) and
+  stress (P_fa = 0.01) sensors. Holds: deterministic identification (1.00, faster with M),
+  deterministic and held-out structured prediction (>= 0.83), ACI coverage (~0.90),
+  LFSR denial, CSPRNG denial on Theorem 3's ceiling (denied-fraction version,
+  `fhew.theory.uniform_denied_fraction_ceiling`). Does not hold: first-order Markov
+  hoppers (identification 1.00 -> 0.63, prediction 0.28 -> 0.01 at M = 128).
+  **Safety finding:** at M = 128 the ungated bank names an algebraic family for 7 % of
+  Markov emitters after a two-hop chance match (MSPRT and e-process alike, because the
+  Markov expert's online likelihood lags the true law). New `HypothesisBank(min_clean=n)`
+  evidence gate (also `build_bank` / `make_bank`); n = 3 removes it for ~1 extra hop.
+  Default stays 0, so earlier results are unchanged.
+- **exp37 (headline statistics)** + `fhew/stats.py` (paired bootstrap, Wilcoxon, Holm,
+  Wilson). Paired on identical episodes, >= 30 seeds, Holm across 13 comparisons. All
+  paper-setting claims survive (out-of-bank hard false-ID 0.000 vs 0.208; CSPRNG 0.000 vs
+  0.800; sensor-aware vs naive 0.978 vs 0.600 at P_d = 0.5); held-out top-1 +0.22, ACI vs
+  top-3 +0.23, MHT decoy fix, refit DQN, MLP head all significant. Not significant: in-bank
+  accuracy vs SPRT (tied), proposed vs PPM-C held-out (+0.014), and the bank-vs-SPRT
+  safety gap on the four-family conference bank (0.000 vs 0.033).
+- **exp38 (sensitivity).** ACI alpha x gamma (bound holds in every cell), Fixed-Share
+  share (any nonzero value recovers; zero does not), H_0 prior mass (the default 0.2 is
+  the smallest that keeps out-of-bank hard false-ID at zero).
+- Standalone seed defaults raised to 30 for exp14, 19, 20, 26, 27, 29, 30, 33, 34;
+  `run_all` registers exp35-38 (exp36 opt-in). Paper gains a "Scaling, statistics and
+  sensitivity" subsection. Tests: `tests/test_stats.py`.
+
+---
+
 ## 2026-12-01 — Theory: four stated, proved and checked results
 
 `docs/theory.md` (full proofs) and `docs/paper/ieee/theory_section.tex` (statements and

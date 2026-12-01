@@ -90,7 +90,7 @@ def _identify(stream, scene, ch, cfg, window, seed, *, sorted_stream: bool):
     return run_bank(bank, ep, eval_nexthop=False)
 
 
-def compute(*, M=C.DEFAULT_M, window=120, n_seeds=20, quick=False, **_) -> dict:
+def compute(*, M=C.DEFAULT_M, window=120, n_seeds=30, quick=False, **_) -> dict:
     if quick:
         n_seeds = 6
     ch = ChannelSet.of_size(M)
@@ -200,7 +200,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=20)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--quick", action="store_true")
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)

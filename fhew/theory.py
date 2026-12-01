@@ -161,6 +161,23 @@ def uniform_denial_ceiling(effect, budget: float, *, max_tones: int | None = Non
     return expected_effect(p, x, effect)
 
 
+def uniform_denied_fraction_ceiling(effect, budget: float, deny_threshold: float = 0.5
+                                    ) -> float:
+    """Theorem 3 for the *denied-fraction* metric (``g`` replaced by ``1[g >= thr]``).
+
+    A channel counts as denied once its power reaches the threshold power
+    ``x_i = tau (1 + ln(thr/(1-thr)) / s) / gain_i``; against a uniform next channel the
+    best plan funds the cheapest channels at exactly that power, so the ceiling is
+    ``(# channels affordable) / M_eff``.
+    """
+    thr = float(deny_threshold)
+    x = effect.tau * (1.0 + math.log(thr / (1.0 - thr)) / effect.sharpness) / effect.gain
+    eff = effect.channels.effective_indices()
+    xs = np.sort(x[eff])
+    k = int(np.searchsorted(np.cumsum(xs), float(budget) + 1e-12, side="right"))
+    return float(k / len(eff))
+
+
 # ------------------------------------------------------------- Proposition 4
 def kl_bernoulli(p: float, q: float) -> float:
     p = min(max(p, 1e-15), 1 - 1e-15)
