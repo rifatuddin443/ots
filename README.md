@@ -581,6 +581,37 @@ python -m experiments.exp34_emitter_sorting
 python -m scripts.run_all --only exp30 exp31 exp32 exp33 exp34
 ```
 
+## Inverse game: recover the adversary's latent utility from its play (`exp40`)
+
+Identifying the *learning rule* says how the emitter updates; the inverse game recovers
+*what it is optimising* (`fhew/inverse_game.py`). The emitter plays an entropy-regularised
+best response to a latent utility weighting jam-avoidance, throughput / stickiness and a
+reconnaissance preference; from its observed hops alone those weights are recovered, with
+a finite-sample guarantee.
+
+- **Convex recovery, consistent.** The quantal-response MLE is multinomial logistic
+  regression in the weights (globally optimal); the recovery error falls like `1/sqrt(n)`
+  in the number of observed slots.
+- **Finite-sample guarantee (Proposition 6, `docs/theory.md`).** A Rademacher + McDiarmid
+  bound certifies that a utility recovered from `n` slots predicts future play to within
+  `2 R B / (tau sqrt(n)) + ...`; the held-out log-loss gap stays under the bound at every
+  `n` in `exp40`, both shrinking like `1/sqrt(n)`.
+- **Monotone inverse VI (SDP / LMI).** With a quadratic channel-interaction term the play
+  solves a variational inequality whose operator must be monotone (`Q` PSD -- an LMI) for
+  the inverse problem to be well-posed; `recover_monotone_ivi` solves the residual SDP by
+  projected gradient onto the PSD cone (no external solver) and recovers a monotone game
+  (eigmin `Q >= 0`) that reproduces held-out play to ~0.002.
+- **Receding-horizon Tikhonov** tracks a *drifting* objective: when the adversary switches
+  mid-engagement from jam-averse to sticky, the sliding-window estimator follows the change.
+- **Identifiability note.** A feature constant across channels is a softmax constant and its
+  weight is unrecoverable (the emitter uses a non-uniform reconnaissance prior); collinear
+  features are jointly but not individually identified -- prediction is unaffected, which is
+  why the guarantee is on held-out log-loss.
+
+```bash
+python -m experiments.exp40_inverse_game   # recovery consistency, Rademacher, drift, monotone IVI
+```
+
 ## Learning-rule identification: put the learner in the bank (`exp39`)
 
 The identification bank is extended from *oblivious* generators to *adaptive* emitters
@@ -741,8 +772,10 @@ fhew/
   stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
   learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
                      replayed from the jam log, in the same bank — thesis headline
+  inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
+                     monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp39 + shared style/harness
+experiments/         exp1..exp40 + shared style/harness
 scripts/run_all.py   run everything (RL/DL exp28-exp34 and scaling exp36 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
@@ -768,6 +801,7 @@ tests/test_theory.py              11 numerical checks of the four theoretical re
 tests/test_grounding.py            4 tests for the RFUAV grounding
 tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
 tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
+tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
 ```
 
 ## Design rules that keep it reuse-ready (paper §12)

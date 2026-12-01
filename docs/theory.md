@@ -291,6 +291,58 @@ in both. The Fisher-information formula is zero on a flat loss sequence and posi
 exciting one.
 
 
+## Proposition 6 (inverse-game utility recovery with a finite-sample guarantee)
+
+**Setting** (`fhew/inverse_game.py`). The emitter faces per-slot per-channel features
+`Phi_t in R^{M x d}` (minus sensed jam exposure, stickiness to its last channel, a
+reconnaissance preference) and plays the entropy-regularised best response to the latent
+utility `U_theta(p) = <theta, Phi_t^T p> + tau H(p)`, i.e. the quantal response
+`p_t = softmax(Phi_t theta / tau)`, `theta >= 0`. We observe the realised hops on clean
+slots and recover `theta`.
+
+**Proposition 6 (recovery is a convex MLE with a Rademacher guarantee).** The negative
+log-likelihood `(1/n) sum_t [logsumexp(Phi_t theta/tau) - (Phi_t theta/tau)(c_t)]` is convex
+in `theta`, so `recover_qre_mle` is globally optimal. Let `R = max_t ||Phi_t||_{2,inf}` be the
+feature radius and `B` a bound on `||theta||`. With probability `1 - delta` over the `n`
+clean slots, for every `theta` in the ball,
+
+```
+E[ -log p_theta(c | Phi) ]  <=  (1/n) sum_t -log p_theta(c_t | Phi_t)
+                                + 2 (R B / tau) / sqrt(n)  +  (R B / tau + log M) sqrt( ln(1/delta) / (2n) ).
+```
+
+*Proof.* Convexity is that of multinomial logistic regression (the log-partition is convex
+and the linear term is affine in `theta`). For the bound, the per-slot loss
+`l_theta(Phi, c) = logsumexp(Phi theta/tau) - (Phi theta/tau)(c)` is `(1/tau)`-Lipschitz in the
+score vector `Phi theta` and bounded in `[0, R B/tau + log M]`. The standard symmetrisation
++ Talagrand contraction bound gives, for the linear score class `{x -> <theta,x> : ||theta|| <= B}`
+with features of norm `<= R`, empirical Rademacher complexity `<= R B / sqrt(n)`; contraction
+passes the Lipschitz loss through at factor `1/tau`, and McDiarmid on the bounded loss adds
+the confidence term. ∎
+
+**Identifiability.** `theta_k` is identifiable only if feature `k` *varies across channels*
+on the observed slots: a feature constant across channels is an additive constant in the
+softmax and cancels (so a flat reconnaissance prior leaves its weight unrecoverable; the
+emitter uses a non-uniform prior in exp40). Collinear features (e.g. a jammer that makes
+"avoid" track "stickiness") are jointly but not individually identifiable; prediction is
+unaffected, which is why the guarantee is on held-out log-loss.
+
+**Monotone inverse VI (the equilibrium form).** With a quadratic interaction
+`U_theta(p) = <theta, Phi^T p> - 1/2 p^T Q p + tau H(p)` the play solves a variational
+inequality with operator `F(p) = -Phi theta + Q p + tau(1 + log p)`; `F` is monotone (the VI
+has a unique solution, so the inverse problem is well-posed) iff `Q + tau diag(1/p) ⪰ 0`,
+for which `Q ⪰ 0` is sufficient -- a linear matrix inequality. `recover_monotone_ivi`
+minimises the VI residual subject to the LMI by projected gradient onto the PSD cone, a
+self-contained SDP; the recovered game is monotone (`eigmin(Q) >= 0`) and its forward VI
+reproduces held-out play (exp40, panel D).
+
+*Check (exp40).* The MLE error falls like `1/sqrt(n)` (panel A); the held-out log-loss gap
+stays below the bound at every `n` with both shrinking like `1/sqrt(n)` (panel B); the
+receding-horizon Tikhonov estimator tracks an objective that switches from jam-averse to
+sticky mid-engagement (panel C); the monotone-IVI SDP recovers a PSD interaction predicting
+held-out play to `~0.002` (panel D).
+
+
 ## References
 
 - I. Gibbs and E. Candès, "Adaptive conformal inference under distribution shift," NeurIPS 2021.
@@ -301,3 +353,6 @@ exciting one.
 - J. E. Cohen, J. H. B. Kemperman and Gh. Zbăganu, *Comparisons of Stochastic Matrices*, Birkhäuser 1998 (strong data processing, `η_KL ≤ η_TV`).
 - T. L. Lai, "Asymptotic optimality of invariant sequential probability ratio tests," Ann. Statist. 1981.
 - A. Wald, *Sequential Analysis*, 1947.
+- P. Mertikopoulos and Z. Zhou, "Learning in games with continuous action sets and unknown payoff functions," Math. Programming 2019 (monotone games / VIs).
+- M. Mohri, A. Rostamizadeh and A. Talwalkar, *Foundations of Machine Learning*, 2nd ed. 2018 (Rademacher complexity, contraction).
+- J. Bertsekas and others on Tikhonov-regularised variational inequalities; receding-horizon estimation.

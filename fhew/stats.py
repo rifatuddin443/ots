@@ -21,6 +21,8 @@ from fhew.metrics import bootstrap_ci
 
 def mean_ci(values, alpha: float = 0.05, n_boot: int = 4000, seed: int = 0) -> dict:
     v = np.asarray(values, dtype=float)
+    if v.size == 0:
+        return {"mean": float("nan"), "ci": [float("nan"), float("nan")], "n": 0}
     lo, hi = bootstrap_ci(v, n_boot=n_boot, alpha=alpha, seed=seed)
     return {"mean": float(v.mean()), "ci": [float(lo), float(hi)], "n": int(v.size)}
 

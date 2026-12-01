@@ -11,6 +11,25 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — Inverse game: recover the adversary's latent utility (B8)
+
+- `fhew/inverse_game.py` — a `QuantalResponseEmitter` that plays the entropy-regularised
+  best response to a latent utility (jam-avoidance, stickiness, reconnaissance preference);
+  `recover_qre_mle` (convex multinomial-logistic recovery), `recover_monotone_ivi`
+  (monotone inverse variational inequality with the LMI `Q >= 0`, solved by PSD-cone
+  projected-gradient SDP), `recover_receding_horizon` (sliding-window Tikhonov for a
+  drifting objective), and `rademacher_bound` (the finite-sample generalisation guarantee).
+- **exp40.** MLE recovery is consistent (error ~ 1/sqrt(n)); the held-out log-loss gap
+  stays under the Rademacher bound at every n (both ~ 1/sqrt(n)); the receding-horizon
+  estimator tracks an objective that switches jam-averse -> sticky mid-engagement; the
+  monotone-IVI SDP recovers a PSD interaction predicting held-out play to ~0.002.
+- **Proposition 6** (`docs/theory.md`): the recovery is a convex MLE with a Rademacher +
+  McDiarmid guarantee; the monotone-IVI LMI makes the equilibrium inverse well-posed; the
+  identifiability note (flat features unrecoverable, collinear jointly-only).
+- Tests: `tests/test_inverse_game.py` (7). run_all registers exp40 (opt-in); README + theory.
+
+---
+
 ## 2026-12-01 — Learning-rule identification: put the learner in the bank
 
 - `fhew/learners.py` — replayable learner models (EXP3, Exp3-IX, epsilon-greedy
