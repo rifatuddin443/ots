@@ -11,6 +11,32 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — Grounding: simulator ranges calibrated from RFUAV
+
+The thesis claimed "calibrated against public data" while every `GROUNDING` entry was
+`assumed`. Now:
+
+- `data/rfuav_table4.csv` + `data/rfuav_table4.source.json` — RFUAV (Shi et al.,
+  arXiv:2503.09033) Table 4, the dataset authors' per-model measurements of the FHSS
+  control link for all 37 drone / controller models (hop bandwidth, hop duration,
+  "duty cycle", pattern period, capture SNR, centre frequency), vendored with
+  provenance. The raw IQ packs (RAR5, 1.2-15 GB each) were not re-processed here.
+- `fhew/grounding.py` — recomputes every grounded range from the table: dwell
+  (FHSDT) 0.25-10.73 ms (median 1.45); hop rate 30-538 Hz (median 130) under both
+  readings of the ambiguous FHSDC column (one model has FHSDC < FHSDT); non-overlapping
+  hop channels 2-31 (median 17 -- M = 16 is typical); hop-pattern period 1-31 hops
+  (median 7; 7 models aperiodic); capture SNR 10-48 dB. P_d / P_fa are **derived**
+  (energy-detector ROC at RFUAV time-bandwidth products over RFUAV's -20..+20 dB
+  benchmark sweep: P_d = 0.5 at -12.5 dB, 0.9 at -10.5 dB for P_fa = 0.01).
+- `fhew/datagen.py` — `GROUNDING` now carries `calibrated:RFUAV` / `derived:RFUAV`
+  entries recomputed at import; window, LFSR length and weak-seed keyspace stay
+  `assumed`; `grounding_report()` lists all three groups.
+- `scripts/grounding_table.py` writes `docs/paper/ieee/table_grounding.tex` (now in the
+  paper's Experimental Setup, with the RFUAV citation) and `docs/grounding.md`.
+- Tests: `tests/test_grounding.py`.
+
+---
+
 ## 2026-12-01 — DL/RL components, part 4: neural-expert experiment, run_all + README
 
 - **exp30** (encoder ablation + the network in the mixture). Same pretraining budget

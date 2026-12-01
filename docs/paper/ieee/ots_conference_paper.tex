@@ -287,7 +287,13 @@ underlying allocator.
 \label{sec:setup}
 %=======================================================================
 All experiments are simulation-only with $M=16$, fixed seeds, and figures
-regenerated from saved JSON. Table~\ref{tab:gens} lists the generator library.
+regenerated from saved JSON. Where public data exists the simulator's ranges are
+grounded in the RFUAV drone-RF dataset~\cite{rfuav} (Table~\ref{tab:grounding}):
+its 37 controller models hop at 30--540\,Hz with 0.25--10.7\,ms dwells over
+2--31 non-overlapping channels (median 17, so $M=16$ is typical), and their hop
+patterns repeat within about 1--31 hops; detection rates are derived from an
+energy-detector ROC at RFUAV's time-bandwidth products, and the remaining
+reconnaissance ranges are marked as assumed. Table~\ref{tab:gens} lists the generator library.
 Three ``held-out'' families (lagged Fibonacci, quadratic congruential, sine map)
 have \emph{no} dedicated expert and test prediction generalisation; a keyed
 SHA-256 CSPRNG is the unpredictable control. We sweep four sensor operating
@@ -311,6 +317,8 @@ the whole window. Prediction: an online first-order Markov counter, online
 PPM-C (orders $0$--$4$), and a two-layer, $128$-unit LSTM trained offline on
 $18{,}000$ sequences of the six in-bank families at the test sensor (input:
 per-slot detection mask; label: true next channel).
+
+\input{table_grounding}
 
 \begin{table}[t]
 \centering
@@ -661,6 +669,8 @@ switch tracker.
 
 %=======================================================================
 \begin{thebibliography}{00}
+\bibitem{rfuav} R. Shi \emph{et al.}, ``RFUAV: A benchmark dataset for unmanned
+aerial vehicle detection and identification,'' arXiv:2503.09033, 2025.
 \bibitem{li2020lstm} G. Li \emph{et al.}, ``LSTM-based frequency hopping
 sequence prediction,'' in \emph{Proc. WCSP}, 2020.
 \bibitem{li2021china} G. Li \emph{et al.}, ``Frequency-hopping frequency
