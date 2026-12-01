@@ -852,6 +852,23 @@ class AlgebraicLFSRHypothesis(Hypothesis):
             self._clean[self.t - 1] = int(channel)
             if not self._recovered:
                 self._try_recover()
+        self._sync_predict()
+
+    def _sync_predict(self) -> None:
+        """Report the predictive the next ``step`` will actually score with.
+
+        Recovery happens inside ``observe_clean``, after this slot's ``step`` already
+        reported a uniform next-hop; without this sync the expert would score the next
+        slot with the recovered point mass while the mixture still read uniform from it
+        -- a one-slot mismatch between the likelihood an expert is weighted by and the
+        prediction it reports (the consistency Theorem 2 in docs/theory.md requires).
+        """
+        if self._recovered:
+            pred = np.zeros(self.M)
+            pred[self._channel_at(self.t)] = 1.0
+            self._last_predict = pred
+        else:
+            self._last_predict = self.channels.uniform()
 
     def _try_recover(self) -> None:
         run = _longest_clean_run(self._clean)
@@ -1478,6 +1495,10 @@ class AdaptiveBMHypothesis(AlgebraicLFSRHypothesis):
         self._misses = 0
 
     def observe_clean(self, channel: int | None) -> None:
+        self._observe_clean(channel)
+        self._sync_predict()
+
+    def _observe_clean(self, channel: int | None) -> None:
         slot = self.t - 1
         if channel is None:
             self._run = []
@@ -2068,10 +2089,16 @@ class FixedShareMixture(Expert):
     def update(self, obs: Observation) -> float:
         log_e = self.emission.log_emission(obs)
         clean = self._clean_channel(obs)
-        lls = np.empty(self.n, dtype=np.float64)
+        # Score every expert by the forecast it *reported* for this slot (the one the
+        # mixture's own prediction was built from): ll_k = log sum_s p_k(s) e_t(s).
+        # This is the prequential score Fixed-Share's regret bound is stated for
+        # (docs/theory.md, Theorem 2), and it holds for any expert -- including ones
+        # that update internal state in observe_clean and so score a slot with a
+        # predictive they never reported.
+        m = float(np.max(log_e))
+        lls = np.log(np.maximum(self._next_hops @ np.exp(log_e - m), 1e-300)) + m
         for k, h in enumerate(self.experts):
-            res = h.step(log_e)
-            lls[k] = res.loglik
+            h.step(log_e)
             observe_clean = getattr(h, "observe_clean", None)
             if observe_clean is not None:
                 observe_clean(clean)

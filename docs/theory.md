@@ -1,0 +1,258 @@
+# Theoretical guarantees
+
+Four results that turn demonstrated behaviour into stated, checkable guarantees. Each is
+stated for the system **as implemented** (the code paths are named), each has a
+computable counterpart in `fhew/theory.py`, and each is checked episode by episode in
+`experiments/exp35_theory_checks.py` (Propositions 1–3) and
+`experiments/exp21_identification_converse.py` (Proposition 4).
+
+Notation. Channels `C`, `|C| = M`; slots `t = 1..T`; true hop `c_t`; detection set
+`D_t ⊆ C`; detection-level sensor with detection probability `P_d` and independent
+per-channel false-alarm probability `P_fa` (`P_d > P_fa`). A slot is **clean** if
+`|D_t| = 1`; its observed label is the single detection `ĉ_t`. `S` is the set of clean
+slots, `S_T = S ∩ {1..T}`. The reduced emission is `e_t(s) = r_d = P_d/P_fa` if `s ∈ D_t`
+and `r_u = (1-P_d)/(1-P_fa)` otherwise.
+
+---
+
+## Proposition 1 (conformal → denial transfer)
+
+**Setting** (`fhew/conformal.py`). At slot `t` the system forms a set `S_t ⊆ C` for slot
+`t+1`: the whole of `C` if `α_t ≤ 0`, otherwise the smallest top-ranked set of the
+predictive with mass `≥ 1 − α_t`. Feedback is **erasure feedback with observed
+labels**: if slot `t+1` is clean, `err_t = 1[ĉ_{t+1} ∉ S_t]` and
+`α_{t+1} = min(α_t + γ(α − err_t), 1)`; otherwise `α_t` is held. The jam plan funds
+every channel of `S_t` to its crossing cost `c_i` (`jam_set_from_conformal`), so a funded
+channel's effect is `g(c_i) ≥ g* > 1/2`; the plan is *feasible* at `t` if
+`Σ_{i∈S_t} c_i ≤ B`. `D_{t+1} = 1[g(power_t(c_{t+1})) ≥ 1/2]` is the realised denial.
+
+**Proposition 1.** For every hop sequence — including one chosen adaptively by a
+reactive adversary — and every sensor outcome, with `n = |S_T|` calibration steps,
+
+```
+(1/n) Σ_{t+1 ∈ S_T} D_{t+1}  ≥  1 − α − (α_1 + γ)/(γ n) − m_T/n − f_T/n,
+```
+
+where `m_T` counts clean slots whose single detection is a false alarm
+(`ĉ_{t+1} ≠ c_{t+1}`) and `f_T` counts clean slots following an infeasible plan. Moreover
+`E[m_T | n] = ε n` with
+
+```
+ε = (1−P_d)(M−1)P_fa(1−P_fa)^{M−2} / [P_d(1−P_fa)^{M−1} + (1−P_d)(M−1)P_fa(1−P_fa)^{M−2}].
+```
+
+*Proof.* (i) **`α_t ∈ [−γ, 1]`.** It starts at `α ∈ (0,1)`. The upper clip keeps it `≤ 1`.
+If `α_t ∈ (0, γ(1−α))` a miss lowers it by `γ(1−α)` to `≥ −γ(1−α) ≥ −γ`. If `α_t ≤ 0`,
+`S_t = C` cannot miss, so `err_t = 0` and it rises. (ii) **Telescoping.** Over the `n`
+calibration steps, `α_{T+1} − α_1 = γ Σ (α − err_t) + Σ κ_t`, where `κ_t ≤ 0` are the
+upper-clip corrections. Hence
+`Σ err_t ≤ nα + (α_1 − α_{T+1})/γ ≤ nα + (α_1 + γ)/γ`. (iii) **Coupling.** On a clean slot
+`t+1`, `1 − D_{t+1} ≤ err_t + 1[ĉ_{t+1} ≠ c_{t+1}] + 1[plan t infeasible]`: if the plan is
+feasible and `c_{t+1} ∈ S_t`, the hop's channel is funded to `c_i`, so `D_{t+1} = 1`; if
+`c_{t+1} ∉ S_t` then either the observed label is correct and `err_t = 1`, or it is a false
+alarm. Summing over `S_T` and dividing by `n` gives the bound. (iv) **ε.** A clean slot
+either detects the true hop and nothing else (`P_d(1−P_fa)^{M−1}`) or misses it and
+false-alarms on exactly one of the other `M−1` channels; the sensor's randomness at slot
+`t+1` is independent of the past and of `S_t`, so the mislabel indicators are i.i.d.
+Bernoulli(`ε`) given cleanliness. ∎
+
+**Corollary 1 (the erasure-feedback caveat, made explicit).** The guarantee is on the
+clean sub-stream and holds for *every* sequence. It transfers to the full stream only if
+erasures are not anti-correlated with misses. (a) If cleanliness of slot `t+1` is
+independent of `(S_t, c_{t+1})` given the past with probability `π` — true for the
+modelled sensor, where `π = P_d(1−P_fa)^{M−1} + (1−P_d)(M−1)P_fa(1−P_fa)^{M−2}` — then the
+expected full-stream miss rate (with exact labels) is at most `α + (α_1+γ)/(γπT)`. (b) In
+a stationary regime where covered and uncovered hops are clean with probabilities `π_1`
+and `π_0`, a clean-stream miss rate `α` corresponds to a full-stream miss rate
+`απ_1 / (απ_1 + (1−α)π_0)`, which is `≤ α` iff `π_0 ≥ π_1`. An adversary that can make
+uncovered hops systematically harder to see — selective deception, emission control
+timed to the jam — breaks the transfer (in the limit `π_0 → 0` every observed slot is
+covered while every hop escapes). Look-through blanking that blinds the sensor on jammed
+channels has the opposite sign (`π_1 < π_0`) and is conservative. (c) Feasibility is a
+budget condition, not a statistical one: `f_T` is zero whenever `B ≥ Σ_i c_i`.
+
+*Check (exp35, panel A).* 30 episodes × 5 emitters (incl. a reactive evader) × 2 sensors ×
+2 budgets × 2 levels: the deterministic inequality holds in **100 %** of episodes. With
+an ample budget at `α = 0.1` the clean-stream denial is 0.90–0.99 against bounds of
+0.80–0.87, and the full-stream denial matches it (the modelled sensor satisfies (a)).
+With a 3-tone budget the infeasibility term dominates, as it should.
+
+---
+
+## Theorem 2 (Fixed-Share regret on the erasure stream)
+
+**Setting** (`fhew/experts.py`, `FixedShareMixture`). `N` experts report predictives
+`p_{i,t}` for slot `t`; the mixture predicts `p̂_t = Σ_i w_t(i) p_{i,t}`. After the slot it
+scores each expert by the *reported* forecast, `ℓ_t(i) = log Σ_s p_{i,t}(s) e_t(s)`, and
+updates `v(i) ∝ w_t(i) e^{η ℓ_t(i)}`, `w_{t+1} = (1−α_s) v + α_s/N` (share `α_s`, rate `η`).
+
+**The gap.** The textbook tracking bound (Herbster & Warmuth) controls the mixture's
+log-loss on the *true* sequence `c_{1:T}`. A passive node never sees that sequence, and
+the mixture is not driven by it: its weights move on the observation likelihoods. So the
+textbook bound is not licensed for what the system optimises, and it does fail in
+practice (exp35: 30–47 % of LFSR episodes at the strong / typical sensors).
+
+**Theorem 2.** Let `δ = (1−P_d)P_fa / (P_d − P_fa)` and `Λ = log(r_d / r_u)`. For
+`0 < η ≤ 1`, every observation sequence, and every comparator expert path `i_1..i_T` with
+`k` switches,
+
+```
+Σ_{t∈S_T} −log(p̂_t(ĉ_t) + δ)  ≤  Σ_{t∈S_T} −log(p_{i_t,t}(ĉ_t) + δ)  +  Λ |M_T|
+                                  + (1/η)[ log N + k log(N/α_s) + (T−1−k) log(1/(1−α_s)) ],
+```
+
+where `M_T` is the set of slots with two or more detections. Slots with no detection
+contribute nothing. A data-dependent version replaces `Λ|M_T|` by
+`Σ_{t∈M_T} [ℓ̃_t(i_t) − ℓ̃_t(mix)]` with `ℓ̃` the observation log-loss.
+
+*Proof.* (i) **The mixture is a tempered Bayesian mixture over expert paths.** With
+`P_{i,t} = Σ_s p_{i,t}(s) e_t(s)` (proportional to the expert's predictive probability of
+the observation `o_t`; the factor common to all experts cancels), the weight recursion
+is the forward algorithm of a hidden Markov model over the identity of the active expert,
+with transition `(1−α_s)I + (α_s/N)11ᵀ` and emissions `P_{i,t}^η`. The prior probability
+of a path with `k` switches is at least `(1/N)(α_s/N)^k (1−α_s)^{T−1−k}`. (ii)
+**Concavity.** For `η ≤ 1`, `x ↦ x^η` is concave, so
+`−log Σ_i w(i) P_i ≤ −(1/η) log Σ_i w(i) P_i^η`. Summing over `t`, the right side
+telescopes into `−(1/η)` times the log of the tempered marginal likelihood, which is at
+least `η Σ_t log P_{i_t,t} + log prior(path)`. Hence the observation log-loss of the
+mixture is at most that of the comparator plus `(1/η)(−log prior(path))`. (iii)
+**Splitting by slot type.** On an empty slot `e_t ≡ r_u`, so every `P_{i,t}` and
+`P_{mix,t}` equal `r_u`: no regret. On a clean slot detecting `c`,
+`P_t = r_u + (r_d − r_u)p(c) = (r_d − r_u)(p(c) + δ)`, so the observation log-loss is
+`−log(p(c)+δ)` plus a constant common to all predictives. On a slot with `≥ 2`
+detections, `P_t = r_u + (r_d − r_u) p(D_t) ∈ [r_u, r_d]`, so two predictives' losses
+differ by at most `Λ`. Moving the multi-detection terms to the right-hand side gives the
+theorem. ∎
+
+**Remarks.** (1) If `P_fa = 0` or `P_d = 1`, `δ = 0` and every clean label is the true hop
+(`P_fa = 0`), so the bound is on the true clean-slot log-loss and `M_T = ∅`. (2) The
+smoothing `δ` is the price of false alarms: a clean slot can be a phantom, so the
+observation likelihood never lets a predictive's loss exceed `−log δ`. (3) The regret
+term still grows with the full horizon `T` (switches happen on unobserved slots too),
+while the loss is summed over `|S_T| ≈ πT` slots — erasure dilutes the per-observed-slot
+guarantee by `1/π`. (4) **Consistency is required.** The bound is for experts scored by
+the forecast they reported. Building the check exposed one expert (Berlekamp–Massey,
+also the LCG cryptanalysis expert) that recovered its register inside `observe_clean`
+and then scored the next slot with a prediction it had not reported; the theorem failed
+on 1 in 30 LFSR episodes. The mixture now scores every expert by its reported forecast,
+and the BM experts report the recovered prediction immediately — after which the bound
+holds on every episode.
+
+*Check (exp35, panel B).* Light Fixed-Share predictor (`η = 1`, `α_s = 0.02`), 6 hopper
+families × 3 sensors × 30 episodes: the corrected bound (minimised over all comparator
+paths by dynamic programming) holds in **100 %** of episodes in both the data-dependent
+and worst-case-`Λ` forms; the textbook bound on the true sequence fails in up to 47 %.
+
+---
+
+## Theorem 3 (predictability-boundary converse)
+
+**Setting** (`fhew/generators.py`, `CSPRNGGenerator`). The keyed hopper emits
+`c_t = F_K(t) mod M` with `F_K(t)` the first 64 bits of `SHA-256(K ‖ t)`, `K` a uniformly
+random `λ`-bit key unknown to the jammer. Model `K ↦ SHA-256(K ‖ ·)` as a pseudorandom
+function (PRF) with distinguishing advantage `Adv^prf(λ, q)` against `q`-query
+polynomial-time adversaries. A jammer is any polynomial-time procedure that, at each
+slot, chooses a power vector `x_t` with `Σ_i x_{t,i} ≤ B` from anything it has observed —
+even the perfect past channel sequence.
+
+**Theorem 3.** Let `G* = max_{x: Σx_i ≤ B} (1/M) Σ_i g(x_i)` (computable exactly; it is the
+plan the allocator plays at `κ = 0`). For every such jammer and horizon `T`,
+
+```
+E[ (1/T) Σ_t g(x_t(c_t)) ]  ≤  G* + Adv^prf(λ, T) + M/2^64,
+```
+
+and likewise every next-channel predictor has `P[top-1 correct] ≤ 1/M + Adv^prf + M/2^64`.
+
+*Proof.* Replace `F_K` by a truly random function `R`. The inputs `t = 1..T` are distinct,
+so `R(t)` are i.i.d. uniform 64-bit strings, independent of everything the jammer saw
+before slot `t`; reducing mod `M` gives a channel whose law is within total-variation
+`M/2^64` of uniform (exactly uniform when `M` is a power of two). Hence, conditional on
+the past, `E[g(x_t(c_t))] ≤ (1/M)Σ_i g(x_{t,i}) + M/2^64 ≤ G* + M/2^64`, and averaging over
+`t` gives the bound for `R`. Now suppose the bound failed for `F_K` by more than
+`Adv^prf(λ, T)`. A distinguisher with oracle access to `F_K` or `R` simulates the whole
+engagement (computing `c_t` from its oracle at the counter values, running the jammer,
+evaluating `g`) and outputs the realised average denial, a `[0,1]` statistic. Its
+expectations under the two oracles differ by more than `Adv^prf(λ, T)`, a contradiction.
+Top-1 accuracy is the special case `g(x) = 1[x > 0]`, `B` = one channel. ∎
+
+**Consequences.** (1) Against a keyed CSPRNG, no history-dependent strategy beats the best
+*history-independent* one: the barrage-like allocation of `G*`. The system's behaviour as
+`κ → 0` — its predictive flattens and the knapsack spreads the budget — is therefore
+optimal, not a failure; the remaining lever is reconnaissance that shrinks the effective
+channel set (which shrinks `M` in `G*`), or reactive jamming when the dwell exceeds the
+reaction latency (which reads the *current* hop and is outside this theorem's model). (2)
+For a truly random hopper the bound holds with `Adv^prf = 0`: information-theoretic, not
+computational.
+
+*Check (exp35, panel C).* `M = 16` and `M = 64`, 30 episodes: top-1 of three predictors
+lies within 95 % CIs that contain `1/M`; the OTS knapsack and conformal jammers deny
+0.167 [0.159, 0.176] vs `G* = 0.172` at `M = 16` and 0.0435 [0.039, 0.048] vs
+`G* = 0.0433` at `M = 64` — the ceiling lies inside the CI, as the theorem predicts.
+
+---
+
+## Proposition 4 (identification converse) and its achievability
+
+**Setting.** `P`: a first-order Markov hopper with transition matrix `T`; `Q`: a uniform
+i.i.d. hopper (whose correct answer is *unknown*; a keyed CSPRNG is computationally
+indistinguishable from it). Both are observed through the detection-level sensor. An
+identifier is a stopping time `τ` and a decision; it is `δ`-correct if it errs with
+probability at most `δ` under both `P` and `Q`.
+
+**Lemma (sensor contraction).** Let `W(D | c)` be the detection-level sensor channel. For
+any two hops `c ≠ c'`, `W(·|c)` and `W(·|c')` differ only in the indicators of `c` and `c'`
+(every other channel false-alarms identically): under `c` they are independent
+`Bernoulli(P_d)` and `Bernoulli(P_fa)`, under `c'` the reverse. Their total-variation
+distance is therefore `P_d − P_fa`, which is the Dobrushin coefficient `η_TV(W)`. By the
+strong data-processing inequality (`η_KL ≤ η_TV`; Cohen, Kemperman and Zbăganu 1998), for
+any two predictives `π, π'` of the next hop,
+`KL(πW ‖ π'W) ≤ (P_d − P_fa) · KL(π ‖ π')`. (A missed hop is not a pure erasure here --
+the true channel never false-alarms, so its *absence* carries a little information --
+which is why the constant is the Dobrushin coefficient rather than `P_d` alone.)
+
+**Proposition 4.** Every `δ`-correct identifier satisfies
+
+```
+E_P[τ]  ≥  kl(1−δ, δ) / D_max,     D_max = (P_d − P_fa) · max_s KL(T_s ‖ uniform)
+                                          = (P_d − P_fa)(log M − min_s H(T_s)),
+```
+
+with `kl` the binary relative entropy (`kl(1−δ, δ) ≥ log(1/(2.4δ))`).
+
+*Proof.* Let `Λ_t = log dP/dQ (o_{1:t})`. The change-of-measure (transportation) lemma
+gives `E_P[Λ_τ] ≥ kl(P(E), Q(E))` for any `F_τ`-measurable event `E`; taking `E` = "declare
+Markov" gives `≥ kl(1−δ, δ)`. The increment `λ_t` has conditional mean
+`KL(P(o_t | o_{<t}) ‖ Q(o_t))`, the KL between the two observation predictives. Under `P`
+the next hop's predictive is `bT` for the filtered belief `b`; under `Q` it is uniform `u`.
+By the lemma and convexity of KL in its first argument,
+`KL ≤ (P_d − P_fa) KL(bT ‖ u) ≤ (P_d − P_fa) Σ_s b_s KL(T_s ‖ u) ≤ D_max`. By optional stopping (Wald),
+`E_P[Λ_τ] ≤ D_max E_P[τ]`. ∎
+
+Lai's asymptotic version replaces `D_max` by the KL *rate* `D = lim (1/t) E_P[Λ_t]`:
+`E_P[τ] ≥ (1 + o(1)) log(1/δ) / D` as `δ → 0`.
+
+**Achievability (exp21, 40 seeds).** The *oracle* SPRT — Wald's test with the true models,
+the converse's own setting — needs 1.4–2.1× Lai's bound across `δ ∈ [0.005, 0.2]` and
+`P_d ∈ [0.5, 1]`: the converse is essentially tight for a test that knows `T`. The bank's
+MSPRT needs 9–16× Lai's bound and 14–47× the non-asymptotic bound: it pays a **6.6–8.6×
+price for learning `T` online** from the lossy stream (240 free transition probabilities
+at `M = 16`). Two honest notes: (1) the earlier "≈1.3–2.7× of optimal" figure compared
+the bank with its *own* posterior log-odds drift, which is not a converse; against a
+true converse that range belongs to the oracle test, not the bank. (2) At the smallest
+`δ` the bank's measured error under `P` (2.5 %, one seed in 40) exceeds the nominal `δ`;
+the bound remains valid because it is decreasing in `δ` (`E[τ] ≥ bound(δ) ≥
+bound(δ_eff)`).
+
+---
+
+## References
+
+- I. Gibbs and E. Candès, "Adaptive conformal inference under distribution shift," NeurIPS 2021.
+- M. Herbster and M. K. Warmuth, "Tracking the best expert," Machine Learning 32, 1998.
+- A. C. Yao, "Theory and applications of trapdoor functions," FOCS 1982 (next-bit unpredictability).
+- O. Goldreich, S. Goldwasser and S. Micali, "How to construct random functions," JACM 1986.
+- E. Kaufmann, O. Cappé and A. Garivier, "On the complexity of best-arm identification," JMLR 2016 (change-of-measure lemma).
+- J. E. Cohen, J. H. B. Kemperman and Gh. Zbăganu, *Comparisons of Stochastic Matrices*, Birkhäuser 1998 (strong data processing, `η_KL ≤ η_TV`).
+- T. L. Lai, "Asymptotic optimality of invariant sequential probability ratio tests," Ann. Statist. 1981.
+- A. Wald, *Sequential Analysis*, 1947.

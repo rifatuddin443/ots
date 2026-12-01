@@ -11,6 +11,50 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — Theory: four stated, proved and checked results
+
+`docs/theory.md` (full proofs) and `docs/paper/ieee/theory_section.tex` (statements and
+sketches, now Section "Theoretical Guarantees" of the paper); computable bounds in
+`fhew/theory.py`; episode-by-episode checks in exp35 (and exp21 for Proposition 4).
+
+- **Proposition 1 (conformal -> denial transfer).** Funding every channel of the ACI
+  set denies the realised hop at rate >= 1 - alpha - (alpha_1+gamma)/(gamma n) - m_T/n
+  - f_T/n on the clean sub-stream, for every sequence (adversarial emitters included);
+  m_T = mislabelled clean slots (E = epsilon n, closed form), f_T = over-budget plans.
+  The erasure caveat is explicit (Corollary 1): the transfer to the full stream needs
+  erasures not to hide misses (pi_0 >= pi_1). exp35: holds in 100% of episodes; full-
+  stream denial matches the clean-stream rate for the modelled sensor.
+- **Theorem 2 (Fixed-Share regret on the erasure stream).** The textbook tracking bound
+  on the true sequence is not licensed (and fails on up to 47% of exp35 episodes); the
+  corrected bound on the delta-smoothed clean-slot log-loss with the multi-detection
+  penalty Lambda|M_T| holds on 100% (minimum slack 0.88 nats).
+- **Theorem 3 (predictability-boundary converse).** Against keyed counter-mode SHA-256
+  (PRF), no polynomial-time jammer beats G* = max (1/M) sum g(x_i) and no predictor
+  beats 1/M, up to the PRF advantage and M/2^64 -- so barrage at kappa -> 0 is optimal.
+  exp35: top-1 CIs contain 1/M at M = 16 and 64; OTS denial 0.167 vs G* 0.172 (M=16),
+  0.0435 vs 0.0433 (M=64).
+- **Proposition 4 (identification converse).** E[tau] >= kl(1-delta,delta)/D_max with
+  D_max = (P_d - P_fa)(log M - min_s H(T_s)), via change of measure and strong data
+  processing (the sensor's Dobrushin coefficient is exactly P_d - P_fa). exp21 rewritten
+  around it: an oracle SPRT that knows T needs 1.4-2.1x Lai's KL-rate bound; the bank
+  needs 9-16x, a 6.6-8.6x price for learning T online. **Correction:** the earlier
+  "1.3-2.7x of the information floor" compared the bank with its own posterior drift,
+  which is not a converse; the paper's abstract and results now say so.
+
+Code changes the theory forced (each found by a failing check):
+- `fhew/conformal.py` — ACI is clipped from above only, and the set is the whole channel
+  set when alpha_t <= 0 (clipping at 0 adds an uncontrolled term to the coverage bound);
+  `conformal_over_episode(feedback="observed")` calibrates on the observed clean label.
+- `fhew/experts.py` — `FixedShareMixture` now scores every expert by the forecast it
+  *reported* for the slot (prequential), and the BM / LCG-cryptanalysis experts report
+  their recovered prediction as soon as they recover (they previously scored the next
+  slot with a prediction they had not reported; Theorem 2 failed on 1 in 30 LFSR
+  episodes until this was fixed).
+- Tests: `tests/test_theory.py` (11 checks, incl. exact enumeration of the sensor's
+  Dobrushin coefficient and KL contraction at small M).
+
+---
+
 ## 2026-12-01 — Classical MHT deinterleaver (no ML) in front of the bank
 
 - `fhew/sorter.py` — `MHTSorter`: a track-oriented multiple-hypothesis tracker over the

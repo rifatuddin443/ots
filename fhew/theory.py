@@ -1,0 +1,191 @@
+"""Computable counterparts of the four theoretical results (``docs/theory.md``).
+
+Each proposition in the theory note has a function here that evaluates its bound,
+so the experiments can check -- episode by episode -- that the inequality the paper
+states is the one the code satisfies:
+
+* **Proposition 1 (conformal -> denial transfer).** :func:`aci_miss_bound`,
+  :func:`clean_label_noise`, and :func:`denial_lower_bound` for the deterministic
+  clean-sub-stream guarantee; :func:`full_stream_miss_bound` for its transfer to the
+  full stream under non-adversarial erasures.
+* **Theorem 2 (Fixed-Share regret on the erasure stream).** :func:`erasure_constants`
+  (the smoothing ``delta`` and multi-detection penalty ``Lambda``),
+  :func:`fixed_share_penalty`, :func:`smoothed_clean_loss` and
+  :func:`best_comparator_rhs` (the right-hand side minimised over comparator expert
+  paths by dynamic programming -- the tightest instance of the bound).
+* **Theorem 3 (predictability-boundary converse).** :func:`uniform_denial_ceiling`:
+  the best expected denial any plan can achieve when the next channel is uniform and
+  independent of the past -- which a keyed CSPRNG is, up to the PRF advantage.
+* **Proposition 4 (identification converse).** :func:`kl_bernoulli`,
+  :func:`markov_vs_uniform_kl_cap` and :func:`identification_lower_bound`.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+
+# ------------------------------------------------------------- Proposition 1
+def aci_miss_bound(alpha: float, gamma: float, alpha1: float, n: int) -> float:
+    """Upper bound on the clean-sub-stream miss rate after ``n`` ACI calibration steps.
+
+    ``(1/n) sum err_t <= alpha + (alpha_1 + gamma) / (gamma n)`` for every sequence,
+    for ACI clipped only from above (``alpha_t in [-gamma, 1]``).
+    """
+    if n <= 0:
+        return 1.0
+    return float(alpha + (alpha1 + gamma) / (gamma * n))
+
+
+def clean_label_noise(p_d: float, p_fa: float, M: int) -> float:
+    """``epsilon = P(the single detection is a false alarm | the slot is clean)``.
+
+    A slot is clean when exactly one channel is detected. That happens either when the
+    true hop is detected and nothing else fires, or when the true hop is missed and
+    exactly one of the other ``M - 1`` channels false-alarms.
+    """
+    good = p_d * (1.0 - p_fa) ** (M - 1)
+    bad = (1.0 - p_d) * (M - 1) * p_fa * (1.0 - p_fa) ** (M - 2)
+    return float(bad / (good + bad)) if good + bad > 0 else 0.0
+
+
+def clean_probability(p_d: float, p_fa: float, M: int) -> float:
+    """``pi = P(slot is clean)`` under the detection-level sensor."""
+    return float(p_d * (1 - p_fa) ** (M - 1)
+                 + (1 - p_d) * (M - 1) * p_fa * (1 - p_fa) ** (M - 2))
+
+
+def denial_lower_bound(alpha: float, gamma: float, alpha1: float, n_clean: int, *,
+                       mislabel_frac: float = 0.0, infeasible_frac: float = 0.0) -> float:
+    """Proposition 1: clean-sub-stream denial rate lower bound (deterministic).
+
+    ``1 - [alpha + (alpha_1+gamma)/(gamma n)] - (mislabelled clean slots)/n
+    - (infeasible slots)/n``.
+    """
+    return float(1.0 - aci_miss_bound(alpha, gamma, alpha1, n_clean)
+                 - mislabel_frac - infeasible_frac)
+
+
+def full_stream_miss_bound(alpha: float, gamma: float, alpha1: float, T: int, pi: float
+                           ) -> float:
+    """Corollary 1: expected full-stream miss rate when erasures are non-adversarial.
+
+    If ``P(clean_{t+1} | past, S_t, c_{t+1}) = pi`` (missing completely at random),
+    ``E[(1/T) sum miss_t] <= alpha + (alpha_1 + gamma) / (gamma pi T)``.
+    """
+    return float(alpha + (alpha1 + gamma) / (gamma * pi * T))
+
+
+def stationary_full_miss(alpha: float, pi_covered: float, pi_uncovered: float) -> float:
+    """Full-stream miss rate implied by clean-stream miss ``alpha`` when the chance of a
+    clean slot depends on coverage (the erasure caveat, stationary approximation).
+
+    ``alpha pi_1 / (alpha pi_1 + (1-alpha) pi_0)`` with ``pi_1`` / ``pi_0`` the clean
+    probabilities of covered / uncovered hops: ``<= alpha`` iff ``pi_0 >= pi_1``.
+    """
+    num = alpha * pi_covered
+    den = alpha * pi_covered + (1 - alpha) * pi_uncovered
+    return float(num / den) if den > 0 else 1.0
+
+
+# ------------------------------------------------------------- Theorem 2
+def erasure_constants(p_d: float, p_fa: float) -> tuple[float, float]:
+    """``(delta, Lambda)`` for the erasure-stream regret bound.
+
+    On a clean slot detecting ``c`` the observation log-likelihood of a predictive
+    ``p`` is ``log(r_u + (r_d - r_u) p(c)) = log(r_d - r_u) + log(p(c) + delta)`` with
+    ``r_d = P_d / P_fa``, ``r_u = (1-P_d)/(1-P_fa)``, so
+    ``delta = (1-P_d) P_fa / (P_d - P_fa)``. On a multi-detection slot two predictives'
+    log-likelihoods differ by at most ``Lambda = log(r_d / r_u)``.
+    """
+    if p_fa <= 0.0:
+        return 0.0, float("inf")           # no false alarms: no multi-detection slots
+    if p_d >= 1.0:
+        return 0.0, float("inf")
+    r_d, r_u = p_d / p_fa, (1 - p_d) / (1 - p_fa)
+    return float((1 - p_d) * p_fa / (p_d - p_fa)), float(math.log(r_d / r_u))
+
+
+def fixed_share_penalty(N: int, alpha: float, T: int, k: int, eta: float = 1.0) -> float:
+    """``(1/eta)[ln N + k ln(N/alpha) + (T-1-k) ln(1/(1-alpha))]``: the Fixed-Share
+    prior cost of a comparator path with ``k`` switches over ``T`` slots."""
+    return float((math.log(N) + k * math.log(N / alpha)
+                  + (T - 1 - k) * math.log(1.0 / (1.0 - alpha))) / eta)
+
+
+def smoothed_clean_loss(p_next: np.ndarray, channel: int, delta: float) -> float:
+    """``-log(p(c) + delta)``, the per-clean-slot loss the theorem controls."""
+    return float(-math.log(float(p_next[int(channel)]) + delta))
+
+
+def best_comparator_rhs(expert_losses: np.ndarray, *, N: int, alpha: float, eta: float,
+                        T: int, multi_penalty: float) -> tuple[float, int]:
+    """Minimise the Theorem-2 right-hand side over every comparator expert path.
+
+    ``expert_losses`` is ``(T, N)``: each expert's smoothed loss on clean slots and 0 on
+    every other slot. The bound holds for every path ``i_1..i_T``; the tightest is the
+    path minimising ``sum_t loss[t, i_t] + (1/eta)(k ln(N/alpha) - k ln(1/(1-alpha)))``
+    (plus the path-independent ``(1/eta)(ln N + (T-1) ln(1/(1-alpha)))``), found by a
+    Viterbi recursion. Returns ``(rhs, k*)``.
+    """
+    L = np.asarray(expert_losses, dtype=np.float64)
+    sw = (math.log(N / alpha) - math.log(1.0 / (1.0 - alpha))) / eta   # per-switch cost
+    cost = L[0].copy()
+    ks = np.zeros(N, dtype=np.int64)
+    for t in range(1, L.shape[0]):
+        j = int(np.argmin(cost))
+        stay, move = cost, cost[j] + sw
+        take_move = move < stay
+        ks = np.where(take_move, ks[j] + 1, ks)
+        cost = np.where(take_move, move, stay) + L[t]
+    i = int(np.argmin(cost))
+    base = (math.log(N) + (T - 1) * math.log(1.0 / (1.0 - alpha))) / eta
+    return float(cost[i] + base + multi_penalty), int(ks[i])
+
+
+# ------------------------------------------------------------- Theorem 3
+def uniform_denial_ceiling(effect, budget: float, *, max_tones: int | None = None,
+                           grid: int = 240) -> float:
+    """``max_{x : sum x <= B} (1/M_eff) sum_i g(x_i)``: the best expected denial against
+    a next channel that is uniform on the effective set and independent of the past.
+
+    Computed exactly (on a fine power grid) by :func:`fhew.allocator.exact_dp` with the
+    uniform predictive, which is also the plan the system plays at ``kappa = 0``.
+    """
+    from fhew.allocator import exact_dp, expected_effect
+
+    p = effect.channels.barrage_floor()
+    x = exact_dp(p, effect, budget, max_tones=max_tones, grid=grid)
+    return expected_effect(p, x, effect)
+
+
+# ------------------------------------------------------------- Proposition 4
+def kl_bernoulli(p: float, q: float) -> float:
+    p = min(max(p, 1e-15), 1 - 1e-15)
+    q = min(max(q, 1e-15), 1 - 1e-15)
+    return p * math.log(p / q) + (1 - p) * math.log((1 - p) / (1 - q))
+
+
+def sensor_dobrushin(p_d: float, p_fa: float) -> float:
+    """Dobrushin coefficient ``eta_TV = P_d - P_fa`` of the detection-level sensor
+    channel ``c -> D`` (Proposition 4, Lemma)."""
+    return float(max(p_d - p_fa, 0.0))
+
+
+def markov_vs_uniform_kl_cap(T: np.ndarray, p_d: float, p_fa: float = 0.0) -> float:
+    """``D_max = (P_d - P_fa) max_s KL(T_s || uniform)``: a bound on the conditional
+    per-slot KL between the observation laws of a Markov hopper (transition ``T``) and a
+    uniform i.i.d. hopper through the sensor (strong data processing with the sensor's
+    Dobrushin coefficient; Proposition 4, Lemma)."""
+    T = np.asarray(T, dtype=np.float64)
+    M = T.shape[0]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ent = -np.nansum(np.where(T > 0, T * np.log(T), 0.0), axis=1)
+    return float(sensor_dobrushin(p_d, p_fa) * (math.log(M) - ent.min()))
+
+
+def identification_lower_bound(delta: float, d_max: float) -> float:
+    """``E_P[tau] >= kl(1-delta, delta) / D_max`` for any delta-correct identifier."""
+    return float(kl_bernoulli(1.0 - delta, delta) / d_max) if d_max > 0 else float("inf")

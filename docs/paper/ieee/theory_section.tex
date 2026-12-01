@@ -1,0 +1,82 @@
+%=======================================================================
+\section{Theoretical Guarantees}
+\label{sec:theory}
+%=======================================================================
+Four results make the system's behaviour citable rather than only
+demonstrated. Full proofs are in the supplementary theory note; each bound is
+checked episode by episode in our experiments. Let $S_T$ be the clean slots
+(exactly one detection, observed label $\hat c_t$) among the first $T$,
+$n=|S_T|$, and $r_d=P_d/P_{fa}$, $r_u=(1-P_d)/(1-P_{fa})$.
+
+\begin{proposition}[Conformal$\to$denial transfer]
+\label{prop:transfer}
+Let $S_t$ be the ACI set of Sec.~\ref{sec:conformal} (the whole channel set when
+$\alpha_t\le0$, and $\alpha_{t+1}=\min(\alpha_t+\gamma(\alpha-\mathrm{err}_t),1)$),
+calibrated only on clean slots with the \emph{observed} label, and let the jam
+plan fund every channel of $S_t$ to its crossing cost. For every hop sequence,
+including one chosen by a reactive adversary,
+\[
+\tfrac1n\textstyle\sum_{t+1\in S_T}D_{t+1}\;\ge\;1-\alpha-\tfrac{\alpha_1+\gamma}{\gamma n}
+-\tfrac{m_T}{n}-\tfrac{f_T}{n},
+\]
+where $D_{t+1}$ is the realised denial, $m_T$ counts clean slots whose single
+detection is a false alarm ($\mathbb E[m_T\mid n]=\varepsilon n$, with
+$\varepsilon$ the probability that a clean slot is a phantom) and $f_T$ counts
+clean slots that follow an over-budget plan.
+\end{proposition}
+\emph{Sketch.} Top-clipped ACI keeps $\alpha_t\in[-\gamma,1]$ (a set at
+$\alpha_t\le0$ cannot miss), so telescoping bounds the observed miss count by
+$n\alpha+(\alpha_1+\gamma)/\gamma$; a covered, funded hop is denied, and an
+uncovered hop is either an observed miss or a mislabelled slot.
+\emph{Caveat.} The guarantee is on the clean sub-stream. It transfers to the full
+stream when erasures do not hide misses: if covered and uncovered hops are clean
+with probabilities $\pi_1,\pi_0$, a clean-stream miss rate $\alpha$ means a
+full-stream rate $\alpha\pi_1/(\alpha\pi_1+(1-\alpha)\pi_0)\le\alpha$ iff
+$\pi_0\ge\pi_1$. The modelled sensor satisfies this with equality; selective
+deception that hides uncovered hops breaks it.
+
+\begin{theorem}[Fixed-Share regret on the erasure stream]
+\label{thm:regret}
+Score each expert by the forecast it reported, $\ell_t(i)=\log\sum_s
+p_{i,t}(s)e_t(s)$, and let $\delta=(1-P_d)P_{fa}/(P_d-P_{fa})$,
+$\Lambda=\log(r_d/r_u)$, and $M_T$ the slots with $\ge2$ detections. For
+$\eta\le1$ and every comparator path with $k$ switches,
+\[
+\textstyle\sum_{S_T}\!-\log(\hat p_t(\hat c_t){+}\delta)\le
+\sum_{S_T}\!-\log(p_{i_t,t}(\hat c_t){+}\delta)+\Lambda|M_T|
++\tfrac1\eta\big[\log N+k\log\tfrac{N}{\alpha}+(T{-}1{-}k)\log\tfrac1{1-\alpha}\big].
+\]
+\end{theorem}
+\emph{Sketch.} The weight recursion is a tempered Bayesian mixture over expert
+paths; on a clean slot the observation likelihood is $(r_d-r_u)(p(\hat c)+\delta)$,
+an empty slot is uninformative, and a multi-detection slot moves any two
+predictives' losses by at most $\Lambda$. The textbook bound on the \emph{true}
+sequence is not licensed here---the mixture never sees it---and fails on up to
+$47\%$ of episodes in our checks, while Theorem~\ref{thm:regret} holds on all.
+
+\begin{theorem}[Predictability-boundary converse]
+\label{thm:converse}
+Let the hopper be keyed counter-mode SHA-256 modelled as a PRF with advantage
+$\mathrm{Adv}^{\mathrm{prf}}$, and $G^\ast=\max_{\sum x_i\le B}\frac1M\sum_i g(x_i)$.
+Any polynomial-time jammer, whatever it observes, has mean denial at most
+$G^\ast+\mathrm{Adv}^{\mathrm{prf}}+M/2^{64}$, and any predictor has top-1
+accuracy at most $1/M+\mathrm{Adv}^{\mathrm{prf}}+M/2^{64}$.
+\end{theorem}
+\emph{Sketch.} With a truly random function the next channel is uniform and
+independent of the past, so no plan beats $G^\ast$; a gap larger than the PRF
+advantage would distinguish the PRF. Hence the system's $\kappa\to0$ behaviour
+(a flat predictive, a barrage-like allocation) is optimal, not a failure: the
+only levers left are reconnaissance that shrinks the effective channel set and
+reactive jamming of the current hop.
+
+\begin{proposition}[Identification converse]
+\label{prop:idconverse}
+For a Markov hopper with transition $T$ against a uniform hopper, any identifier
+that errs with probability at most $\delta$ under both satisfies
+$\mathbb E[\tau]\ge \mathrm{kl}(1-\delta,\delta)/D_{\max}$ with
+$D_{\max}=(P_d-P_{fa})\,(\log M-\min_s H(T_s))$.
+\end{proposition}
+\emph{Sketch.} The change-of-measure lemma lower-bounds the expected
+log-likelihood ratio at stopping by $\mathrm{kl}(1-\delta,\delta)$; the
+sensor's Dobrushin coefficient is exactly $P_d-P_{fa}$, so by strong data
+processing each slot adds at most $D_{\max}$ in expectation.

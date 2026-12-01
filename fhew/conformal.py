@@ -18,15 +18,22 @@ Gibbs & Candès (Adaptive Conformal Inference): maintain an effective miscoverag
 level ``alpha_t`` and, at each slot, form the smallest top-ranked set whose
 predictive mass reaches ``1 - alpha_t`` (an adaptive-prediction-set, APS, rule)::
 
-    S_t = smallest {channels by descending p} with cumulative mass >= 1 - alpha_t
+    S_t = whole channel set                                   if alpha_t <= 0
+        = smallest {channels by descending p} with mass >= 1 - alpha_t   otherwise
     err_t = 0 if next channel in S_t else 1
-    alpha_{t+1} = clip( alpha_t + gamma * (alpha - err_t),  0, 1 )
+    alpha_{t+1} = min( alpha_t + gamma * (alpha - err_t),  1 )
 
 A miss (``err_t = 1``) lowers ``alpha_t`` and so *grows* the next set; a
-comfortable hit shrinks it. The realised miscoverage converges to ``alpha`` for
-an arbitrary sequence (the ACI guarantee), because ``alpha_t`` is bounded and the
-update is a bounded-gradient online step — the same style of argument as the
-CDT knob in :mod:`fhew.allocator`.
+comfortable hit shrinks it. ``alpha_t`` is clipped only from above: when it falls to
+``<= 0`` the set is the whole channel set, which cannot miss, so ``alpha_t`` climbs
+back and stays in ``[-gamma, 1]``. That is exactly the setting of the Gibbs-Candès
+bound, giving for **every** sequence the deterministic guarantee proved in
+``docs/theory.md`` (Proposition 1):
+
+    (1/n) sum err_t  <=  alpha + (alpha_1 + gamma) / (gamma n)   over n calibration steps.
+
+(Clipping at 0 as well, as an earlier version did, adds an uncontrolled term to this
+bound -- a miss at a small positive ``alpha_t`` is then under-penalised.)
 
 **Erasure feedback (the FH twist).** The calibration signal — "was the realised
 next hop in the set?" — is only available on a *clean* slot (one single
@@ -127,8 +134,15 @@ class ConformalChannelPredictor:
         return float(np.clip(1.0 - self.alpha_t, 0.0, 1.0))
 
     def prediction_set(self) -> list[int]:
-        """The conformal set of channels for the *next* hop (most likely first)."""
-        return aps_set(self.pred.predict_next(), self.level(), min_size=self.min_size)
+        """The conformal set of channels for the *next* hop (most likely first).
+
+        When ``alpha_t <= 0`` it is the whole channel set (it cannot miss), which is
+        what keeps ``alpha_t`` bounded below and the coverage bound exact.
+        """
+        p = self.pred.predict_next()
+        if self.alpha_t <= 0.0:
+            return [int(c) for c in np.argsort(np.asarray(p))[::-1]]
+        return aps_set(p, self.level(), min_size=self.min_size)
 
     def predict_next(self) -> np.ndarray:
         return self.pred.predict_next()
@@ -144,7 +158,9 @@ class ConformalChannelPredictor:
         feedback). Returns the new effective level ``1 - alpha_t``.
         """
         err = 0.0 if covered else 1.0
-        self.alpha_t = float(np.clip(self.alpha_t + self.gamma * (self.alpha - err), 0.0, 1.0))
+        # clip from above only: alpha_t <= 0 means "the whole channel set", which cannot
+        # miss, so alpha_t rises again and never goes below -gamma (Proposition 1)
+        self.alpha_t = float(min(self.alpha_t + self.gamma * (self.alpha - err), 1.0))
         return self.level()
 
 
@@ -205,7 +221,8 @@ def _clean_channel(obs: Observation) -> int | None:
 
 
 def conformal_over_episode(cpred: ConformalChannelPredictor, true_channels, observations,
-                           *, warmup: int = 5, reset: bool = True) -> ConformalScore:
+                           *, warmup: int = 5, reset: bool = True,
+                           feedback: str = "truth_on_clean") -> ConformalScore:
     """Run a conformal predictor over one episode and score coverage + set size.
 
     At each slot ``t`` the predictor ingests ``observations[t]`` and then forms a
@@ -215,7 +232,14 @@ def conformal_over_episode(cpred: ConformalChannelPredictor, true_channels, obse
     ``t+1`` is clean (a single detection), i.e. when a passive node would actually
     learn the realised hop. ``warmup`` slots are ingested but excluded from the
     score.
+
+    ``feedback`` picks the calibration label on a clean slot: ``"truth_on_clean"``
+    (the hidden true channel -- the idealised erasure channel) or ``"observed"`` (the
+    single detected channel, which is a false alarm with probability ``epsilon``;
+    the realistic setting of Proposition 1's label-noise term).
     """
+    if feedback not in ("truth_on_clean", "observed"):
+        raise ValueError("feedback must be 'truth_on_clean' or 'observed'")
     true = np.asarray(true_channels, dtype=np.int64)
     window = len(observations)
     if reset:
@@ -234,8 +258,9 @@ def conformal_over_episode(cpred: ConformalChannelPredictor, true_channels, obse
             levels.append(cpred.level())
             kappas.append(cpred.predictability())
         # erasure feedback: calibrate only when the next slot is clean
-        if _clean_channel(observations[t + 1]) is not None:
-            cpred.calibrate(hit)
+        clean = _clean_channel(observations[t + 1])
+        if clean is not None:
+            cpred.calibrate(hit if feedback == "truth_on_clean" else clean in S)
     n = len(covered)
     nan = float("nan")
     return ConformalScore(

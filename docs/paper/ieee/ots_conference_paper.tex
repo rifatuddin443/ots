@@ -25,6 +25,8 @@
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
 \begin{document}
 
 \title{A Sensor-Aware Hypothesis Bank for Passive Frequency-Hopping
@@ -64,9 +66,13 @@ sequential test on the same likelihoods makes it on $0.24$ of out-of-bank
 emitters, next-channel prediction reaches
 $1.00$ steady-state top-1 on held-out generators where an identification-only
 bank collapses to $0.38$ and an LSTM trained on the bank's families to $0.09$, and conformal sets hold $\geq 0.90$
-coverage where a fixed shortlist covers as little as $0.19$. The measured
-hops-to-identify sits within $1.3$--$2.7\times$ an information-theoretic lower
-bound, and one slot of the full loop costs about $3$\,ms on one CPU core ($46$\,ms with switch tracking).
+coverage where a fixed shortlist covers as little as $0.19$. We prove that funding the conformal set denies the realised hop at rate
+$\geq1-\alpha$ on the clean sub-stream, that Fixed-Share's tracking regret holds
+on the erasure stream with an explicit correction, and that no predictor beats
+uniform on a keyed CSPRNG (so barrage is optimal there); a change-of-measure
+converse shows a test that knows the hopper's law needs $1.4$--$2.1\times$ the
+information floor, the bank paying a further $6.6$--$8.6\times$ to learn it
+online. One slot of the full loop costs about $3$\,ms on one CPU core ($46$\,ms with switch tracking).
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -251,13 +257,12 @@ A point forecast carries no guarantee. We emit a prediction set $S_t$: the
 smallest top-ranked set whose predictive mass reaches an online level
 $1-\alpha_t$, with $\alpha_t$ updated by Adaptive Conformal
 Inference~\cite{gibbs2021},
-$\alpha_{t+1}=\mathrm{clip}(\alpha_t+\gamma(\alpha-\mathrm{err}_t),0,1)$. The
-calibration signal $\mathrm{err}_t$ is the erasure feedback a passive node
-actually receives (clean slots only), so coverage holds over the clean
-sub-stream without assuming exchangeability. Because the set \emph{is} the
-multi-tone jam plan, funding every channel in $S_t$ denies the realised next
-hop at the coverage rate, so the fraction of hops denied inherits the
-distribution-free $1-\alpha$ bound. A threshold-aware greedy knapsack
+$\alpha_{t+1}=\min(\alpha_t+\gamma(\alpha-\mathrm{err}_t),1)$, with $S_t$ the whole
+channel set when $\alpha_t\le0$. The calibration signal $\mathrm{err}_t$ is the
+erasure feedback a passive node actually receives (clean slots only), so coverage
+holds over the clean sub-stream without assuming exchangeability. Because the
+set \emph{is} the multi-tone jam plan, funding every channel in $S_t$ denies the
+realised next hop at the coverage rate (Proposition~\ref{prop:transfer}). A threshold-aware greedy knapsack
 (rank channels by predicted mass per unit denial cost, fund to a budget) is the
 underlying allocator.
 
@@ -281,6 +286,8 @@ underlying allocator.
 \STATE \textbf{return} declare$(\arg\max_k\pi)$, $\tau=T$
 \end{algorithmic}
 \end{algorithm}
+
+\input{theory_section}
 
 %=======================================================================
 \section{Experimental Setup}
@@ -595,12 +602,14 @@ Table~\ref{tab:switch} replays $24$ random switch plans over all thirteen
 algorithms ($113$ switches) through the switch tracker. Switches are detected in
 $95$--$97\%$ of cases with a median delay of $0$ hops on a perfect sensor and
 $12$ on a contested one; dangerous locks stay at or below $0.015$ per regime
-(two across the whole contested run). Finally, the measured
-hops-to-identify sits within $1.3$--$2.7\times$ an information-theoretic lower
-bound $\mathbb{E}[\tau]\geq\log((1-\delta)/\delta)/D$ with the posterior
-log-odds drift $D$ estimated on the runs (mean efficiency $2.2\times$, always at
-or above the floor), so the empirical stopping law is near-tight rather than
-merely a good fit.
+(two across the whole contested run). Finally, against the identification converse
+(Proposition~\ref{prop:idconverse}) and Lai's asymptotic KL-rate bound, an
+oracle sequential test that knows the Markov hopper's transition law needs
+$1.4$--$2.1\times$ Lai's bound across $\delta\in[0.005,0.2]$ and
+$P_d\in[0.5,1]$---the converse is essentially tight---while the bank, which
+must learn the $240$ transition probabilities online from the lossy stream,
+needs a further $6.6$--$8.6\times$. (An earlier version compared the bank with
+its own posterior log-odds drift, which is not a converse.)
 
 \begin{table}[t]
 \centering
