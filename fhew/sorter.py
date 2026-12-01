@@ -570,6 +570,199 @@ class ClusteringSorter:
                           observations[0].n_channels)
 
 
+class _MHTTrack:
+    """A lightweight, cloneable Kalman track for the MHT (copy-on-write per hypothesis)."""
+
+    __slots__ = ("kb", "kp", "fp", "fp_n", "last_slot", "n_hits", "cfg")
+
+    def __init__(self, det: FingerprintedDetection, cfg: SceneConfig):
+        self.cfg = cfg
+        self.kb = _CVKalman(det.bearing, cfg.bearing_sigma ** 2, q=0.01)
+        self.kp = _CVKalman(det.power, cfg.power_sigma ** 2, q=0.01)
+        self.fp = np.array([det.cfo, det.rise], dtype=np.float64)
+        self.fp_n = 1
+        self.last_slot = det.slot
+        self.n_hits = 1
+
+    def clone(self) -> "_MHTTrack":
+        c = object.__new__(_MHTTrack)
+        c.cfg = self.cfg
+        c.kb = _CVKalman.__new__(_CVKalman)
+        c.kb.x, c.kb.P, c.kb.r, c.kb.q = self.kb.x.copy(), self.kb.P.copy(), self.kb.r, self.kb.q
+        c.kp = _CVKalman.__new__(_CVKalman)
+        c.kp.x, c.kp.P, c.kp.r, c.kp.q = self.kp.x.copy(), self.kp.P.copy(), self.kp.r, self.kp.q
+        c.fp, c.fp_n = self.fp.copy(), self.fp_n
+        c.last_slot, c.n_hits = self.last_slot, self.n_hits
+        return c
+
+    def log_lik(self, det: FingerprintedDetection, slot: int) -> tuple[float, float]:
+        """(Gaussian log-likelihood of ``det`` under this track, Mahalanobis d^2)."""
+        k = max(1, slot - self.last_slot)
+        db, sb = self.kb.innovation(det.bearing, k)
+        dp, sp = self.kp.innovation(det.power, k)
+        sig2 = np.array([self.cfg.cfo_sigma, self.cfg.rise_sigma]) ** 2 * (1.0 + 1.0 / self.fp_n)
+        df = np.array([det.cfo, det.rise]) - self.fp
+        d2 = db * db / sb + dp * dp / sp + float((df * df / sig2).sum())
+        logdet = np.log(sb) + np.log(sp) + float(np.log(sig2).sum())
+        return -0.5 * (d2 + logdet + 4.0 * np.log(2.0 * np.pi)), d2
+
+    def update(self, det: FingerprintedDetection) -> None:
+        k = max(1, det.slot - self.last_slot)
+        self.kb.update(det.bearing, k)
+        self.kp.update(det.power, k)
+        self.fp_n += 1
+        self.fp += (np.array([det.cfo, det.rise]) - self.fp) / self.fp_n
+        self.last_slot = det.slot
+        self.n_hits += 1
+
+
+@dataclass
+class _Hyp:
+    score: float
+    tracks: dict                    # track key -> _MHTTrack (shared until updated)
+    history: list                   # per slot: tuple of track keys (0 = clutter)
+
+
+class MHTSorter:
+    """Classical track-oriented multiple-hypothesis tracker (Reid / Blackman), no ML.
+
+    The non-learned counterpart of :class:`GATSorter` over the same Kalman tracks.
+    It keeps a beam of up to ``beam`` *global* association hypotheses; each slot every
+    hypothesis is expanded over all one-to-one assignments of the slot's detections to
+    {an existing track, a new track, clutter}, scored by the standard log-likelihood
+    ratio against the all-clutter explanation:
+
+    * detection ``d`` on track ``j``: ``log P_D + log g_j(d) - log(lambda_FA f_FA)``, with
+      ``g_j`` the Gaussian likelihood of the Kalman bearing / power innovations and the
+      fingerprint residual (only pairs inside the chi-square ``gate`` are considered);
+    * a track with no detection this slot: ``log(1 - P_D)``;
+    * a new track: ``log(lambda_birth / lambda_FA)``; clutter: ``0``.
+
+    The best ``beam`` hypotheses survive; **N-scan pruning** then discards every
+    hypothesis whose decision ``n_scan`` slots ago disagrees with the current best's,
+    so an ambiguity (a crossing, a decoy flicker) is resolved with ``n_scan`` slots of
+    hindsight rather than greedily. Track keys are ``(birth slot, detection index)`` so
+    the same decision means the same key in every hypothesis. Tracks unseen for
+    ``max_gap`` slots are retired; the output is the best hypothesis's association,
+    with tracks of at least ``confirm_hits`` detections confirmed.
+    """
+
+    label = "MHT (classical)"
+
+    def __init__(self, cfg: SceneConfig | None = None, *, beam: int = 12, n_scan: int = 3,
+                 gate: float = 18.47, p_d: float | None = None,
+                 lambda_birth: float = 0.02, max_children: int = 8, max_gap: int = 8,
+                 confirm_hits: int = 3, max_opts: int = 5):
+        self.cfg = cfg or SceneConfig()
+        self.beam, self.n_scan, self.gate = int(beam), int(n_scan), float(gate)
+        self.p_d = float(self.cfg.p_d if p_d is None else p_d)
+        self.lambda_birth = float(lambda_birth)
+        self.max_children = int(max_children)
+        self.max_gap, self.confirm_hits = int(max_gap), int(confirm_hits)
+        self.max_opts = int(max_opts)       # options kept per detection (best first)
+
+    def _clutter_logdensity_rate(self, n_channels: int) -> float:
+        """``log(lambda_FA f_FA)``: false-alarm rate times the uniform feature density."""
+        c = self.cfg
+        vol = ((c.sector[1] - c.sector[0]) * (c.noise_power[1] - c.noise_power[0] + 30.0)
+               * (c.cfo_range[1] - c.cfo_range[0]) * (c.rise_range[1] - c.rise_range[0]))
+        lam = max(c.p_fa * n_channels, 1e-3)
+        return float(np.log(lam) - np.log(vol))
+
+    def _expand(self, h: _Hyp, dets, slot, log_clutter, log_new):
+        keys = list(h.tracks)
+        # per detection: candidate (key, score, track) options inside the gate
+        opts = []
+        for i, d in enumerate(dets):
+            row = [(0, 0.0), (("new", slot, i), log_new)]
+            for k in keys:
+                ll, d2 = h.tracks[k].log_lik(d, slot)
+                if d2 <= self.gate:
+                    row.append((k, np.log(self.p_d) + ll - log_clutter))
+            row.sort(key=lambda x: -x[1])
+            opts.append(row[:self.max_opts])
+        miss = np.log(max(1.0 - self.p_d, 1e-6))
+        children: list[tuple[float, tuple]] = []
+
+        def dfs(i, used, acc, choice):
+            if i == len(dets):
+                n_hit = sum(1 for c in choice if c != 0 and c[0] != "new")
+                s = acc + miss * (len(keys) - n_hit)
+                children.append((s, tuple(choice)))
+                return
+            for k, sc in opts[i]:
+                if k != 0 and k[0] != "new" and k in used:
+                    continue
+                dfs(i + 1, used | ({k} if (k != 0 and k[0] != "new") else set()),
+                    acc + sc, choice + [k])
+        dfs(0, frozenset(), 0.0, [])
+        children.sort(key=lambda x: -x[0])
+        out = []
+        for s, choice in children[:self.max_children]:
+            tracks = dict(h.tracks)
+            row = []
+            for d, k in zip(dets, choice):
+                if k == 0:
+                    row.append(0)
+                elif k[0] == "new":
+                    key = (slot, k[2])
+                    tracks[key] = _MHTTrack(d, self.cfg)
+                    row.append(key)
+                else:
+                    tr = tracks[k].clone()
+                    tr.update(d)
+                    tracks[k] = tr
+                    row.append(k)
+            out.append(_Hyp(h.score + s, tracks, h.history + [tuple(row)]))
+        return out
+
+    def sort(self, observations: Sequence[Observation]) -> SortResult:
+        if not observations:
+            return SortResult([], [], [], 0)
+        M = observations[0].n_channels
+        log_clutter = self._clutter_logdensity_rate(M)
+        log_new = float(np.log(self.lambda_birth) - np.log(max(self.cfg.p_fa * M, 1e-3)))
+        hyps = [_Hyp(0.0, {}, [])]
+        for o in observations:
+            t = o.slot
+            dets = list(o.detections)
+            nxt = []
+            for h in hyps:
+                # retire tracks that have been silent too long (no further miss charges)
+                live = {k: tr for k, tr in h.tracks.items() if t - tr.last_slot <= self.max_gap}
+                h = _Hyp(h.score, live, h.history)
+                nxt.extend(self._expand(h, dets, t, log_clutter, log_new) if dets else
+                           [_Hyp(h.score + np.log(max(1 - self.p_d, 1e-6)) * len(live),
+                                 live, h.history + [()])])
+            nxt.sort(key=lambda h: -h.score)
+            # de-duplicate identical association histories
+            seen, uniq = set(), []
+            for h in nxt:
+                sig = tuple(h.history[-(self.n_scan + 1):])
+                key = (sig, tuple(sorted(h.tracks)))
+                if key in seen:
+                    continue
+                seen.add(key)
+                uniq.append(h)
+            hyps = uniq[:self.beam]
+            # N-scan pruning: commit the decision made n_scan slots ago
+            if len(hyps[0].history) > self.n_scan:
+                ref = hyps[0].history[-1 - self.n_scan]
+                hyps = [h for h in hyps if h.history[-1 - self.n_scan] == ref]
+        best = hyps[0]
+        counts: dict = {}
+        for row in best.history:
+            for k in row:
+                if k != 0:
+                    counts[k] = counts.get(k, 0) + 1
+        ids = {k: i + 1 for i, k in enumerate(sorted(counts))}
+        confirmed = sorted(ids[k] for k, n in counts.items() if n >= self.confirm_hits)
+        conf = set(confirmed)
+        assignments = [[ids[k] if k != 0 and ids[k] in conf else 0 for k in row]
+                       for row in best.history]
+        return SortResult(assignments, confirmed, list(observations), M)
+
+
 class NoSorter:
     """The single-stream baseline: every detection in one track (what the bank sees
     today)."""

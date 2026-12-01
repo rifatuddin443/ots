@@ -11,6 +11,27 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — Classical MHT deinterleaver (no ML) in front of the bank
+
+- `fhew/sorter.py` — `MHTSorter`: a track-oriented multiple-hypothesis tracker over the
+  same constant-velocity Kalman tracks as the GAT sorter, with no learning. A beam of
+  global association hypotheses is expanded each slot over all one-to-one assignments of
+  detections to {existing track, new track, clutter}, scored by the standard
+  log-likelihood ratios (Kalman innovation + fingerprint likelihood vs a uniform clutter
+  density; `log(1-P_D)` per missed track; `log(lambda_birth/lambda_FA)` per birth), with
+  chi-square gating and N-scan pruning; track keys `(birth slot, detection)` make
+  decisions comparable across hypotheses.
+- **exp34** now compares it with the GAT sorter and the baselines: association
+  purity / completeness >= 0.99 on interleaved, crossing and towed-decoy scenes
+  (0.99 / 0.99 with 2.6 swaps on the 2-sigma close-fingerprint decoy, vs 0.98 / 0.97 and
+  4.9 for the GAT); it degrades more gracefully as fingerprints converge (F1 0.80 vs
+  0.73 at a 0.5-sigma gap, 2 degrees); and it closes the exp27 failure on its own --
+  hard false-ID of the real CSPRNG 0.00 at every decoy persistence (unsorted:
+  0.75-1.00 at p >= 0.7). ~0.4 s per 120-slot scene.
+- Tests: MHT decoy separation, crossing tracks and clutter rejection.
+
+---
+
 ## 2026-12-01 — Grounding: simulator ranges calibrated from RFUAV
 
 The thesis claimed "calibrated against public data" while every `GROUNDING` entry was

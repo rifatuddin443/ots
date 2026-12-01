@@ -99,3 +99,30 @@ def test_baselines_run_and_no_sorter_is_one_stream():
     assert res.confirmed == [1]
     assert sum(len(o.detections) for o in res.streams()[1]) == \
         sum(len(o.detections) for o in sc.observations)
+
+
+def test_mht_separates_a_towed_decoy_without_learning():
+    from fhew.sorter import MHTSorter
+    sc = _decoy_scene(20)
+    m = association_metrics(sc, MHTSorter(CFG).sort(sc.observations))
+    assert m["purity"] > 0.97 and m["completeness"] > 0.95 and m["n_tracks"] == 2
+    base = association_metrics(sc, TrackerOnlySorter(CFG).sort(sc.observations))
+    assert m["completeness"] > base["completeness"]
+
+
+def test_mht_resolves_crossing_tracks_and_rejects_clutter():
+    from fhew.sorter import MHTSorter
+    rng = np.random.default_rng(4)
+    cfg = SceneConfig(p_fa=0.02)
+    a = random_emitter(0, make_generator("lfsr", 16, rng=rng), rng, cfg)
+    b = random_emitter(1, make_generator("markov", 16, rng=rng), rng, cfg)
+    b.bearing0 = a.bearing0 + 20.0
+    b.bearing_rate = a.bearing_rate - 20.0 / 40
+    b.bearing_accel = a.bearing_accel
+    sc = simulate_scene([a, b], CH, cfg, 80, rng)
+    res = MHTSorter(cfg).sort(sc.observations)
+    m = association_metrics(sc, res)
+    assert m["n_tracks"] == 2 and m["purity"] > 0.97 and m["swaps"] <= 2
+    clutter = [tid for lab, ass in zip(sc.labels(), res.assignments)
+               for e, tid in zip(lab, ass) if e == CLUTTER_ID]
+    assert clutter and np.mean([t == 0 for t in clutter]) > 0.9   # false alarms dropped

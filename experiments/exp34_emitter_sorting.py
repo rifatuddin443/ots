@@ -11,14 +11,16 @@ this experiment measures it.
   bearings cross (the identity-swap case); a towed decoy 4 degrees off the real
   emitter; and the same decoy with a near-identical fingerprint (2 sigma). Methods:
   tracker-only (Kalman + gating on bearing / power), a hand-weighted tracker that also
-  gates on the fingerprint, static hierarchical clustering, and the GAT sorter.
-* **B -- where sorting breaks.** GAT purity / completeness on the towed-decoy scene as
-  the decoy's hardware fingerprint approaches the real emitter's (gap in measurement-
-  noise units), at two bearing offsets.
+  gates on the fingerprint, static hierarchical clustering, the classical
+  multiple-hypothesis tracker (track-oriented MHT with N-scan pruning -- the non-learned
+  deinterleaver) and the GAT sorter.
+* **B -- where sorting breaks.** Association F1 of the GAT sorter and of the classical
+  MHT on the towed-decoy scene as the decoy's hardware fingerprint approaches the real
+  emitter's (gap in measurement-noise units), at two bearing offsets.
 * **C -- the downstream fix.** The exp27 attack (real CSPRNG + LFSR decoy) against
   decoy persistence: hard false-identification of the *real* emitter with no sorting
-  (the single-stream bank of exp27), after tracker-only sorting, and after GAT
-  sorting (the bank runs per track; the real emitter's track is found from the truth
+  (the single-stream bank of exp27), after tracker-only sorting, after the classical
+  MHT, and after GAT sorting (the bank runs per track; the real emitter's track is found from the truth
   for scoring only).
 """
 
@@ -35,7 +37,8 @@ from fhew.generators import make_generator
 from fhew.logging_utils import load_json, save_json
 from fhew.sensor import SensorModel
 from fhew.sim import Episode, run_bank
-from fhew.sorter import (ClusteringSorter, NoSorter, SceneConfig, TrackerOnlySorter,
+from fhew.sorter import (ClusteringSorter, MHTSorter, NoSorter, SceneConfig,
+                         TrackerOnlySorter,
                          association_metrics, decoy_of, pretrained_gat_sorter,
                          random_emitter, simulate_scene, track_of)
 
@@ -43,7 +46,8 @@ NAME = "exp34_emitter_sorting"
 SCENARIOS = ("three_emitters", "crossing_pair", "towed_decoy", "close_fp_decoy")
 SCEN_LABELS = {"three_emitters": "3 moving\nemitters", "crossing_pair": "crossing\npair",
                "towed_decoy": "towed decoy\n(4 deg)", "close_fp_decoy": "decoy, close\nfingerprint (2s)"}
-METHODS = ("tracker-only", "tracker+fingerprint", "clustering", "GAT sorter")
+METHODS = ("tracker-only", "tracker+fingerprint", "clustering", "MHT (classical)",
+           "GAT sorter")
 
 
 def _scene(kind: str, ch: ChannelSet, cfg: SceneConfig, window: int, seed: int, *,
@@ -94,7 +98,8 @@ def compute(*, M=C.DEFAULT_M, window=120, n_seeds=20, quick=False, **_) -> dict:
     gat = pretrained_gat_sorter(cfg, n_channels=M)
     sorters = {"tracker-only": TrackerOnlySorter(cfg),
                "tracker+fingerprint": TrackerOnlySorter(cfg, use_fingerprint=True, gate=13.28),
-               "clustering": ClusteringSorter(cfg), "GAT sorter": gat}
+               "clustering": ClusteringSorter(cfg), "MHT (classical)": MHTSorter(cfg),
+               "GAT sorter": gat}
 
     panelA = {}
     for kind in SCENARIOS:
@@ -104,23 +109,24 @@ def compute(*, M=C.DEFAULT_M, window=120, n_seeds=20, quick=False, **_) -> dict:
 
     gaps = (0.5, 1.0, 2.0, 4.0, 8.0)
     panelB = {}
-    for off in (2.0, 4.0):
-        rows = []
-        for g in gaps:
-            ms = [association_metrics(sc, gat.sort(sc.observations)) for sc in
-                  (_scene("towed_decoy", ch, cfg, window, 700 + s, fp_gap=g, offset=off)
-                   for s in range(n_seeds))]
-            rows.append({"gap": g, **_summ(ms)})
-        panelB[f"{off:g}deg"] = rows
+    for name in ("GAT sorter", "MHT (classical)"):
+        for off in (2.0, 4.0):
+            rows = []
+            for g in gaps:
+                ms = [association_metrics(sc, sorters[name].sort(sc.observations)) for sc in
+                      (_scene("towed_decoy", ch, cfg, window, 700 + s, fp_gap=g, offset=off)
+                       for s in range(n_seeds))]
+                rows.append({"gap": g, **_summ(ms)})
+            panelB[f"{name}|{off:g}deg"] = rows
 
     persist = (0.5, 0.7, 0.9, 1.0)
-    panelC = {m: [] for m in ("no sorting", "tracker-only", "GAT sorter")}
+    panelC = {m: [] for m in ("no sorting", "tracker-only", "MHT (classical)", "GAT sorter")}
     for pp in persist:
         hard = {m: [] for m in panelC}
         for s in range(n_seeds):
             sc = _scene("towed_decoy", ch, cfg, window, 900 + s, p_present=pp)
             for m, srt in (("no sorting", NoSorter()), ("tracker-only", sorters["tracker-only"]),
-                           ("GAT sorter", gat)):
+                           ("MHT (classical)", sorters["MHT (classical)"]), ("GAT sorter", gat)):
                 res = srt.sort(sc.observations)
                 tid = track_of(sc, res, 0)
                 if tid is None:
@@ -143,6 +149,7 @@ def plot(results: dict, path: str | Path) -> Path:
 
     col = {"tracker-only": style.PALETTE["grey"], "tracker+fingerprint": style.PALETTE["sky"],
            "clustering": style.PALETTE["orange"], "GAT sorter": style.PALETTE["vermillion"],
+           "MHT (classical)": style.PALETTE["green"],
            "no sorting": style.PALETTE["black"]}
     fig, (axA, axB, axC) = plt.subplots(1, 3, figsize=(17, 4.7),
                                         gridspec_kw={"width_ratios": [1.5, 1.0, 1.0]})
@@ -162,19 +169,20 @@ def plot(results: dict, path: str | Path) -> Path:
     axA.set_title("A. Sorting interleaved, crossing and decoy emitters")
     axA.legend(fontsize=7.5, loc="lower left")
 
-    for off, ls in zip(results["panelB"], ("--", "-")):
-        rows = results["panelB"][off]
+    for key, rows in results["panelB"].items():
+        name, off = key.split("|")
         g = [r["gap"] for r in rows]
-        axB.plot(g, [r["purity"] for r in rows], ls, marker="o", color=style.PALETTE["blue"],
-                 label=f"purity, offset {off}")
-        axB.plot(g, [r["completeness"] for r in rows], ls, marker="s",
-                 color=style.PALETTE["green"], label=f"completeness, offset {off}")
+        f1 = [2 * r["purity"] * r["completeness"] / max(1e-9, r["purity"] + r["completeness"])
+              for r in rows]
+        axB.plot(g, f1, "--" if off.startswith("2") else "-", marker="o", color=col[name],
+                 label=f"{name}, offset {off}")
     axB.set_xscale("log")
     axB.set_xticks(g, [f"{v:g}" for v in g])
     axB.minorticks_off()
     axB.set_xlabel("decoy fingerprint gap (x measurement noise)")
     axB.set_ylim(0, 1.05)
-    axB.set_title("B. GAT sorter vs decoy fingerprint similarity")
+    axB.set_ylabel("association F1")
+    axB.set_title("B. Learned vs classical vs decoy fingerprint similarity")
     axB.legend(fontsize=7.5, loc="lower right")
 
     for m, rows in results["panelC"].items():
@@ -207,8 +215,8 @@ def main(argv=None):
         print(f"  {k:15s} " + "  ".join(
             f"{m}: P={v['purity']:.2f} C={v['completeness']:.2f} sw={v['swaps']:.1f}"
             for m, v in d.items()))
-    for off, rows in results["panelB"].items():
-        print(f"  gap sweep {off}: " + "  ".join(
+    for key, rows in results["panelB"].items():
+        print(f"  gap sweep {key}: " + "  ".join(
             f"{r['gap']:g}:{r['purity']:.2f}/{r['completeness']:.2f}" for r in rows))
     for m, rows in results["panelC"].items():
         print(f"  false-ID {m:13s} " + "  ".join(
