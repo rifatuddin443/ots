@@ -845,5 +845,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 307 tests, ~6 min
+python -m pytest        # 325 tests, ~7 min
 ```
