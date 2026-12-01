@@ -11,6 +11,28 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — DL/RL components, part 3: Layer-0 GNN emitter sorter + Kalman tracks
+
+- `fhew/sorter.py` — `FingerprintedDetection` (schema-v1 `Detection` + carrier-frequency
+  offset and rise time, so the bank is untouched); `simulate_scene` (moving emitters,
+  crossing tracks, towed decoys with their own hardware fingerprint, clutter);
+  constant-velocity Kalman tracks on bearing and power with running fingerprint
+  estimates; `GATSorter` (one graph-attention round on the bipartite detection-track
+  graph over normalised innovations, trained on teacher-forced simulated scenes) with
+  greedy one-to-one assignment and tentative-track confirmation; baselines
+  `TrackerOnlySorter` (Kalman gating, optionally with the fingerprint),
+  `ClusteringSorter` (static Ward clustering), `NoSorter`; `association_metrics`;
+  `SortResult.streams()` hands each confirmed track to the bank as an ordinary stream.
+- **exp34**: the GAT sorter reaches purity / completeness 1.00 / 1.00 with ~0 identity
+  swaps on interleaved, crossing and towed-decoy scenes (0.98 / 0.97 when the decoy's
+  fingerprint is only 2 sigma away); it breaks down below ~1 sigma at a 2-degree offset.
+  Downstream it closes the exp27 failure: hard false-ID of the real CSPRNG under an
+  LFSR decoy goes from 0.75-1.00 (no sorting, persistence >= 0.7) to **0.00** at every
+  persistence (tracker-only sorting: 0.10-0.40).
+- Tests: `tests/test_sorter.py`.
+
+---
+
 ## 2026-12-01 — DL/RL components, part 2: DQN hopper and the hopper that refits when jammed
 
 - `fhew/rl/dqn.py` — `DQNHopperAgent` (MLP Q-network on `fhew.nn`, replay buffer,
