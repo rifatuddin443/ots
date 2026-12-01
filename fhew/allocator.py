@@ -254,6 +254,283 @@ def reactive_follower(observed_channel: int, effect: EffectModel, budget: float,
     return power
 
 
+def expected_effect(p: np.ndarray, power: np.ndarray, effect: EffectModel) -> float:
+    """The allocation objective ``J = sum_i p_i g_i(power_i)`` (expected denial).
+
+    This is the quantity every allocator is trying to maximise and the one the
+    exact DP optimises: the predictive-weighted jamming effect, i.e. the expected
+    effect on the channel the adversary will actually use (Section 7.5).
+    """
+    return float(np.dot(np.asarray(p, dtype=np.float64), effect.effect(power)))
+
+
+def exact_dp(p: np.ndarray, effect: EffectModel, budget: float, *,
+             max_tones: int | None = None, grid: int = 120,
+             channels: ChannelSet | None = None) -> np.ndarray:
+    """Exact optimal allocation on a power grid (the Section 7.3 reference).
+
+    Maximises ``J = sum_i p_i g_i(x_i)`` subject to ``sum_i x_i <= budget`` and, if
+    ``max_tones`` is set, at most ``max_tones`` channels lit (``x_i > 0``), with each
+    ``x_i`` restricted to multiples of ``budget / grid``. That is a multiple-choice
+    knapsack, solved exactly by dynamic programming over (channels, budget units,
+    tones used) in ``O(M * grid^2 * max_tones)`` -- milliseconds at ``M = 16``. It is
+    exact for the discretised problem and converges to the continuous optimum as
+    ``grid`` grows, so it certifies how far the greedy knapsack (and any learned
+    head) is from optimal. Unlike the greedy it may fund a channel *partially* or
+    *beyond* its crossing cost when the logistic ``g`` makes that worth it.
+    """
+    p = np.asarray(p, dtype=np.float64)
+    channels = channels or effect.channels
+    M = p.size
+    Q = int(grid)
+    unit = float(budget) / Q
+    eff_mask = _effective_mask(channels)
+    T = M if max_tones is None else max(1, min(int(max_tones), M))
+    q = np.arange(Q + 1)
+    # value table v[i, q]: effect gained on channel i from q units (q=0 -> unlit)
+    js = np.outer(effect.gain, q * unit)                                 # (M, Q+1)
+    g = 1.0 / (1.0 + np.exp(-effect.sharpness * (js - effect.tau) / effect.tau))
+    v = np.where(eff_mask[:, None], p[:, None] * g, p[:, None] * g[:, :1])
+    v = v - v[:, :1]                     # gain over leaving the channel unlit
+    NEG = -1e18
+    F = np.full((T + 1, Q + 1), NEG)
+    F[0, :] = 0.0                        # F[k, b]: best gain with k lit, <= b units
+    choice = np.zeros((M, T + 1, Q + 1), dtype=np.int32)
+    b_idx = np.arange(Q + 1)[:, None]
+    q_idx = np.arange(Q + 1)[None, :]
+    valid = q_idx <= b_idx                                                 # (Q+1, Q+1)
+    shift = np.where(valid, b_idx - q_idx, 0)
+    for i in range(M):
+        if not eff_mask[i] or p[i] <= 0:
+            continue                     # never worth lighting: choice stays 0
+        newF = F.copy()
+        vi = v[i]
+        for k in range(1, T + 1):
+            prev = F[k - 1][shift]                                         # (b, q)
+            cand = np.where(valid & (q_idx >= 1), prev + vi[None, :], NEG)
+            best_q = np.argmax(cand, axis=1)
+            best = cand[np.arange(Q + 1), best_q]
+            take = best > newF[k]
+            newF[k] = np.where(take, best, newF[k])
+            choice[i, k] = np.where(take, best_q, 0)
+        F = newF
+    # backtrack from the best (k, b)
+    k, b = np.unravel_index(int(np.argmax(F)), F.shape)
+    power = np.zeros(M, dtype=np.float64)
+    for i in range(M - 1, -1, -1):
+        qi = int(choice[i, k, b])
+        if qi > 0:
+            power[i] = qi * unit
+            k -= 1
+            b -= qi
+    return power
+
+
+# ------------------------------------------------------------- learned head
+#: per-channel input features of the MLP allocator head
+_MLP_CH_FEATS = 6
+#: global (instance-level) features broadcast to every channel
+_MLP_GLOBAL_FEATS = 4
+
+
+def _mlp_features(p: np.ndarray, costs: np.ndarray, budget: float, max_tones: int | None,
+                  eff_mask: np.ndarray) -> np.ndarray:
+    """Permutation-equivariant per-channel features for one allocation instance."""
+    p = np.where(eff_mask, np.asarray(p, dtype=np.float64), 0.0)
+    s = p.sum()
+    p = p / s if s > 0 else eff_mask / max(1, eff_mask.sum())
+    M = p.size
+    afford = budget / costs                          # how many times the budget covers c_i
+    dens = p * afford
+    rank = np.empty(M)
+    rank[np.argsort(-dens)] = np.arange(M) / max(1, M - 1)
+    cum_cost = np.empty(M)                           # budget used if funded greedily
+    order = np.argsort(-dens)
+    cum_cost[order] = np.cumsum(costs[order]) / max(budget, 1e-9)
+    kappa = predictability(p)
+    tones = (M if max_tones is None else max_tones) / M
+    ch = np.stack([p * M, np.log(afford + 1e-9), dens, rank, np.minimum(cum_cost, 4.0),
+                   eff_mask.astype(np.float64)], axis=1)
+    glob = np.array([kappa, np.log(budget / costs.mean() + 1e-9), tones,
+                     float(np.sort(p)[::-1][:3].sum())])
+    return np.concatenate([ch, np.broadcast_to(glob, (M, _MLP_GLOBAL_FEATS))], axis=1)
+
+
+class MLPAllocator:
+    """A small learned allocator head trained on the simulator's effect model.
+
+    Section 7.3's optional "fast approximation of the knapsack, reported with its
+    speedup and its gap to the exact solution". The network is a DeepSets-style
+    per-channel MLP (shared weights, so it is permutation-equivariant and works for
+    any channel count) with a mean-pooled context, ending in a softmax over the ``M``
+    channels plus one *unspent* slot: the output is a split of the budget, so the
+    budget constraint holds by construction. It is trained in two stages on random
+    instances (predictive sharpness, channel gains, budget and tone cap all drawn at
+    random): first by imitation of the exact DP solution (soft-label cross-entropy
+    on the budget split), then directly on the effect model's expected denial
+    ``J = sum p_i g_i(x_i)``, which is differentiable through the logistic ``g``.
+    A tone cap, when set, is enforced at inference by keeping the ``max_tones``
+    largest shares (renormalised onto those channels).
+    """
+
+    def __init__(self, *, hidden: int = 64, seed: int = 0):
+        from fhew import nn
+        rng = np.random.default_rng(seed)
+        d_in = _MLP_CH_FEATS + _MLP_GLOBAL_FEATS
+        self.phi = nn.MLP([d_in, hidden, hidden], rng)
+        self.rho = nn.MLP([2 * hidden, hidden, 1], rng)
+        self.unspent = nn.MLP([hidden, hidden, 1], rng)
+        self.hidden = hidden
+        self.info: dict = {}
+
+    # ------------------------------------------------------------------ model
+    def _modules(self):
+        return [self.phi, self.rho, self.unspent]
+
+    def parameters(self):
+        return [p for m in self._modules() for p in m.parameters()]
+
+    def _logits(self, X):
+        """``X`` (B, M, d) -> logits over M channels + 1 unspent slot, (B, M+1)."""
+        from fhew import nn
+        h = nn.relu(self.phi(X))                                         # (B, M, H)
+        ctx = h.mean(axis=1, keepdims=True)                               # (B, 1, H)
+        B, M, H = h.shape
+        hc = nn.concat([h, ctx + nn.Tensor(np.zeros((B, M, H), dtype=nn.DTYPE))], axis=-1)
+        ch_logit = self.rho(hc).reshape(B, M)
+        un_logit = self.unspent(ctx.reshape(B, H))                         # (B, 1)
+        return nn.concat([ch_logit, un_logit], axis=1)
+
+    def shares(self, p, costs, budget, max_tones=None, eff_mask=None) -> np.ndarray:
+        from fhew import nn
+        M = len(p)
+        eff_mask = np.ones(M, dtype=bool) if eff_mask is None else eff_mask
+        X = _mlp_features(p, costs, budget, max_tones, eff_mask)[None].astype(nn.DTYPE)
+        with nn.no_grad():
+            z = self._logits(nn.Tensor(X)).data[0].astype(np.float64)
+        z[:M] = np.where(eff_mask, z[:M], -1e30)
+        e = np.exp(z - z.max())
+        return e / e.sum()
+
+    def __call__(self, p: np.ndarray, effect: EffectModel, budget: float, *,
+                 max_tones: int | None = None, channels: ChannelSet | None = None
+                 ) -> np.ndarray:
+        channels = channels or effect.channels
+        eff_mask = _effective_mask(channels)
+        M = len(p)
+        s = self.shares(p, effect.costs(), budget, max_tones, eff_mask)[:M]
+        if max_tones is not None and int(max_tones) < M:
+            keep = np.argsort(s)[::-1][:int(max_tones)]
+            tot = s.sum()
+            s2 = np.zeros(M)
+            s2[keep] = s[keep]
+            s = s2 * (tot / s2.sum()) if s2.sum() > 0 else s2
+        s = np.where(s >= 0.02, s, 0.0)        # drop dust tones (power below ~2%)
+        return budget * s
+
+    # ------------------------------------------------------------------ data
+    @staticmethod
+    def random_instance(rng: np.random.Generator, M: int = 16):
+        """A random allocation instance: (p, gain, budget, max_tones)."""
+        conc = float(np.exp(rng.uniform(np.log(0.05), np.log(3.0))))
+        p = rng.dirichlet(np.full(M, conc))
+        gain = np.exp(rng.normal(0.0, 0.35, M))
+        budget = float(rng.uniform(0.8, 6.0))
+        max_tones = None if rng.random() < 0.4 else int(rng.integers(1, 6))
+        return p, gain, budget, max_tones
+
+    def fit(self, *, n_instances: int = 6000, M: int = 16, imitation_steps: int = 1500,
+            effect_steps: int = 1500, batch: int = 128, lr: float = 2e-3,
+            tau: float = 1.0, sharpness: float = 8.0, cost_margin: float = 1.3,
+            grid: int = 60, seed: int = 0) -> dict:
+        """Train on random instances: DP imitation, then the effect objective."""
+        import time
+        from fhew import nn
+        rng = np.random.default_rng(seed)
+        ch = ChannelSet.of_size(M)
+        X, P, Gn, Bud, Tgt, Jdp, Caps = [], [], [], [], [], [], []
+        t0 = time.perf_counter()
+        for _ in range(n_instances):
+            p, gain, budget, mt = self.random_instance(rng, M)
+            eff = EffectModel(ch, tau=tau, sharpness=sharpness, gain=gain,
+                              cost_margin=cost_margin)
+            x_dp = exact_dp(p, eff, budget, max_tones=mt, grid=grid)
+            X.append(_mlp_features(p, eff.costs(), budget, mt, np.ones(M, bool)))
+            P.append(p)
+            Gn.append(gain)
+            Bud.append(budget)
+            Tgt.append(np.append(x_dp / budget, max(0.0, 1.0 - x_dp.sum() / budget)))
+            Jdp.append(expected_effect(p, x_dp, eff))
+            Caps.append(M if mt is None else int(mt))
+        X = np.asarray(X, dtype=nn.DTYPE)
+        P, Gn, Bud = np.asarray(P), np.asarray(Gn), np.asarray(Bud)
+        Tgt, Jdp = np.asarray(Tgt, dtype=nn.DTYPE), np.asarray(Jdp)
+        data_s = time.perf_counter() - t0
+        opt = nn.Adam(self.parameters(), lr=lr)
+        hist = {"imitation": [], "effect": []}
+        t1 = time.perf_counter()
+        for step in range(imitation_steps + effect_steps):
+            idx = rng.integers(0, n_instances, size=batch)
+            opt.zero_grad()
+            logits = self._logits(nn.Tensor(X[idx]))
+            if step < imitation_steps:
+                loss = -(nn.log_softmax(logits) * nn.Tensor(Tgt[idx])).sum() / float(batch)
+                hist["imitation"].append(float(loss.data))
+            else:
+                share = nn.softmax(logits)[:, :M]                           # (B, M)
+                # train under the same tone cap the head applies at inference: keep
+                # each instance's top-k shares and rescale them to the same total
+                keep = np.ones((batch, M), dtype=nn.DTYPE)
+                for r, i in enumerate(idx):
+                    k = Caps[i]
+                    if k < M:
+                        keep[r] = 0.0
+                        keep[r, np.argsort(share.data[r])[::-1][:k]] = 1.0
+                kept = share * nn.Tensor(keep)
+                share = kept * (share.sum(axis=1, keepdims=True)
+                                / (kept.sum(axis=1, keepdims=True) + 1e-9))
+                js = share * nn.Tensor((Bud[idx][:, None] * Gn[idx]).astype(nn.DTYPE))
+                g = nn.sigmoid((js - tau) * (sharpness / tau))
+                J = (g * nn.Tensor(P[idx].astype(nn.DTYPE))).sum(axis=1)
+                loss = -(J * nn.Tensor((1.0 / np.maximum(Jdp[idx], 1e-3)).astype(nn.DTYPE))
+                         ).mean()
+                hist["effect"].append(float(loss.data))
+            loss.backward()
+            opt.step()
+        self.info = {"n_instances": n_instances, "data_seconds": data_s,
+                     "train_seconds": time.perf_counter() - t1,
+                     "imitation_final": float(np.mean(hist["imitation"][-50:]))
+                     if hist["imitation"] else None,
+                     "effect_final_ratio": float(-np.mean(hist["effect"][-50:]))
+                     if hist["effect"] else None,
+                     "n_params": int(sum(p.data.size for p in self.parameters()))}
+        return self.info
+
+    def state_dict(self) -> dict:
+        out = {}
+        for name, m in zip(("phi", "rho", "unspent"), self._modules()):
+            out.update({f"{name}.{k}": v for k, v in m.state_dict().items()})
+        return out
+
+    def load_state_dict(self, sd: dict) -> None:
+        for name, m in zip(("phi", "rho", "unspent"), self._modules()):
+            pre = f"{name}."
+            m.load_state_dict({k[len(pre):]: v for k, v in sd.items() if k.startswith(pre)})
+
+
+_MLP_CACHE: dict = {}
+
+
+def pretrained_mlp_allocator(**fit_kw) -> MLPAllocator:
+    """A trained :class:`MLPAllocator`, fitted once per process per config."""
+    key = tuple(sorted(fit_kw.items()))
+    if key not in _MLP_CACHE:
+        m = MLPAllocator(seed=fit_kw.get("seed", 0))
+        m.fit(**fit_kw)
+        _MLP_CACHE[key] = m
+    return _MLP_CACHE[key]
+
+
 class CDTController:
     """Conformal Decision Theory controller on the conservatism knob ``lambda``
     (thesis Section 6.3).
@@ -328,6 +605,7 @@ class AllocationController:
         self.max_tones = None if max_tones is None else max(1, int(max_tones))
         self.last_n_tones = 0
         self.last_kappa = float("nan")
+        self._mlp: MLPAllocator | None = None
 
     def allocate(self, p: np.ndarray, *, observed_channel: int | None = None,
                  dwell_estimate: float = 1.0, current_run: int = 0) -> tuple[np.ndarray, str]:
@@ -360,6 +638,17 @@ class AllocationController:
             power = equal_power(self.effect, self.budget, channels=self.channels)
         elif self.allocator == "spot":
             power = spot(p, self.effect, self.budget)
+        elif self.allocator in ("exact_dp", "mlp"):
+            cap = (None if self.max_tones is None
+                   else tones_from_confidence(self.last_kappa, self.max_tones))
+            if self.allocator == "exact_dp":
+                power = exact_dp(p, self.effect, self.budget, max_tones=cap,
+                                 channels=self.channels)
+            else:
+                if self._mlp is None:
+                    self._mlp = pretrained_mlp_allocator()
+                power = self._mlp(p, self.effect, self.budget, max_tones=cap,
+                                  channels=self.channels)
         else:
             cap = (None if self.max_tones is None
                    else tones_from_confidence(self.last_kappa, self.max_tones))

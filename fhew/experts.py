@@ -440,6 +440,68 @@ class ContextMixingHypothesis(_PredictorHypothesis):
         return int(np.argmax(self.weights))
 
 
+class NeuralPredictorHypothesis(_PredictorHypothesis):
+    """Pretrained zero-shot neural next-hop expert (GRU / Transformer / Mamba-2).
+
+    The trained counterpart of :class:`ContextMixingHypothesis`: a small sequence
+    network (:mod:`fhew.neural`) pretrained once across the adversary library, with
+    the sensor's ``P_d`` / ``P_fa`` randomised during pretraining so the same weights
+    serve every operating point. It enters the Fixed-Share mixture through the
+    ordinary hypothesis interface -- the mixture is untouched -- so adding it can
+    cost at most the mixture's ``log N`` regret over the best expert, and it earns
+    weight only on the slots where it actually predicts better.
+
+    Unlike the counting experts it reads the **whole** lossy observation, not the
+    clean-channel subsequence: ``step`` recovers the slot's detection mask from the
+    reduced emission vector (exact: the sensor-aware emission is two-valued) and the
+    network's carried state advances once per slot in :meth:`observe_clean`. It is
+    information-parity safe for the same reason every expert is -- it consumes only
+    the emission the bank already computes; the true channel and the generator label
+    were pretraining targets and are never seen at run time.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, *, net=None,
+                 arch: str = "gru", floor: float = 0.01, pretrain: dict | None = None):
+        if net is None:
+            from fhew.neural import pretrained
+            net = pretrained(arch, channels.size, **dict(pretrain or {}))
+        if net.M != channels.size:
+            raise ValueError(f"network was built for M={net.M}, channel set has "
+                             f"{channels.size}")
+        self.net = net
+        self.floor = float(floor)
+        super().__init__(label, channels)
+
+    def _reset_model(self) -> None:
+        self.state = self.net.init_state()
+        self._feat = None
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        from fhew.neural import mask_from_log_emission, slot_features
+        self._feat = slot_features(mask_from_log_emission(log_emission))
+        return super().step(log_emission)
+
+    def observe_clean(self, channel: int | None) -> None:
+        # The channel argument is ignored: the network already read this slot's
+        # full detection mask in step(). This hook is just "the slot has ended".
+        if self._feat is not None:
+            self.state, logits = self.net.step(self.state, self._feat)
+            self._feat = None
+            z = logits - logits.max()
+            p = np.exp(z)
+            p /= p.sum()
+            p = (1.0 - self.floor) * p + self.floor * self.channels.uniform()
+            self.prior = p
+            self._last_predict = p.copy()
+
+    def _forget_model(self, retain: float) -> None:
+        self.state = (self.net.scale_state(self.state, retain)
+                      if retain > 0.0 else self.net.init_state())
+        if self.state is None:
+            self.state = self.net.init_state()
+        self._feat = None
+
+
 class PhaseSpacePredictorHypothesis(_PredictorHypothesis):
     """Short-horizon forecaster for unknown chaotic dynamics (paper Section 5).
 
@@ -1569,6 +1631,12 @@ def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
         return ContextMixingHypothesis(spec.label, channels,
                                        max_order=spec.options.get("max_order", 3),
                                        eta=spec.options.get("eta", 0.5))
+    if spec.kind == "neural":
+        return NeuralPredictorHypothesis(spec.label, channels,
+                                         net=spec.options.get("net"),
+                                         arch=spec.options.get("arch", "gru"),
+                                         floor=spec.options.get("floor", 0.01),
+                                         pretrain=spec.options.get("pretrain"))
     if spec.kind == "phase_space":
         return PhaseSpacePredictorHypothesis(spec.label, channels,
                                              dim=spec.options.get("dim", 3),

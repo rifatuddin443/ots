@@ -107,7 +107,9 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
                             weak_keyspace=256, lcg_seed_max=1024,
                             max_order: int = 4, structured: bool = True,
                             beam_keyspace: int = 2 ** 18,
-                            max_lag: int = 64) -> list[HypothesisSpec]:
+                            max_lag: int = 64,
+                            neural: str | None = None,
+                            neural_pretrain: dict | None = None) -> list[HypothesisSpec]:
     """Experts for the Fixed-Share **next-channel predictor** (thesis §4.2).
 
     The identification experts (one per known family) plus a *zero-shot universal
@@ -125,6 +127,12 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     hybrids), `seed_beam_*` (weak-seed and truncated-LCG secrets anywhere in a
     ``beam_keyspace`` / full-modulus keyspace) and `bm_wide` (LFSRs and other
     GF(2)-linear generators up to length 32).
+
+    ``neural`` (``"gru"``, ``"transformer"`` or ``"mamba2"``) adds the pretrained
+    neural next-hop expert (:class:`~fhew.experts.NeuralPredictorHypothesis`) as one
+    more mixture member; ``neural_pretrain`` overrides its
+    :class:`~fhew.neural.PretrainConfig`. Off by default, so the default predictor
+    stays training-free.
     """
     specs = identification_bank_specs(
         n_channels, lfsr_lengths=lfsr_lengths, weak_keyspace=weak_keyspace,
@@ -145,6 +153,10 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
         if n_channels & (n_channels - 1) == 0:      # BM reads channel bits
             specs.append(HypothesisSpec("bm_wide", "lfsr", "bm_adaptive",
                                         options={"max_length": 32}))
+    if neural:
+        specs.append(HypothesisSpec("neural", "any", "neural",
+                                    options={"arch": neural,
+                                             "pretrain": dict(neural_pretrain or {})}))
     specs.append(HypothesisSpec("barrage", "none", "barrage"))
     return specs
 
@@ -159,7 +171,7 @@ EXPERT_TARGET_FAMILY = {
     "chaos": "chaos", "chaos_id": "chaos", "phase_space": "chaos",
     "markov": "markov", "context_mixing": "markov", "behaviour": "markov",
     "rule_search": "structured", "seed_beam_weak": "weak_seed",
-    "seed_beam_lcg": "lcg", "bm_wide": "lfsr",
+    "seed_beam_lcg": "lcg", "bm_wide": "lfsr", "neural": "markov",
     "barrage": "unknown", "H0": "unknown",
 }
 

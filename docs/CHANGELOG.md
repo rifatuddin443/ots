@@ -11,6 +11,47 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — DL/RL components, part 1: autograd, neural expert, exact + learned allocator, active probing
+
+Implements the deep-learning and probing pieces the thesis names but the repo had only
+as prose. Pure numpy (a small autograd, `fhew/nn.py`), fixed-seed reproducible, CPU.
+
+- `fhew/nn.py` — minimal reverse-mode autograd (Tensor, elementwise / reduction /
+  shape ops, fused softmax / cross-entropy / layer-norm / Huber), `Module` with
+  `state_dict` save/load, `Linear`, `MLP`, `Adam`. Finite-difference checked
+  (`tests/test_nn.py`). Shared by every network below.
+- `fhew/neural.py` + `NeuralPredictorHypothesis` (`fhew/experts.py`, spec kind
+  `"neural"`) — the zero-shot neural next-hop expert: GRU (fallback), causal
+  Transformer and a Mamba-2-style selective SSM behind one stateful forward;
+  pretrained once across the adversary library with sensor domain randomisation
+  (held-out families never seen); enters the Fixed-Share mixture through the existing
+  hypothesis interface (mixture untouched). Opt in with
+  `prediction_expert_specs(M, neural="gru"|"transformer"|"mamba2")`. Weights cached in
+  `results/models/` (`$FHEW_MODEL_DIR`).
+- `fhew/allocator.py` — `exact_dp` (exact multiple-choice-knapsack DP on a power grid,
+  with the tone cap; brute-force checked), `expected_effect`, and `MLPAllocator`
+  (DeepSets head, DP imitation then direct training on the effect model).
+  `AllocationController(allocator="exact_dp"|"mlp")`.
+  **exp31**: greedy knapsack averages 0.92 of the DP optimum (5th pct 0.76); it leaves
+  ~8% on the table when the tone cap binds because it funds a channel only to
+  1.3 tau. The MLP head averages 0.95 (0.996-1.0 on the system's own predictives) at
+  0.3 ms/call vs 5 ms for the DP, but has a worse tail on sharp/ample instances.
+- `fhew/probe.py` — active probing (Section 8): denial-burst probe on the predicted
+  channel, `AdaptivityTest` (open loop vs closed loop with a composite reaction-strength
+  prior, baseline hit rate calibrated on control slots), closed-form `expected_info_gain`
+  and `probe_value` (`q^b [I(A;O|x) + beta P(decide|x)] - lambda c`), policies
+  (passive, fixed schedule, always, info-gain, Thompson-sampling contextual bandit) and
+  the side-loop `run_probe_engagement`.
+  **exp32**: passive observation never decides (posterior stays at 0.5, by
+  construction); on an LFSR the info-gain rule reaches 0.97 / 1.00 (open / adaptive)
+  with ~20 probe slots and spends **zero** probes on a CSPRNG, where always-probe wastes
+  48. A peaky Markov hopper is barely separable by any policy (<=0.27). The bandit
+  learns probing pays only at high kappa (not mid-uncertainty as Section 8 guessed) but
+  trails the analytic rule (0.50 / 0.87).
+- Tests: `test_nn.py`, `test_neural.py`, `test_allocator_exact.py`, `test_probe.py`.
+
+---
+
 ## 2026-11-21 — RL branch rebased onto the latest dashboard; The game is page 4
 
 `claude/novel-rl-psro` now carries everything on `claude/vibrant-dirac-22pndv` (the
