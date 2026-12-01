@@ -206,3 +206,43 @@ def markov_vs_uniform_kl_cap(T: np.ndarray, p_d: float, p_fa: float = 0.0) -> fl
 def identification_lower_bound(delta: float, d_max: float) -> float:
     """``E_P[tau] >= kl(1-delta, delta) / D_max`` for any delta-correct identifier."""
     return float(kl_bernoulli(1.0 - delta, delta) / d_max) if d_max > 0 else float("inf")
+
+
+# ------------------------------------------------------------- Proposition 5
+def hedge_identifiable(excitation: float, eps: float = 1e-9) -> bool:
+    """Proposition 5 (persistent excitation): a full-information Hedge learner's rate is
+    locally identifiable iff the jamming is persistently exciting, measured by the mean
+    per-slot loss spread (:func:`fhew.learners.persistent_excitation`) being ``> 0``.
+
+    Hedge updates ``logw -= eta * loss_t``; two rates ``eta, eta'`` give the *same* weight
+    path (hence the same hop law) for every slot iff ``loss_t`` is constant across arms
+    every slot, i.e. the excitation is zero. So the Fisher information of ``eta`` is zero
+    when excitation is zero and positive otherwise -- identifiability is exactly
+    persistent excitation. (Gain-based EXP3 is different: its importance-weighted update
+    ``logw[a] += eta * r/p[a]`` moves the weights even under constant reward, so it
+    self-excites and is identifiable without jamming.)
+    """
+    return float(excitation) > eps
+
+
+def hedge_fisher_information(losses: np.ndarray, p0: np.ndarray, eta: float) -> float:
+    """Fisher information of Hedge's rate ``eta`` from a loss sequence (one engagement).
+
+    For Hedge the next-hop law is ``p_t = softmax(-eta * L_t)`` with ``L_t`` the cumulative
+    loss vector; ``d/deta log p_t(a) = -(L_t(a) - E_{p_t}[L_t])``. The per-slot Fisher
+    information is ``Var_{p_t}(L_t)``, and it is zero exactly when the accumulated losses
+    are flat across arms -- the no-excitation case. ``losses`` is ``(T, M)`` per-slot loss
+    vectors; ``p0`` the start distribution (uniform).
+    """
+    L = np.asarray(losses, dtype=np.float64)
+    cum = np.zeros(L.shape[1])
+    info = 0.0
+    for t in range(L.shape[0]):
+        z = -eta * cum
+        z -= z.max()
+        p = np.exp(z) * (p0 > 0)
+        p = p / p.sum()
+        info += float((p * cum * cum).sum() - (p * cum).sum() ** 2)   # Var_p(cum loss)
+        cum = cum + L[t]
+    return info / max(L.shape[0], 1)
+

@@ -49,6 +49,7 @@ from experiments import (
     exp36_scaling,
     exp37_headline_statistics,
     exp38_sensitivity,
+    exp39_learner_identification,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -88,12 +89,14 @@ EXPERIMENTS = {
     "exp36": exp36_scaling,
     "exp37": exp37_headline_statistics,
     "exp38": exp38_sensitivity,
+    "exp39": exp39_learner_identification,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
 # slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
 # standalone). Pretrained next-hop networks are cached in results/models/.
-_RL_EXPERIMENTS = {"exp28", "exp29", "exp30", "exp31", "exp32", "exp33", "exp34", "exp36"}
+_RL_EXPERIMENTS = {"exp28", "exp29", "exp30", "exp31", "exp32", "exp33", "exp34",
+                   "exp36", "exp39"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -251,6 +254,12 @@ def _headline(name: str, r: dict) -> dict:
                                         "p_holm": row["p_holm"],
                                         "significant": row["significant"]}
                     for row in r["table"]}
+        if name == "exp39":
+            return {"diag": {t: d["diag"] for t, d in r["A"].items()},
+                    "hedge_excited_vs_null": {
+                        e: {"reactive": r["B"]["hedge"]["reactive"][e]["exact"]["mean"],
+                            "null": r["B"]["hedge"]["null"][e]["exact"]["mean"]}
+                        for e in r["B"]["hedge"]["reactive"]}}
         if name == "exp38":
             return {"h0_prior": {k: v["oob_unknown"]["mean"] for k, v in r["C"].items()},
                     "fixed_share_post_switch": {k: v["post_switch_top1"]["mean"]

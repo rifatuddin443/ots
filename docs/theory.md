@@ -246,6 +246,51 @@ bound(δ_eff)`).
 
 ---
 
+## Proposition 5 (learning-rule identifiability under persistent excitation)
+
+**Setting** (`fhew/learners.py`). The emitter runs a no-regret / bandit learner over the
+`M` channels, driven by the feedback a jammer induces. A learner-hypothesis in the bank
+replays the learner from the observed hops and the jammer's own committed power, and is
+scored by the detection-level likelihood (Prop. 1's emission). Consider the
+full-information **Hedge** learner, `logw_t = -eta * L_t`, `L_t = sum_{s<t} loss_s`,
+`p_t = softmax(logw_t)`, where `loss_s in R^M` is the sensed jammed band at slot `s`.
+
+**Proposition 5.** Two rates `eta != eta'` induce the same hop law `p_t` at every slot
+*iff* the cumulative loss `L_t` is constant across the effective arms at every slot --
+i.e. the jamming is not *persistently exciting*. Equivalently, the per-slot Fisher
+information of `eta` is `Var_{p_t}(L_t)`, which is zero exactly on the unexcited slots.
+Hence `eta` (and, a fortiori, the rule) is locally identifiable iff the excitation
+`E = (1/T) sum_t [max_a (1-g(x_t))_a - min_a (1-g(x_t))_a] > 0`.
+
+*Proof.* `d/deta log p_t(a) = -(L_t(a) - E_{p_t}[L_t])`, so the score is zero for all `a`
+at slot `t` iff `L_t` is constant across the support, and then the slot's Fisher
+information `Var_{p_t}(L_t) = 0`. If every slot's loss is flat across arms, `L_t` is flat
+for all `t` and `p_t = softmax(-eta * const) = uniform` for every `eta`, so the law does
+not depend on `eta`; the total Fisher information `sum_t Var_{p_t}(L_t)` is zero. Conversely
+one exciting slot gives a positive-variance term. A flat loss across arms is exactly
+`E = 0` (the per-channel denial is the same on every arm). ∎
+
+**Consequence for the probe (component 1).** This sharpens active probing
+(`fhew/probe.py`) from "reactive vs deterministic" to **optimal input design for
+identification**: to identify a learner's rate, the probe should *maximise* the loss
+spread `Var_{p_t}(L_t)` it induces -- jam the channels the learner currently favours, so
+its weights are forced to move at an `eta`-dependent rate. A jammer that never jams, or
+jams every channel equally, learns nothing about `eta`.
+
+**Remark (gain-based EXP3 self-excites).** EXP3's importance-weighted *gain* update
+`logw[a] += eta * r_a / p_t(a)` moves the weights even under constant reward `r` (the
+chosen arm's inverse-probability gain is larger when it is less likely), so the weight
+path depends on `eta` without any jamming. EXP3's rate is therefore identifiable even at
+zero excitation -- confirmed in exp39, where EXP3 is recovered under a null jammer while
+Hedge is not.
+
+*Check (exp39, panel B; `fhew.theory.hedge_fisher_information`).* With a reactive jammer
+(excitation ~0.9) Hedge's rate is recovered on 50--75% of engagements; with no jammer
+(excitation 0) on 0% -- the rule family itself becomes unidentifiable. EXP3 is recovered
+in both. The Fisher-information formula is zero on a flat loss sequence and positive on an
+exciting one.
+
+
 ## References
 
 - I. Gibbs and E. Candès, "Adaptive conformal inference under distribution shift," NeurIPS 2021.

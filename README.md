@@ -581,6 +581,40 @@ python -m experiments.exp34_emitter_sorting
 python -m scripts.run_all --only exp30 exp31 exp32 exp33 exp34
 ```
 
+## Learning-rule identification: put the learner in the bank (`exp39`)
+
+The identification bank is extended from *oblivious* generators to *adaptive* emitters
+by adding hypotheses over the emitter's **learning algorithm** -- EXP3, Exp3-IX,
+epsilon-greedy Q-learning, Hedge and follower-avoid, each over a hyper-parameter grid
+(`fhew/learners.py`). Each learner-hypothesis **replays the learner from the jammer's own
+committed-power log** (information the jammer legitimately has), computes the reward the
+emitter received through the shared effect model, and is scored by the *same*
+detection-level likelihood as LFSR/LCG/Markov; the e-process then declares e.g. "EXP3
+with eta ~ 0.3", with `H_0` still active. This answers "real adversaries adapt" directly:
+one likelihood over oblivious *and* adaptive families.
+
+- **It identifies the rule.** EXP3, Exp3-IX and Hedge are identified at 0.95-1.00 at a
+  strong sensor; oblivious controls are never mislabeled as learners (LFSR/Markov 1.00 to
+  their own family, CSPRNG 0.90 to *unknown*) -- adding learner hypotheses does not cost
+  the none-of-the-above safety.
+- **Identifiability = persistent excitation (Proposition 5, `docs/theory.md`).** Hedge's
+  rate is recovered only when the jamming is persistently exciting: with a reactive
+  jammer (excitation ~0.9) 0.40-0.80 of the time, with no jammer (excitation 0) **never**
+  -- its weights cannot move without a non-zero loss, so the likelihood in eta is flat.
+  The Fisher information of eta is `Var_{p_t}(cumulative loss)`, zero exactly on the
+  unexcited slots. This gives the active probe (component 1) a sharper job than "reactive
+  vs deterministic": **optimal input design for identification** -- maximise the loss
+  spread the probe induces. (Gain-based EXP3 self-excites through its importance weights,
+  so it is identified even without jamming -- shown as the contrast.)
+- **Honest boundary.** Near-deterministic learners degrade like exact deterministic
+  generators: epsilon-greedy Q-learning identifies perfectly at `P_d = 1` but cliffs to
+  0 under a lossy sensor (the replay desyncs on missed hops), and follower-avoid is
+  near-uniform and weakly separable from `H_0`.
+
+```bash
+python -m experiments.exp39_learner_identification   # confusion matrix, identifiability, robustness
+```
+
 ## Theory, grounding, classical deinterleaving, scaling and statistics (`exp35`–`exp38`)
 
 - **Theory** ([`docs/theory.md`](docs/theory.md); paper section "Theoretical
@@ -705,8 +739,10 @@ fhew/
   theory.py          computable bounds of the four theoretical results (docs/theory.md)
   grounding.py       RFUAV-calibrated parameter ranges (data/rfuav_table4.csv)
   stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
+  learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
+                     replayed from the jam log, in the same bank — thesis headline
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp38 + shared style/harness
+experiments/         exp1..exp39 + shared style/harness
 scripts/run_all.py   run everything (RL/DL exp28-exp34 and scaling exp36 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
@@ -731,6 +767,7 @@ tests/test_sorter.py               9 tests for scenes, Kalman tracks, the GAT so
 tests/test_theory.py              11 numerical checks of the four theoretical results
 tests/test_grounding.py            4 tests for the RFUAV grounding
 tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
+tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
 ```
 
 ## Design rules that keep it reuse-ready (paper §12)

@@ -11,6 +11,30 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — Learning-rule identification: put the learner in the bank
+
+- `fhew/learners.py` — replayable learner models (EXP3, Exp3-IX, epsilon-greedy
+  Q-learning, Hedge, follower-avoid), a `LearnerHypothesis` that replays the learner from
+  a shared `JamLog` (the jammer's own committed power) and the shared effect model and is
+  scored by the same detection-level likelihood as the generator families,
+  `build_identification_bank` mixing generator + learner + H_0 hypotheses, a
+  `ReactiveSpotJammer` excitation source, `LearnerEmitter` + `learner_exp3/qlearn/hedge`
+  registry generators, and the identifiability helpers (`fisher_information_eta`,
+  `persistent_excitation`).
+- **exp39.** Rule confusion matrix (EXP3/Exp3-IX/Hedge 0.95-1.00; oblivious LFSR/Markov to
+  their own family, CSPRNG to unknown — none-of-the-above safe, 0 spurious learner-IDs);
+  persistent-excitation panel (Hedge identifiable only when excited, EXP3 self-excites);
+  robustness vs P_d (Hedge/EXP3 robust, epsilon-greedy Q cliffs under erasure — the
+  near-deterministic replay desync, a documented boundary).
+- **Proposition 5** (`docs/theory.md`, `fhew/theory.py`): a full-information Hedge
+  learner's rate is identifiable iff the jamming is persistently exciting; the per-slot
+  Fisher information is Var_{p_t}(cumulative loss), zero exactly on unexcited slots. This
+  reframes the active probe as optimal input design for identification. Gain-based EXP3
+  self-excites (remark).
+- Tests: `tests/test_learners.py` (11). run_all registers exp39 (opt-in); README + paper.
+
+---
+
 ## 2026-12-01 — Scaling to M = 64/128, full statistics, sensitivity
 
 - **exp36 (scaling).** M = 16 / 64 / 128, 30 seeds, load-matched (P_fa = 0.16/M) and
