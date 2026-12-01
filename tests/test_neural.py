@@ -106,3 +106,15 @@ def test_prediction_specs_opt_in():
     specs = prediction_expert_specs(16, neural="mamba2", neural_pretrain={"steps": 5})
     neural = [s for s in specs if s.label == "neural"][0]
     assert neural.options["arch"] == "mamba2" and neural.options["pretrain"] == {"steps": 5}
+
+
+def test_transformer_streams_past_its_window_on_trained_positions():
+    net = N.build_net("transformer", M, seed=4, **SMALL["transformer"])     # window 24
+    x = N.batch_features(np.random.default_rng(1).random((1, 40, M)) < 0.2)
+    st = net.init_state()
+    for t in range(40):
+        st, lg = net.step(st, x[0, t])
+    assert len(st) == net.window - 1     # never reads the untrained last position
+    with nn.no_grad():
+        ref, _ = net.forward(nn.Tensor(x[:, 40 - (net.window - 1):]))
+    assert np.allclose(ref.data[0, -1], lg, atol=1e-5)

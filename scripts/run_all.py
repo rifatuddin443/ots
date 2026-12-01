@@ -40,6 +40,11 @@ from experiments import (
     exp21_identification_converse,
     exp28_psro_exploitability,
     exp29_rl_jammer,
+    exp30_neural_expert,
+    exp31_allocator_exact,
+    exp32_active_probing,
+    exp33_rl_adversaries,
+    exp34_emitter_sorting,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -70,11 +75,17 @@ EXPERIMENTS = {
     "exp21": exp21_identification_converse,
     "exp28": exp28_psro_exploitability,
     "exp29": exp29_rl_jammer,
+    "exp30": exp30_neural_expert,
+    "exp31": exp31_allocator_exact,
+    "exp32": exp32_active_probing,
+    "exp33": exp33_rl_adversaries,
+    "exp34": exp34_emitter_sorting,
 }
 
-# RL experiments are opt-in: they train policies / run PSRO and are slow, so the
-# default sweep skips them. Run with ``--only exp28 exp29`` (or standalone).
-_RL_EXPERIMENTS = {"exp28", "exp29"}
+# RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
+# slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
+# standalone). Pretrained next-hop networks are cached in results/models/.
+_RL_EXPERIMENTS = {"exp28", "exp29", "exp30", "exp31", "exp32", "exp33", "exp34"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -200,6 +211,25 @@ def _headline(name: str, r: dict) -> dict:
         if name == "exp29":
             return {g: {k: d[k]["denied_mean"] for k in ("ots_pipeline", "rl_jammer")}
                     for g, d in r["panelA"].items()}
+        if name == "exp30":
+            return {"best_arch": r["meta"]["best_arch"],
+                    "ablation": {a: {k: round(v[k], 3) for k in ("lib_strong", "held_strong")}
+                                 for a, v in r["ablation"].items()},
+                    "top1": {g: {m: round(d["top1"][m]["mean"], 3) for m in d["top1"]}
+                             for g, d in r["generators"].items()}}
+        if name == "exp31":
+            return {a: {"mean_ratio": d["mean"], "p05": d["p05"],
+                        "ms": r["seconds_per_call"][a] * 1e3}
+                    for a, d in r["overall"].items()}
+        if name == "exp32":
+            return {p: {f"{b}/{t}": d[b][t]["accuracy"] for b in d for t in d[b]}
+                    for p, d in r["rows"].items()}
+        if name == "exp33":
+            return {h: row["ots_pipeline"]["denied_mean"] for h, row in r["table"].items()}
+        if name == "exp34":
+            return {"false_id": {m: [x["hard_false_id"] for x in rows]
+                                 for m, rows in r["panelC"].items()},
+                    "gat_close_fp": r["panelA"]["close_fp_decoy"]["GAT sorter"]}
     except Exception as exc:  # pragma: no cover
         return {"note": f"headline extraction failed: {exc}"}
     return {}

@@ -11,6 +11,27 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — DL/RL components, part 4: neural-expert experiment, run_all + README
+
+- **exp30** (encoder ablation + the network in the mixture). Same pretraining budget
+  for all three: Mamba-2 has the lowest in-library log-loss (1.88 nats vs 2.77
+  uniform; the only one that learns LFSR structure), the Transformer generalises best
+  to the held-out families (1.56), the GRU is 13x faster per slot. The Transformer alone
+  predicts held-out quadratic-CG at 1.00 top-1 (context mixing 0.64). Added to the light
+  mixture the duel / PSRO use, it lifts quadratic-CG 0.80 -> 1.00 and arithmetic 0.87 ->
+  1.00 and cuts log-loss by up to 1.9 nats/slot, never costing more than 0.002; in the
+  full proposed mixture it changes nothing (rule search / seed beam already cover those
+  families). It cannot crack an LFSR alone (0.13 vs 0.99).
+- Fix found by exp30: next-hop training never scores the last crop position, so the
+  Transformer's final position embedding is untrained; streaming now keeps
+  `window - 1` slots (regression test `test_transformer_streams_past_its_window...`).
+- Default neural architecture is Mamba-2 (GRU the fallback, per §3.3).
+- `scripts/run_all.py` registers exp30-exp34 (opt-in, like exp28/exp29); README gains
+  the "Deep-learning components, active probing and emitter sorting" section, the new
+  modules in the package layout and the new test files.
+
+---
+
 ## 2026-12-01 — DL/RL components, part 3: Layer-0 GNN emitter sorter + Kalman tracks
 
 - `fhew/sorter.py` — `FingerprintedDetection` (schema-v1 `Detection` + carrier-frequency

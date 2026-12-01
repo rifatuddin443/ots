@@ -461,7 +461,7 @@ class NeuralPredictorHypothesis(_PredictorHypothesis):
     """
 
     def __init__(self, label: str, channels: ChannelSet, *, net=None,
-                 arch: str = "gru", floor: float = 0.01, pretrain: dict | None = None):
+                 arch: str = "mamba2", floor: float = 0.01, pretrain: dict | None = None):
         if net is None:
             from fhew.neural import pretrained
             net = pretrained(arch, channels.size, **dict(pretrain or {}))
@@ -1634,7 +1634,7 @@ def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
     if spec.kind == "neural":
         return NeuralPredictorHypothesis(spec.label, channels,
                                          net=spec.options.get("net"),
-                                         arch=spec.options.get("arch", "gru"),
+                                         arch=spec.options.get("arch", "mamba2"),
                                          floor=spec.options.get("floor", 0.01),
                                          pretrain=spec.options.get("pretrain"))
     if spec.kind == "phase_space":

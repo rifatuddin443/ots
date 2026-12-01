@@ -514,6 +514,73 @@ python -m dashboard.build          # records the Game block into data.js (~2 min
 python -m dashboard.serve          # http://127.0.0.1:8050/#/game : live "New run" + "Step PSRO"
 ```
 
+## Deep-learning components, active probing and emitter sorting (`exp30`–`exp34`)
+
+The remaining DL/RL pieces the thesis names, built on one dependency-free numpy
+autograd (`fhew/nn.py`; finite-difference checked) so the package still installs with
+numpy + scipy alone. All are opt-in experiments (`--only exp30 ... exp34`).
+
+- **Neural next-hop expert (§3.3 / §4.2, `exp30`).** `fhew.neural` gives a GRU
+  (fallback), a causal Transformer and a Mamba-2-style selective state-space model one
+  stateful interface, pretrains them across the adversary library with the sensor's
+  `P_d` / `P_fa` randomised (the three "new algorithm" families held out), and enters
+  the result into the Fixed-Share mixture as **one more expert**
+  (`NeuralPredictorHypothesis`, spec kind `"neural"`; the mixture is untouched).
+  Opt in with `prediction_expert_specs(M, neural="mamba2")`. Ablation: Mamba-2 has
+  the lowest in-library log-loss (1.88 nats vs 2.77 uniform; the only one that learns
+  LFSR structure), the Transformer generalises best to the held-out families (1.56),
+  the GRU is 13x faster per slot (0.06 ms). Zero-shot, the network predicts the
+  held-out quadratic-CG at **1.00** top-1 (training-free context mixing: 0.64). In the
+  light mixture the closed-loop duel and PSRO use, adding it lifts quadratic-CG 0.80 ->
+  1.00 and arithmetic 0.87 -> 1.00 and cuts log-loss by up to 1.9 nats/slot; in the full
+  proposed mixture it changes nothing (+-0.002 nats), because rule search and the
+  seed beam already cover those families. It cannot crack an LFSR on its own (0.13
+  vs 0.99 for the algebraic expert) -- the answer to "why not just train a net?".
+- **Exact and learned allocators (§7.3, `exp31`).** `exact_dp` solves the
+  threshold-aware allocation exactly on a power grid (multiple-choice knapsack with the
+  tone cap); `MLPAllocator` is the small learned head (DP imitation, then trained
+  directly on the effect model). The greedy knapsack averages **0.92** of the optimum
+  (5th pct 0.76) at 0.05 ms; it leaves ~8% of expected denial unspent when the tone cap
+  binds, because it funds a channel only to 1.3 tau. The MLP head averages **0.95**
+  (0.996–1.0 on the predictives the system actually produces) at 0.3 ms vs 5 ms for the
+  DP, with a worse tail on sharp predictions with ample budget.
+- **Active probing (§8, `exp32`).** `fhew.probe` turns a brief denial burst on the
+  predicted channel into a causal test of open-loop vs closed-loop (`AdaptivityTest`,
+  composite reaction-strength prior, baseline hit rate calibrated on control slots)
+  and decides when to probe from `V = q^b [I(A;O|x) + beta P(decide|x)] - lambda c`.
+  Passive observation **never** decides (an un-jammed evader hops exactly like its
+  base generator); on an LFSR the information-gain rule identifies the control loop
+  0.97 / 1.00 (open / adaptive) with ~20 probe slots and spends **zero** probes on a
+  CSPRNG, where always-probing wastes 48. A peaky Markov hopper stays hard for every
+  policy (<= 0.27). The contextual bandit learns that probing pays only at high
+  predictability (not at mid-uncertainty, as §8 guessed) but trails the analytic rule.
+- **DQN and the hopper that refits when jammed (§11, `exp33`).** `fhew.rl.dqn` adds a
+  DQN hopper (MLP Q-network, replay, double-DQN targets), a reactive variant that
+  switches learning back on when its own denial climbs, and registry generators
+  `rl_dqn_hopper` / `rl_ppo_hopper` / `rl_reactive_hopper`. Pretrained only on scripted
+  jammers, the DQN escapes them best of all (denied 0.013 / 0.034), but a greedy
+  Q-policy is deterministic, so the OTS pipeline learns it (0.257 against a 0.119
+  CSPRNG floor); refitting cuts that to **0.172**, while stochastic PPO and EXP3 sit at
+  the floor.
+- **Layer-0 emitter sorting (§3.2, `exp34`).** `fhew.sorter` simulates moving,
+  crossing and decoy emitters with bearing / power / RF-fingerprint detections, runs
+  constant-velocity Kalman tracks, and associates detections with a graph-attention
+  network over normalised innovations (baselines: tracker-only, hand-weighted
+  tracker, static clustering). It sorts interleaved, crossing and towed-decoy scenes
+  at purity / completeness **1.00 / 1.00** with ~0 identity swaps (0.98 / 0.97 for a
+  decoy with a 2-sigma fingerprint gap; breaks below ~1 sigma at 2 degrees), and closes
+  the `exp27` failure: hard false-ID of the real CSPRNG under an LFSR decoy drops from
+  0.75–1.00 (unsorted, persistence >= 0.7) to **0.00**.
+
+```bash
+python -m experiments.exp30_neural_expert      # pretrains 3 networks once (cached in results/models/)
+python -m experiments.exp31_allocator_exact
+python -m experiments.exp32_active_probing
+python -m experiments.exp33_rl_adversaries
+python -m experiments.exp34_emitter_sorting
+python -m scripts.run_all --only exp30 exp31 exp32 exp33 exp34
+```
+
 ## Package layout
 
 Each concern is a single flat module in `fhew/` (the former subpackages were
@@ -558,9 +625,16 @@ fhew/
     hopper.py        learned anti-jam hopper (PPO + online bandit) + rl_hopper generator
     jammer.py        end-to-end learned jammer (PPO / CVaR / group-robust)
     psro.py          empirical game, meta-Nash, PSRO loop, exploitability certificate
+    dqn.py           DQN hopper, the hopper that refits when jammed, and the
+                     rl_dqn_hopper / rl_ppo_hopper / rl_reactive_hopper generators
+  nn.py              minimal numpy autograd + Module / Linear / MLP / Adam (no torch)
+  neural.py          neural next-hop expert: GRU / Transformer / Mamba-2, pretraining
+                     across the adversary library, weight cache — thesis §3.3 / §4.2
+  probe.py           active probing: adaptivity test, I(A;O|x), probe policies — §8
+  sorter.py          Layer-0 emitter sorting: scenes, Kalman tracks, GAT sorter — §3.2
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp29 + shared style/harness
-scripts/run_all.py   run everything (RL exp28/exp29 are opt-in via --only)
+experiments/         exp1..exp34 + shared style/harness
+scripts/run_all.py   run everything (RL/DL exp28-exp34 are opt-in via --only)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
                      control.py (the Control room session + CLI),
                      paper.py (the paper's saved results for the Proof / How pages)
@@ -574,6 +648,12 @@ tests/test_deception.py            9 tests for decoy injection + the counter-ID 
 tests/test_duel.py                 7 tests for the closed-loop engagement (fair-game checks)
 tests/test_rl.py                  17 tests for the RL env, agents, learned hopper/jammer, PSRO
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
+tests/test_nn.py                  13 finite-difference checks for the numpy autograd
+tests/test_neural.py              14 tests for the neural expert (streaming = training, mixture)
+tests/test_allocator_exact.py      6 tests for the exact DP and the MLP allocator head
+tests/test_probe.py                8 tests for the adaptivity test and probe policies
+tests/test_dqn.py                  6 tests for the DQN / reactive-refit hoppers + generators
+tests/test_sorter.py               7 tests for scenes, Kalman tracks and the GAT sorter
 ```
 
 ## Design rules that keep it reuse-ready (paper §12)
@@ -617,5 +697,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 167 tests, ~2 min
+python -m pytest        # 286 tests, ~4 min
 ```

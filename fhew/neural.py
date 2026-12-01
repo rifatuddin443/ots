@@ -213,6 +213,11 @@ class TransformerNet(NextHopNet):
     Learned absolute positions index the slot *within the window*; pretraining crops
     windows at random offsets, so position 0 never means "engagement start" and the
     window can slide at inference. The carried state is the feature buffer.
+
+    Streaming keeps the last ``window - 1`` slots, not ``window``: next-hop training
+    scores positions ``0 .. window-2`` only (the last position's target lies outside the
+    crop), so the final position embedding is never trained and must not be the one
+    every streaming prediction is read from.
     """
 
     arch = "transformer"
@@ -237,11 +242,12 @@ class TransformerNet(NextHopNet):
     def forward(self, x: nn.Tensor, state=None):
         # Inference: x is one new slot; prepend the buffered window and keep the
         # last position's logits. Training: x is a whole crop (state None).
+        ctx = self.window - 1
         if state is not None and len(state):
-            buf = np.concatenate([state, x.data[0]], axis=0)[-self.window:]
+            buf = np.concatenate([state, x.data[0]], axis=0)[-ctx:]
             x = nn.Tensor(buf[None])
         elif state is not None:
-            buf = x.data[0][-self.window:]
+            buf = x.data[0][-ctx:]
         T = x.shape[1]
         if T > self.window:
             raise ValueError(f"sequence of {T} slots exceeds the window {self.window}")
@@ -481,7 +487,7 @@ def model_dir() -> Path:
     return Path(os.environ.get("FHEW_MODEL_DIR", "results/models"))
 
 
-def pretrained(arch: str = "gru", n_channels: int = 16, *, disk: bool = True,
+def pretrained(arch: str = "mamba2", n_channels: int = 16, *, disk: bool = True,
                **overrides) -> NextHopNet:
     """Return a pretrained network, training it once per config and caching it.
 
