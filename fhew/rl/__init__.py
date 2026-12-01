@@ -17,6 +17,9 @@ missing *learned* half of the game and the tool to evaluate it:
       PPO adversary" of thesis Section 11), both an offline-trained policy and an
       online bandit variant, plus registry generators so a learned hopper is a
       first-class truth-side emitter.
+    * :mod:`fhew.rl.dqn`      -- the DQN hopper (MLP Q-network, replay, target net),
+      the reactive variant that refits when jammed, and the ``rl_dqn_hopper`` /
+      ``rl_ppo_hopper`` / ``rl_reactive_hopper`` registry generators.
     * :mod:`fhew.rl.jammer`   -- the end-to-end learned jammer (the "PPO / CVaR-PPO
       jammer" baseline of Section 12), a ``JammerPolicy`` trained to deny hops,
       reusing the shared ``EffectModel`` so g and tau match the pipeline.
@@ -71,6 +74,10 @@ def __getattr__(name):
                 "train_hopper"):
         import fhew.rl.hopper as h
         return getattr(h, name)
+    if name in ("DQNHopperAgent", "DQNConfig", "ReactiveRefitHopper", "train_dqn_hopper",
+                "pretrained_hopper"):
+        import fhew.rl.dqn as d
+        return getattr(d, name)
     if name in ("RLJammerAgent", "train_jammer"):
         import fhew.rl.jammer as j
         return getattr(j, name)

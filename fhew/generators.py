@@ -71,7 +71,8 @@ def register(name: str) -> Callable[[type[Generator]], type[Generator]]:
 #: lookup imports the owning module lazily so ``make_generator("rl_hopper")`` works
 #: without the caller importing ``fhew.rl`` first (and without a circular import at
 #: ``fhew.generators`` load time).
-_LAZY_MODULES = {"rl_hopper": "fhew.rl.hopper"}
+_LAZY_MODULES = {"rl_hopper": "fhew.rl.hopper", "rl_dqn_hopper": "fhew.rl.dqn",
+                 "rl_ppo_hopper": "fhew.rl.dqn", "rl_reactive_hopper": "fhew.rl.dqn"}
 
 
 def get_generator_cls(name: str) -> type[Generator]:

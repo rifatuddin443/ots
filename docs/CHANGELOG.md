@@ -11,6 +11,24 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — DL/RL components, part 2: DQN hopper and the hopper that refits when jammed
+
+- `fhew/rl/dqn.py` — `DQNHopperAgent` (MLP Q-network on `fhew.nn`, replay buffer,
+  double-DQN targets, synced target net, Huber loss, epsilon-greedy over the effective
+  channels; state = sensed jam map, last hop, denial EWMA); `ReactiveRefitHopper`
+  (deployed frozen, switches online learning back on when its own denial EWMA crosses
+  a threshold, freezes again once it escapes); `train_dqn_hopper`,
+  `pretrained_hopper("dqn"|"ppo")`; registry generators `rl_dqn_hopper`,
+  `rl_ppo_hopper`, `rl_reactive_hopper` (lazy-registered).
+- **exp33** (pretrained on scripted jammers only): the DQN escapes scripted jammers
+  best of all (denied 0.013 spot / 0.034 barrage, vs 0.056 / 0.121 for a CSPRNG), but a
+  greedy Q-policy is deterministic, so the OTS pipeline learns it: denied 0.257 against
+  a 0.119 CSPRNG floor, climbing over the engagement. The refit variant cuts that to
+  0.172 (about 7 refits / engagement); stochastic PPO and EXP3 sit at the floor.
+- Tests: `tests/test_dqn.py`.
+
+---
+
 ## 2026-12-01 — DL/RL components, part 1: autograd, neural expert, exact + learned allocator, active probing
 
 Implements the deep-learning and probing pieces the thesis names but the repo had only
