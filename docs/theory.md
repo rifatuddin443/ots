@@ -189,7 +189,7 @@ computational.
 
 *Check (exp35, panel C).* `M = 16` and `M = 64`, 30 episodes: top-1 of three predictors
 lies within 95 % CIs that contain `1/M`; the OTS knapsack and conformal jammers deny
-0.167 [0.159, 0.176] vs `G* = 0.172` at `M = 16` and 0.0435 [0.039, 0.048] vs
+0.167 [0.159, 0.177] vs `G* = 0.172` at `M = 16` and 0.0439 [0.039, 0.049] vs
 `G* = 0.0433` at `M = 64` — the ceiling lies inside the CI, as the theorem predicts.
 
 ---
@@ -409,9 +409,12 @@ from observed labels. The setup covers strong and typical sensors, `α ∈ {0.1,
 `B = 3c` and `max_tones = 4`, against an LFSR, a Markov hopper, the logistic map, a
 CSPRNG and a reactive evader. (a) holds on every episode. The true-label loss stays
 below the bound plus `ε̂` on every episode. Saturation correctly flags the targets the
-budget cannot reach: the CSPRNG and the evader always, and Markov at this budget. On
-the cracked LFSR with `α = 0.3`, `λ` falls to ≈0.6 and the mean tone count drops from
-1.6 to 1.3 at the same loss. *(exp16, panel C)* traces the full loss-vs-tones frontier
+budget cannot reach: the CSPRNG and the evader always (81–86 % of steps saturated),
+and Markov and the logistic map at this budget. On the cracked LFSR (strong sensor)
+`α = 0.3` lets `λ` fall to ≈0.52 and the mean tone count drops from 1.71 (at
+`α = 0.1`) to 1.32 at the same loss (0.198). Under the typical sensor the light bank
+these duels use does not crack the LFSR (loss ≈0.67), so that target saturates too —
+the bound still holds, and the saturation term reports why the target is missed. *(exp16, panel C)* traces the full loss-vs-tones frontier
 of fixed `λ`. CDT lands on it at its target where the target is feasible. For example,
 a Markov hopper at `α = 0.55` realises 0.54–0.55. CDT saturates where the target is not
 feasible.

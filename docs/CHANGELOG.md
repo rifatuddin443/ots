@@ -11,6 +11,74 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-05 — Audit fixes: a live CDT knob, honest certificates, clean held-out sets, spec baselines
+
+An end-to-end review (code vs the Revision 3.1 spec vs the experiment outputs) found
+places where the code did not do what the docs claimed. Each is fixed and re-measured;
+the old claims are corrected where they appear. Merged with the 2026-12-01 work on
+this branch (Propositions 5 and 6 are theirs; the CDT result below is Proposition 7).
+
+**CDT knob was inert → now a calibrated lever (`fhew/allocator.py`, `fhew/duel.py`).**
+`λ` used to be a floor on the predictive applied *before* a budget-exhausting knapsack;
+it never changed which channels were funded, so "CDT-calibrated" was vacuous. `λ` is
+now the knapsack's **coverage-mass target** (fund by `p/c` density until the funded mass
+reaches `λ`, at least one channel), so the funded set is nested in `λ` and the loss is
+monotone. `OTSJammer` books the loss of the power it committed against the next slot's
+clean *observed* label; `CDTController.summary()` reports the bound and its saturation
+diagnostics; `tone_rule="kappa"` keeps the old confidence-to-tones map as an ablation.
+**Proposition 7** (`docs/theory.md`, `fhew.theory.cdt_trace`): mean loss ≤
+`α + (1 − λ_1)/(ηT)` + a saturation term that is zero when a safe band exists and
+otherwise *reports* infeasibility (the old "α + O(1/T) for any sequence" is false once
+the clip binds). Checked in exp35 panel D (holds on every duel) and exp16 panel C (the
+loss-vs-tones frontier).
+
+**Information parity in calibration (`fhew/conformal.py`, `fhew/duel.py`, exp20/24).**
+ACI and CDT were calibrated against the hidden true channel in `run_duel` and in the
+conformal evaluation. Both now calibrate only on the clean observed label (a false
+alarm with probability `ε`, Proposition 1's label-noise term); `feedback="truth_on_clean"`
+survives only as an oracle ablation.
+
+**PSRO certificate (`fhew/rl/psro.py`, exp28, dashboard).** One noisy RL best response
+from a uniform start was reported as "exploitability". Now: an exact LP meta-Nash
+(`lp_nash`), a best-response oracle that adds a library of strong hand-built strategies
+to the trained RL response, common random numbers, measured best responses added to the
+populations, and exploitability reported as a **lower bound** and re-measured on
+held-out seeds. exp28 (8 seeds): ≥ 0.326 → 0.001 (held-out 0.37 → 0.000); meta-Nash
+denial 0.074. That is below the 0.131 the pipeline gets on an oblivious CSPRNG because
+the meta hopper evades reactively — not a Theorem 3 violation (wording fixed in
+exp28 / exp33).
+
+**Tape replay in RL (`fhew/rl/env.py`, exp29, PSRO).** Scripted hoppers replayed one
+fixed tape every episode, so a learned jammer could memorise it. `GeneratorHopper` now
+takes a factory and draws a per-episode key (`episode_key_rng`); exp29 trains on one key
+(fresh trajectory each episode) and evaluates on that key **and on held-out keys**.
+Result: the learned jammer learns a peaky Markov key (0.57) but not the family (0.12 on
+held-out keys vs the pipeline's 0.65); it cannot crack the LFSR (0.14 vs 0.82). The old
+"matches the pipeline on Markov" claim is withdrawn.
+
+**Held-out contamination (`fhew/generators.py`, `fhew/neural.py`, exp14 / exp30).**
+`quadratic_cg` was one fixed 16-cycle for every instance (a `lookup_table` member), and
+three pretraining families contained the lag-2 Fibonacci rule. Coefficients are now
+drawn per instance; `quadratic_cg_trunc` (hidden state, top bits) is added; the neural
+expert's held-out set is `lagged_fib`, `quadratic_cg_trunc`, `sine_map`, with a test
+pinning "no pretraining family contains a held-out family". exp14 gains attribution
+arms (universal experts only; typical sensor).
+
+**Spec baselines (`fhew/online_conformal.py`, exp41, `fhew/sorter.py`).** DtACI,
+a SAOCP-style strongly adaptive calibrator (simplified meta-learner, documented), split
+conformal and the plug-in APS set behind one interface; batch conformal risk control
+for `λ`; `OTSJammer(set_calibrator="dtaci"|"saocp")`. Look-through self-blanking in
+`run_duel(look_through=k, calibrate_on=...)` with a blanking-aware emission
+(`Observation.blanked`). `DBSCANSorter` joins exp34.
+
+**Housekeeping.** `fhew.rl` lazy export of a non-existent `replicator_nash` fixed;
+`scripts/run_all.py` registers exp22–27 and exp41; exp35 panel A flags vacuous bounds;
+exp32 wording matches its numbers; README scope section lists what the spec names but
+the repo does not build (Global PSRO, TD-MPC2, a shared Mamba-2 latent with masked-hop
+pretraining, an open-set embedding score, HDW, a self-tuned CDT step). Tests: 358.
+
+---
+
 ## 2026-12-01 — Inverse game: recover the adversary's latent utility (B8)
 
 - `fhew/inverse_game.py` — a `QuantalResponseEmitter` that plays the entropy-regularised

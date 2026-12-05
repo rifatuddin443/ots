@@ -8,23 +8,30 @@ the same adversaries, as the baseline that shows "what the pipeline's structure 
 worth" (and what the distribution-free guarantee costs). :mod:`fhew.rl.jammer`
 provides it; this experiment measures it.
 
+Protocol (fixed after an audit). Each learned jammer trains against **one key** of
+its hopper family, with a fresh trajectory / phase every episode (so it cannot replay
+a tape), and is evaluated twice: on fresh trajectories of the *training key*
+(``denied_mean``) and on **held-out keys** of the same family (``heldout_mean``).
+An earlier version trained and evaluated on one fixed tape, which let the policy
+memorise the sequence and overstated what it learned.
+
 Two panels:
 
 * **A -- denial by jammer, per hopper family.** Scripted spot / barrage, the OTS
   pipeline, and the learned PPO jammer, each against an LFSR (structured,
   algebraically predictable), a peaky and a broad first-order Markov (statistically
-  predictable), and a keyed CSPRNG (unpredictable). The learned jammer *matches* the
-  pipeline where structure is first-order statistical (Markov) but *loses on the
-  LFSR* -- which it cannot crack without the pipeline's algebraic expert -- and both
-  collapse to the floor on the CSPRNG. That contrast is the point: end-to-end
-  learning recovers the statistical structure for free but not the algebraic
-  structure the pipeline's experts encode.
-* **B -- learning curves.** Denial vs policy-gradient training iteration for the
-  learned jammer against a learnable (peaky Markov) hopper and an unlearnable keyed
-  CSPRNG: denial climbs and plateaus on the Markov source as the policy learns its
-  transition structure, and stays pinned at the barrage floor on the CSPRNG -- the
-  predictability boundary, reached by a learned jammer with no hand-built identify /
-  predict stage.
+  predictable), and a keyed CSPRNG (unpredictable). On the training key the learned
+  jammer learns a peaky Markov hopper's transition structure (~0.57 denial vs the
+  pipeline's ~0.75) but that is *per-key memorisation*: on held-out keys it falls
+  to the barrage level (~0.12), while the pipeline, which learns online, keeps
+  ~0.65. It cannot crack an LFSR at all (~0.14 vs the pipeline's ~0.82) and both
+  floor on the CSPRNG at the uniform ceiling ``G*``. So end-to-end learning
+  recovers *a* key's statistics, not the family's structure -- the pipeline's
+  online experts are what generalise.
+* **B -- learning curves.** Denial vs policy-gradient iteration on the training key
+  and on held-out keys: on the peaky Markov the training-key curve climbs
+  (~0.15 -> ~0.51) while the held-out curve stays flat at the floor; on the CSPRNG
+  both stay at the floor.
 
 A distributionally-robust (CVaR-over-adversaries) training objective is available in
 the library (:func:`fhew.rl.jammer.train_jammer_robust`, and the per-episode

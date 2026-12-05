@@ -585,7 +585,7 @@ def run_psro(channels: ChannelSet, sensor, effect: EffectModel, *, budget: float
         res.jammer_gain.append(rep.jammer_gain)
         res.hopper_gain.append(rep.hopper_gain)
         res.meta_value.append(rep.meta_value)
-        res.heldout_exploitability.append(rep.heldout_exploitability)
+        res.heldout_exploitability.append(float(rep.heldout_exploitability))
         res.heldout_meta_value.append(rep.heldout_meta_value)
         res.jammer_br_label.append(rep.jammer_br_label)
         res.hopper_br_label.append(rep.hopper_br_label)

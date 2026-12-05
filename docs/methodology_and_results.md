@@ -356,13 +356,26 @@ exceeds the reaction latency, i.e. when it is actually exploitable.
 next-channel prediction is not enough to act on, so the action is a power
 *vector* over channels. Because jamming is a threshold effect (`g`, denial
 threshold `τ`, per-channel cost `c_i = cost_margin·τ/gain_i`), the allocation is
-a **greedy threshold-aware knapsack**: raise a conservatism floor `λ` on the
-predictive, rank channels by value density `p_i/c_i`, and fully fund in order
-until the budget `P_J` runs out. Spot (concentrate) and barrage (spread) emerge
-from the predictive and the single knob `λ`, which is calibrated online by a
-Conformal-Decision-Theory controller `λ_{t+1} = λ_t + η(L_t − α)` on the
-realised effect forgone — the same `g`/`τ` the allocator uses, so the risk
-objective and the allocation agree. A **reactive / follower** mode jams the
+a **greedy threshold-aware knapsack**: rank channels by value density `p_i/c_i`
+and fund each to the denial threshold in that order until the funded predictive
+mass reaches a **coverage target `λ`** (at least one channel), the budget `P_J`
+runs out, or the tone cap binds. Spot (`λ → 0`: fund only the top channel) and
+barrage (`λ → 1`: spend the budget) are the two ends of the single knob, and the
+funded set is *nested* in `λ`, so the per-slot effect forgone is non-increasing in
+it. `λ` is calibrated online by a Conformal-Decision-Theory controller
+`λ_{t+1} = clip(λ_t + η(L_t − α), [0, 1])` on the realised effect forgone `L_t`
+— the same `g`/`τ` the allocator uses, so the risk objective and the allocation
+agree. `L_t` is booked only on a *clean* slot and against the **observed** label
+(erasure feedback; no ground truth enters the controller). Proposition 7
+(`docs/theory.md`) gives the guarantee and its honest limit: mean loss
+`≤ α + (1 − λ_1)/(ηT)` **plus a saturation term** that is zero whenever a safe
+band below `λ = 1` meets the target, and grows when the budget cannot reach `α`
+(an unpredictable hopper) — the controller then *reports* the infeasibility
+(`CDTController.summary()`) rather than silently missing the target. (An earlier
+version raised a floor `λ` on the predictive *before* a budget-exhausting
+knapsack; the floor never changed which channels were funded, so the knob was
+inert and the "calibrated" claim was vacuous. `tone_rule="kappa"` keeps the old
+confidence-to-tone-count map as an ablation.) A **reactive / follower** mode jams the
 *currently observed* channel directly (no prediction) whenever the estimated
 dwell exceeds the reaction latency, which is the floor against an unpredictable
 but slow hopper. Water-filling, weighted water-filling, equal-power and spot are

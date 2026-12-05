@@ -73,7 +73,10 @@ class OTSJammer:
     ``lam0`` / ``cdt_alpha`` / ``cdt_eta`` configure the CDT knob (the coverage-mass
     target of :func:`~fhew.allocator.greedy_knapsack`); ``lam0 = 1`` starts from the
     spend-the-budget plan. ``tone_rule="kappa"`` swaps in the earlier uncalibrated
-    confidence-to-tones map (ablation).
+    confidence-to-tones map (ablation). With ``plan="conformal"``,
+    ``set_calibrator`` picks the set calibrator: ``"aci"`` (default, Proposition 1),
+    ``"dtaci"`` or ``"saocp"`` (the strongly adaptive rules of
+    :mod:`fhew.online_conformal`, compared in exp41).
     """
 
     def __init__(self, channels: ChannelSet, sensor: SensorModel, effect: EffectModel, *,
@@ -81,9 +84,11 @@ class OTSJammer:
                  max_tones: int = 3, reaction_latency: float = 2.0,
                  alpha: float = 0.1, gamma: float = 0.03, lam0: float = 1.0,
                  cdt_alpha: float | None = None, cdt_eta: float = 0.05,
-                 tone_rule: str = "cdt", monitor: bool = False):
+                 tone_rule: str = "cdt", monitor: bool = False, set_calibrator: str = "aci"):
         if plan not in ("knapsack", "conformal", "reactive"):
             raise ValueError("plan must be 'knapsack', 'conformal' or 'reactive'")
+        if set_calibrator not in ("aci", "dtaci", "saocp"):
+            raise ValueError("set_calibrator must be 'aci', 'dtaci' or 'saocp'")
         self.channels = channels
         self.M = channels.size
         self.effect = effect
@@ -98,6 +103,15 @@ class OTSJammer:
         self.pred = ChannelPredictor(channels, sensor, specs=specs, monitor=monitor)
         self.cpred = (ConformalChannelPredictor(self.pred, alpha=alpha, gamma=gamma)
                       if plan == "conformal" else None)
+        # optional strongly adaptive set calibrators (fhew.online_conformal); "aci"
+        # keeps the ConformalChannelPredictor rule above
+        self.set_calibrator = set_calibrator
+        self.setcal = None
+        if plan == "conformal" and set_calibrator != "aci":
+            from fhew.online_conformal import DtACICalibrator, SAOCPCalibrator
+            self.setcal = (DtACICalibrator(alpha) if set_calibrator == "dtaci"
+                           else SAOCPCalibrator(alpha))
+        self._pending_p: np.ndarray | None = None
         # The allocator + its CDT knob are cheap to rebuild, which is how reset()
         # returns them to a clean state so one OTSJammer can be reused across duels
         # (the expensive predictor is only reset, never rebuilt).
@@ -118,6 +132,9 @@ class OTSJammer:
         self.pred.reset()
         if self.cpred is not None:
             self.cpred.alpha_t = self.cpred.alpha
+        if self.setcal is not None:
+            self.setcal.reset()
+        self._pending_p = None
         self._new_allocator()
         from fhew.dwell import DwellTracker
         self.dwell = DwellTracker()
@@ -136,10 +153,13 @@ class OTSJammer:
         c_hat = self._clean(obs)
         if calibrate and c_hat is not None and self._pending_power is not None:
             self.alloc.book(self._pending_power, c_hat)
-            if self.cpred is not None and self._pending_set is not None:
+            if self.setcal is not None and self._pending_p is not None:
+                self.setcal.update(self._pending_p, c_hat)
+            elif self.cpred is not None and self._pending_set is not None:
                 self.cpred.calibrate(c_hat in self._pending_set)
         self._pending_power = None
         self._pending_set = None
+        self._pending_p = None
         self.pred.observe(obs)
         self.dwell.update(obs)
 
@@ -157,7 +177,11 @@ class OTSJammer:
         kappa = predictability(p, self.channels)
         conf_set = None
         if self.plan == "conformal":
-            conf_set = self.cpred.prediction_set()
+            if self.setcal is not None:
+                self._pending_p = np.asarray(p, dtype=np.float64).copy()
+                conf_set = self.setcal.prediction_set(self._pending_p)
+            else:
+                conf_set = self.cpred.prediction_set()
             power = jam_set_from_conformal(conf_set, self.effect, self.budget,
                                            channels=self.channels)
         elif self.plan == "reactive":
@@ -179,7 +203,13 @@ class OTSJammer:
     def calibration_summary(self) -> dict:
         """CDT (Prop. 7) and ACI state after an engagement, for reporting."""
         out = {"cdt": self.alloc.cdt.summary()}
-        if self.cpred is not None:
+        if self.setcal is not None:
+            out["set_calibrator"] = {"name": self.setcal.name,
+                                     "threshold": float(self.setcal.threshold()),
+                                     "n_updates": self.setcal.n_updates,
+                                     "miss_rate": (self.setcal.n_miss
+                                                   / max(1, self.setcal.n_updates))}
+        elif self.cpred is not None:
             out["aci_alpha_t"] = float(self.cpred.alpha_t)
         return out
 

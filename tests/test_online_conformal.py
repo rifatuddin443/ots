@@ -172,3 +172,21 @@ def test_look_through_mode_is_silent_on_look_through_slots_and_calibrates_only_t
     assert len(jam_n.alloc.cdt.losses) > len(jam.alloc.cdt.losses)
     with pytest.raises(ValueError):
         duel(4, "bogus")
+
+
+@pytest.mark.parametrize("which", ["dtaci", "saocp"])
+def test_jammer_accepts_a_strongly_adaptive_set_calibrator(which):
+    ch = ChannelSet.of_size(8)
+    sensor = SensorModel(0.95, 0.01)
+    effect = EffectModel(ch)
+    rng = np.random.default_rng(3)
+    jam = OTSJammer(ch, sensor, effect, budget=3.0 * float(effect.costs().max()),
+                    plan="conformal", max_tones=4, specs=fast_ots_specs(), alpha=0.2,
+                    set_calibrator=which)
+    em = AdaptiveEvasionGenerator.from_family("markov", ch, rng, base_params={"alpha": 0.2},
+                                              config=NO_EVASION_CFG)
+    res = run_duel(em, jam, sensor, ch, rng, window=80)
+    cal = res.meta["calibration"]["set_calibrator"]
+    assert cal["n_updates"] > 30 and 0.0 <= cal["miss_rate"] <= 1.0
+    with pytest.raises(ValueError):
+        OTSJammer(ch, sensor, effect, plan="conformal", set_calibrator="nope")

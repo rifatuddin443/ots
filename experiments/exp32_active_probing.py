@@ -12,14 +12,17 @@ predictability range: an LFSR (algebraically predictable), a peaky Markov hopper
 (statistically predictable) and a keyed CSPRNG (unpredictable -- the boundary).
 
 Policies: ``passive`` (never probe), ``fixed/12`` (the Section 8 fallback schedule),
-``always``, ``info-gain`` (the analytic myopic rule ``V = I(A;O|x) - lambda c > 0``)
+``always``, ``info-gain`` (the analytic myopic rule
+``V = q^b [I(A;O|x) + beta P(decide|x)] - lambda c > 0``, :func:`fhew.probe.probe_value`)
 and ``bandit`` (a contextual Thompson-sampling bandit, trained on separate
 engagements with the realised information gain minus cost as its reward, then frozen).
 
 * **A -- decision accuracy** per policy, base and truth (undecided counts as wrong).
-* **B -- exposure** (probe slots spent per engagement) against accuracy: the
-  information-gain policies should reach the always-probe accuracy for less exposure,
-  and stop probing where probing is useless (the CSPRNG).
+* **B -- exposure** (probe slots spent per engagement) against accuracy. On the LFSR
+  the information-gain rule reaches the always-probe accuracy at about the *same*
+  exposure (the saving is not there); where it pays is in *not* probing when probing
+  is useless -- zero probes on the CSPRNG, where always-probing spends ~48 slots, and
+  far fewer on the peaky Markov hopper, which no policy decides reliably.
 * **C -- the learned shape.** The bandit's learned probe value per predictability
   bin, beside the analytic expected information gain: probing pays only where the
   predictor is confident enough for a deflection to be visible.

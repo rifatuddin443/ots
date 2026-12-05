@@ -15,6 +15,14 @@ with jammers it never trained against.
   deterministic policy, so the OTS predictor learns it and its denial *climbs*; the
   reactive variant detects the climb, re-enters learning and holds its denial near
   the floor; the stochastic PPO policy sits near the floor throughout.
+
+**Reading "below the CSPRNG floor".** Several learned hoppers are denied *less* than
+the keyed CSPRNG. That does not contradict Theorem 3 (``docs/theory.md``): its
+ceiling is for an *oblivious* keyed hopper, whose hops are independent of the
+jammer. A learned hopper reads its own denial and the sensed jammed band and steers
+away from what the jammer funds -- adaptive evasion, a different threat model with
+its own (lower) value, which PSRO (exp28) measures as the game value rather than as
+a predictability floor.
 """
 
 from __future__ import annotations

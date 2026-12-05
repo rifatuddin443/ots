@@ -179,8 +179,8 @@ the exp6/exp7 protocols with the same seeds.
 | `exp25_runtime` | paper §V-F | Per-slot compute time of the bank, predictor, conformal set and switch tracker (per-expert breakdown, `M` = 16 and 64) |
 | `exp26_evasion` | thesis §13 (new) | **Closed-loop jammer evasion**: fraction of hops denied, emitter oblivious vs reactive, per family and sensor; the evasion dividend and the game curve (denial & `kappa` vs aggressiveness) |
 | `exp27_deception` | thesis §13 (new) | **Counter-reconnaissance deception**: induced false-ID vs decoy persistence (`H_0` vs no-`H_0`), and tones/denial vs number of coherent decoys in the closed loop |
-| `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: a double-oracle PSRO loop grows learned hopper/jammer populations; exploitability vs iteration (how much a *fresh* best response beats the meta) falls from an exploitable seed toward the equilibrium, with the final denial payoff game and the CSPRNG boundary floor |
-| `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage): denial by jammer type per hopper family (matches the pipeline on statistical structure, loses on the LFSR, floors on CSPRNG) and the learning curves |
+| `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game and the CSPRNG value |
+| `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
 ### Headline findings (30 seeds, `M=16`, `T=100`)
 
@@ -469,24 +469,34 @@ tested against adversaries you wrote?**
   generator, so `make_generator("rl_hopper", M)` is a first-class learned emitter.
 - **End-to-end learned jammer (§12).** `fhew.rl.jammer.RLJammerAgent` maps the sensor
   stream straight to a multi-tone power vector with a policy gradient — no identify,
-  no explicit predictor, no calibration. It **matches the OTS pipeline where the
-  structure is first-order statistical** (a Markov hopper) but **cannot crack an
-  LFSR** without the pipeline's algebraic expert, and both floor on a keyed CSPRNG —
-  which is exactly what the pipeline's structure is worth (`exp29`). A
+  no explicit predictor, no calibration. It trains on **one key** of a hopper family
+  (fresh trajectory every episode, so it cannot replay a tape) and is scored on that
+  key *and on held-out keys* (`exp29`, 30 seeds). On the training key it learns a
+  peaky Markov hopper's transitions (denial 0.57 vs the pipeline's 0.75), but that is
+  per-key memorisation: on held-out keys it falls to the barrage level (**0.12**)
+  while the pipeline, which learns online, keeps **0.65**. It cannot crack an LFSR
+  (0.14 vs 0.82) and both sit at the uniform ceiling `G* = 0.123` on a keyed CSPRNG.
+  (An earlier version trained and scored on one fixed tape and reported the RL jammer
+  "matching" the pipeline on Markov; that was tape memorisation.) A
   distributionally-robust (CVaR-over-adversaries) objective is included
-  (`train_jammer_robust`, `PPOConfig.cvar_alpha`); in this environment harder-to-
-  predict adversaries are also inherently less jammable, so it trades mean denial for
-  little worst-case gain — the predictability boundary bounds robustness too.
+  (`train_jammer_robust`, `PPOConfig.cvar_alpha`).
 - **Exploitability certificate via PSRO (§9 / §13).** `fhew.rl.psro` runs a
-  double-oracle loop: a payoff matrix of denial between a growing population of
-  hoppers and jammers, a fictitious-play meta-Nash, and best-response oracles that
-  train a fresh RL hopper against the jammer mixture and a fresh RL jammer against the
-  hopper mixture. **Exploitability** — how much a *fresh* best response beats the
-  current meta — is the worst-case certificate: seeded with oblivious (exploitable)
-  hoppers and the real OTS pipeline, it falls from a high value toward the
-  equilibrium as PSRO discovers the escape and its counter, while the pipeline's
-  denial against the evolving adversary drops in step (`exp28`). Both sides move from
-  history only, so the certificate is a fair game.
+  double-oracle loop: a payoff matrix of denial between hopper and jammer populations,
+  an **exact LP meta-Nash** (`lp_nash`; fictitious play as fallback), and a
+  best-response oracle that trains a fresh PPO policy *and* scores a library of
+  hand-built strong strategies (reactive evasion radios, the EXP3 bandit, the
+  pretrained DQN hopper; the conformal / reactive / kappa-rule OTS jammers) against
+  the meta. Scripted hoppers draw a fresh key every episode (common random numbers
+  across strategies). **Exploitability** — the most any oracle candidate gains over
+  the meta — is therefore a **lower bound** on the true exploitability, re-measured on
+  held-out seeds to remove the best-of-noisy-candidates selection bias. In `exp28`
+  (8 seeds, 6 iterations) it falls from **≥ 0.326** (held-out 0.37) at the oblivious
+  seed populations to **0.001** (held-out 0.000), with the meta-Nash denial settling
+  at **0.074**. That value is *below* the 0.131 the pipeline gets on an oblivious
+  CSPRNG because the meta hopper mixes reactive evaders that steer away from funded
+  channels — adaptive evasion, outside Theorem 3's oblivious-hopper ceiling. (The
+  earlier certificate used one noisy RL best response from a uniform start and called
+  its gain "exploitability"; it was neither a bound nor reproducible.)
 
 ```bash
 python -m experiments.exp28_psro_exploitability --n-iters 5   # exploitability certificate
@@ -501,7 +511,8 @@ from fhew.rl.psro import run_psro
 
 ch, sensor, effect = ChannelSet.of_size(16), SensorModel(0.95, 0.01), EffectModel(ChannelSet.of_size(16))
 res = run_psro(ch, sensor, effect, n_iters=5, include_unpredictable=False, progress=True)
-print(res.exploitability)            # the (decreasing) certificate curve
+print(res.exploitability)            # lower bound on exploitability per iteration
+print(res.heldout_exploitability)    # the same, re-measured on held-out seeds
 ```
 
 **See it in the dashboard.** The demo dashboard has a **The game** page that replays a
@@ -662,7 +673,12 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
   change-of-measure identification converse with the sensor's Dobrushin coefficient
   `P_d - P_fa`; an oracle SPRT that knows the law needs 1.4–2.1x Lai's bound, the bank
   a further 6.6–8.6x to learn it online (this corrects an earlier "1.3–2.7x" claim).
-  Building the checks fixed three things: ACI now clips from above only, Fixed-Share
+  *Proposition 7* — the CDT knob `λ` (the knapsack's coverage-mass target) keeps the
+  mean effect forgone on the clean sub-stream at or below `α + (1 - λ_1)/(ηT)` plus a
+  *saturation term* that is zero whenever a safe band below `λ = 1` meets the target
+  and otherwise reports the infeasibility; checked in exp35 panel D (holds on every
+  duel; CSPRNG and evader targets correctly flagged as infeasible) and exp16 panel C
+  (the loss-vs-tones frontier). Building the checks fixed three things: ACI now clips from above only, Fixed-Share
   scores experts by the forecast they reported, and the BM / LCG experts report a
   recovered prediction immediately.
 - **Grounding** ([`docs/grounding.md`](docs/grounding.md); `fhew/grounding.py`;
@@ -707,7 +723,7 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
   (22 -> 27) for more "unknown" answers.
 
 ```bash
-python -m experiments.exp35_theory_checks       # Propositions 1-3, episode by episode
+python -m experiments.exp35_theory_checks       # Propositions 1-3 and 7, episode by episode
 python -m experiments.exp21_identification_converse
 python -m experiments.exp36_scaling             # M = 16 / 64 / 128
 python -m experiments.exp37_headline_statistics # paired tests + Holm on every headline
@@ -734,6 +750,8 @@ fhew/
                      and the Fixed-Share mixture (next-channel predictor)
   predict.py         ChannelPredictor: the next-channel prediction front end
   conformal.py       conformal next-channel sets (ACI) + jam-plan coupling — §4.2/§7
+  online_conformal.py  DtACI, SAOCP-style, split-CP and plug-in set calibrators + batch
+                     CRC for the knapsack lambda (the spec's baselines; exp41) — §6
   stopping.py        MSPRT + e-process
   baselines.py       pairwise SPRT, fixed-length LRT, learned classifier (+ LSTM)
   sim.py             episode + end-to-end slot loop (paper Algorithm 1)
@@ -753,6 +771,7 @@ fhew/
   deception.py       DeceptionEmitter: time-coherent decoy injection on the
                      observation stream (counter-ID + counter-jam) — thesis §13
   duel.py            run_duel + OTSJammer: the closed-loop OTS-vs-adversary engagement
+                     (optional look-through self-blanking; ACI / DtACI / SAOCP set calibrator)
   rl/                reinforcement-learning layer (numpy, no torch) — thesis §9/§11/§12:
     env.py           history-resolved engagement env + HopperPolicy/JammerPolicy
     agents.py        linear-softmax policy, PPO-clip update, value baseline, CVaR
@@ -765,9 +784,9 @@ fhew/
   neural.py          neural next-hop expert: GRU / Transformer / Mamba-2, pretraining
                      across the adversary library, weight cache — thesis §3.3 / §4.2
   probe.py           active probing: adaptivity test, I(A;O|x), probe policies — §8
-  sorter.py          Layer-0 emitter sorting: scenes, Kalman tracks, GAT sorter and the
-                     classical MHT deinterleaver — §3.2
-  theory.py          computable bounds of the four theoretical results (docs/theory.md)
+  sorter.py          Layer-0 emitter sorting: scenes, Kalman tracks, GAT sorter, the
+                     classical MHT deinterleaver, Ward and DBSCAN clustering — §3.2
+  theory.py          computable bounds of the seven theoretical results (docs/theory.md)
   grounding.py       RFUAV-calibrated parameter ranges (data/rfuav_table4.csv)
   stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
   learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
@@ -775,34 +794,67 @@ fhew/
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp40 + shared style/harness
-scripts/run_all.py   run everything (RL/DL exp28-exp34 and scaling exp36 are opt-in via --only)
+experiments/         exp1..exp41 + shared style/harness
+scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, the torch
+                     baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
                      control.py (the Control room session + CLI),
                      paper.py (the paper's saved results for the Proof / How pages)
 tests/test_fhew.py                81 tests incl. the information-parity audit
-tests/test_mixture_allocation.py  37 tests for the mixture / regime / allocator
-tests/test_tracker.py             16 tests for the switch tracker, recurrence learner, control room
+tests/test_mixture_allocation.py  39 tests for the mixture / regime / allocator (incl. the CDT knob)
+tests/test_tracker.py             27 tests for the switch tracker, recurrence learner, control room
 tests/test_sequences.py           23 tests for the structured-sequence experts
 tests/test_conformal.py           10 tests for the conformal sets + identification converse
 tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
-tests/test_duel.py                 7 tests for the closed-loop engagement (fair-game checks)
-tests/test_rl.py                  17 tests for the RL env, agents, learned hopper/jammer, PSRO
+tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
+tests/test_rl.py                  19 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
 tests/test_nn.py                  13 finite-difference checks for the numpy autograd
-tests/test_neural.py              14 tests for the neural expert (streaming = training, mixture)
+tests/test_neural.py              15 tests for the neural expert (streaming = training, mixture, held-out hygiene)
 tests/test_allocator_exact.py      6 tests for the exact DP and the MLP allocator head
 tests/test_probe.py                8 tests for the adaptivity test and probe policies
 tests/test_dqn.py                  6 tests for the DQN / reactive-refit hoppers + generators
-tests/test_sorter.py               9 tests for scenes, Kalman tracks, the GAT sorter and the MHT
-tests/test_theory.py              11 numerical checks of the four theoretical results
+tests/test_sorter.py              11 tests for scenes, Kalman tracks, the GAT sorter, the MHT and DBSCAN
+tests/test_theory.py              19 numerical checks of the theoretical results (incl. Proposition 7)
 tests/test_grounding.py            4 tests for the RFUAV grounding
 tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
 tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
 tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
+tests/test_online_conformal.py    15 tests for DtACI / SAOCP / split CP / batch CRC and look-through
+tests/test_paper_additions.py      4 tests for the conference-paper baselines and response set
 ```
+
+## Scope: what the architecture spec names that is *not* implemented
+
+The Revision 3.1 architecture (`docs/Thesis_Architecture_Revision_3.1_prediction_first.md`)
+names a few components this repository does not build. They are listed here so no
+result is read as covering them:
+
+- **Global PSRO.** `exp28` runs double-oracle PSRO with an exact LP meta-Nash and a
+  library-augmented best-response oracle, and reports exploitability as a *lower bound*;
+  it does not minimise population exploitability the way Global PSRO does, and the
+  "Global PSRO vs vanilla PSRO" ablation is not run.
+- **TD-MPC2.** No latent world-model / model-predictive agent; the learned agents are
+  model-free (PPO, DQN, bandits).
+- **Shared Mamba-2 latent with masked-hop pretraining.** `fhew.neural` has a
+  Mamba-2-style selective SSM *expert* (pretrained by next-hop prediction, one expert
+  in the Fixed-Share mixture), not a shared encoder whose latent `z` feeds the bank,
+  the open-set score and the probe.
+- **Open-set embedding score.** Out-of-library emitters are handled by the `H_0`
+  (none-of-the-above) likelihood in the bank, not by a distance / energy score in an
+  embedding.
+- **HDW sorting baseline.** `exp34` compares against Ward and DBSCAN clustering, a
+  tracker-only baseline, a fingerprint-gated tracker and a classical MHT; HDW is not
+  implemented.
+- **Self-tuned CDT step.** The CDT controller uses one step size `η`; the spec's
+  DtACI-style grid over `η` is not implemented (the DtACI grid *is* implemented for
+  the prediction-set threshold, `fhew.online_conformal`).
+- **SAOCP as the default.** SAOCP / DtACI are implemented and selectable
+  (`OTSJammer(set_calibrator=...)`); the jammer's default stays plain ACI, whose
+  coverage bound (Proposition 1) is the one the theory checks verify. `exp41` shows
+  where the adaptive rules help (worst-window coverage after a switch).
 
 ## Design rules that keep it reuse-ready (paper §12)
 
@@ -825,7 +877,7 @@ tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone I
 No likelihood uses anything the modelled sensor cannot deliver — never the true
 seed, register length, or generator family. The bank is built from the
 reconnaissance *ranges*; a secret outside those ranges is provably not
-identifiable (see `tests/test_information_parity.py`). Recovery numbers obtained
+identifiable (see the information-parity audit in `tests/test_fhew.py`). Recovery numbers obtained
 with illegitimate side-information would be void, and this is the first place a
 careful reviewer probes.
 
@@ -845,5 +897,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 325 tests, ~7 min
+python -m pytest        # 358 tests
 ```
