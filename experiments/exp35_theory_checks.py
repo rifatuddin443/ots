@@ -21,7 +21,7 @@ exact quantities it is stated in (:mod:`fhew.theory`):
   CSPRNG at ``M = 16`` and ``M = 64``: top-1 accuracy of every predictor against
   ``1/M`` (with 95% CIs), and the realised denial of the OTS jammers against the
   uniform ceiling ``max_x (1/M) sum g(x_i)`` that no plan can beat.
-* **D -- Proposition 5 (CDT risk control with saturation).** The OTS knapsack jammer in
+* **D -- Proposition 7 (CDT risk control with saturation).** The OTS knapsack jammer in
   closed-loop duels, its knob ``lambda`` calibrated online by CDT from the *observed*
   clean label only. Per episode: the observed-label mean loss against the bound
   ``alpha + (1-lambda_1)/(eta n) + saturation``, the true-label loss on the same slots
@@ -220,7 +220,7 @@ def panel_b(ch, n_seeds, window):
 
 # ---------------------------------------------------------------- panel D
 def cdt_duel_episode(gen: str, jam: OTSJammer, ch, sensor, *, window: int, seed: int) -> dict:
-    """One duel with the CDT-calibrated knapsack; Proposition 5 on the clean slots."""
+    """One duel with the CDT-calibrated knapsack; Proposition 7 on the clean slots."""
     rng = np.random.default_rng(seed)
     res = run_duel(_emitter(gen, ch, rng), jam, sensor, ch, rng, window=window)
     cdt = jam.alloc.cdt
@@ -405,7 +405,7 @@ def plot(results: dict, path: str | Path) -> Path:
         axD.set_xticks(xd, [g.replace("_", "\n") for g in gens_d], fontsize=8)
         axD.set_ylim(0, 1.05)
         axD.set_ylabel("effect forgone on clean slots (bars)\n"
-                       "Prop. 5 bound + mislabel (ticks), alpha (dots)")
+                       "Prop. 7 bound + mislabel (ticks), alpha (dots)")
         axD.set_title("D. CDT risk control (saturation = infeasible target)")
         axD.legend(fontsize=7, loc="upper left")
     fig.tight_layout()

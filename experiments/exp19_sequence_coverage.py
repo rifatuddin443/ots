@@ -60,7 +60,7 @@ def _run(pred: ChannelPredictor, ep, steady: int = 40) -> tuple[float, float]:
     return float(np.mean(hits[-steady:])), float(lock)
 
 
-def compute(*, M=C.DEFAULT_M, window=120, n_seeds=8,
+def compute(*, M=C.DEFAULT_M, window=120, n_seeds=30,
             sensors=((0.95, 0.0), (0.85, 0.02))) -> dict:
     ch = ChannelSet.of_size(M)
     out = {"meta": {"M": M, "window": window, "n_seeds": n_seeds, "chance": 1.0 / M,
@@ -139,7 +139,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=8)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)
     jpath = C.RESULTS_DIR / f"{NAME}.json"

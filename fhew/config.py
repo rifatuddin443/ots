@@ -222,6 +222,7 @@ def build_bank(
     emission: dict | None = None,
     prior: np.ndarray | None = None,
     h0_prior_floor: float = 0.15,
+    min_clean: int = 0,
 ) -> HypothesisBank:
     """Assemble a bank from specs + runtime settings.
 
@@ -239,7 +240,7 @@ def build_bank(
     h0 = H0Hypothesis(channels, mode=h0_mode, floor=h0_floor_kind)
     hyps = [build_hypothesis(s, channels, horizon) for s in specs]
     return HypothesisBank(channels, h0, hyps, emission=emit, stopping=stop,
-                          prior=prior, h0_floor=h0_prior_floor)
+                          prior=prior, h0_floor=h0_prior_floor, min_clean=min_clean)
 
 
 def in_bank_labels(specs: list[HypothesisSpec]) -> set[str]:

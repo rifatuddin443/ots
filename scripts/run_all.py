@@ -45,6 +45,12 @@ from experiments import (
     exp32_active_probing,
     exp33_rl_adversaries,
     exp34_emitter_sorting,
+    exp35_theory_checks,
+    exp36_scaling,
+    exp37_headline_statistics,
+    exp38_sensitivity,
+    exp39_learner_identification,
+    exp40_inverse_game,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -80,12 +86,19 @@ EXPERIMENTS = {
     "exp32": exp32_active_probing,
     "exp33": exp33_rl_adversaries,
     "exp34": exp34_emitter_sorting,
+    "exp35": exp35_theory_checks,
+    "exp36": exp36_scaling,
+    "exp37": exp37_headline_statistics,
+    "exp38": exp38_sensitivity,
+    "exp39": exp39_learner_identification,
+    "exp40": exp40_inverse_game,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
 # slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
 # standalone). Pretrained next-hop networks are cached in results/models/.
-_RL_EXPERIMENTS = {"exp28", "exp29", "exp30", "exp31", "exp32", "exp33", "exp34"}
+_RL_EXPERIMENTS = {"exp28", "exp29", "exp30", "exp31", "exp32", "exp33", "exp34",
+                   "exp36", "exp39", "exp40"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -226,6 +239,40 @@ def _headline(name: str, r: dict) -> dict:
                     for p, d in r["rows"].items()}
         if name == "exp33":
             return {h: row["ots_pipeline"]["denied_mean"] for h, row in r["table"].items()}
+        if name == "exp35":
+            A, B = r["panelA"], r["panelB"]
+            return {"prop1_holds_all": all(v["holds_frac"] == 1.0 for d in A.values()
+                                           for v in d["rows"].values()),
+                    "thm2_holds_all": all(v["holds_data_frac"] == 1.0 for d in B.values()
+                                          for v in d["rows"].values()),
+                    "thm2_naive_violation_max": max(1 - v["naive_holds_frac"] for d in B.values()
+                                                    for v in d["rows"].values()),
+                    "thm3": {M: {"ceiling": d["ceiling"], **{k: v["mean"] for k, v in d["denial"].items()}}
+                             for M, d in r["panelC"].items()}}
+        if name == "exp36":
+            return {M: {g: round(v["mean"], 3) for g, v in d.items()} for M, d in r["B"].items()}
+        if name == "exp37":
+            return {row["comparison"]: {"diff": row["diff"], "ci": row["ci"],
+                                        "p_holm": row["p_holm"],
+                                        "significant": row["significant"]}
+                    for row in r["table"]}
+        if name == "exp40":
+            return {"mle_consistency": {k: {g: v[str(max(int(x) for x in v))]["mean"]
+                                            for g, v in d.items()}
+                                        for k, d in r["A"].items()},
+                    "rademacher_holds": {k: v["holds_frac"] for k, v in r["B"].items()},
+                    "monotone_ivi_eigmin": r["D"]["lmi"]["eigmin"]["mean"],
+                    "monotone_ivi_pred_err": r["D"]["lmi"]["pred_err"]["mean"]}
+        if name == "exp39":
+            return {"diag": {t: d["diag"] for t, d in r["A"].items()},
+                    "hedge_excited_vs_null": {
+                        e: {"reactive": r["B"]["hedge"]["reactive"][e]["exact"]["mean"],
+                            "null": r["B"]["hedge"]["null"][e]["exact"]["mean"]}
+                        for e in r["B"]["hedge"]["reactive"]}}
+        if name == "exp38":
+            return {"h0_prior": {k: v["oob_unknown"]["mean"] for k, v in r["C"].items()},
+                    "fixed_share_post_switch": {k: v["post_switch_top1"]["mean"]
+                                                for k, v in r["B"].items()}}
         if name == "exp34":
             return {"false_id": {m: [x["hard_false_id"] for x in rows]
                                  for m, rows in r["panelC"].items()},

@@ -581,6 +581,140 @@ python -m experiments.exp34_emitter_sorting
 python -m scripts.run_all --only exp30 exp31 exp32 exp33 exp34
 ```
 
+## Inverse game: recover the adversary's latent utility from its play (`exp40`)
+
+Identifying the *learning rule* says how the emitter updates; the inverse game recovers
+*what it is optimising* (`fhew/inverse_game.py`). The emitter plays an entropy-regularised
+best response to a latent utility weighting jam-avoidance, throughput / stickiness and a
+reconnaissance preference; from its observed hops alone those weights are recovered, with
+a finite-sample guarantee.
+
+- **Convex recovery, consistent.** The quantal-response MLE is multinomial logistic
+  regression in the weights (globally optimal); the recovery error falls like `1/sqrt(n)`
+  in the number of observed slots.
+- **Finite-sample guarantee (Proposition 6, `docs/theory.md`).** A Rademacher + McDiarmid
+  bound certifies that a utility recovered from `n` slots predicts future play to within
+  `2 R B / (tau sqrt(n)) + ...`; the held-out log-loss gap stays under the bound at every
+  `n` in `exp40`, both shrinking like `1/sqrt(n)`.
+- **Monotone inverse VI (SDP / LMI).** With a quadratic channel-interaction term the play
+  solves a variational inequality whose operator must be monotone (`Q` PSD -- an LMI) for
+  the inverse problem to be well-posed; `recover_monotone_ivi` solves the residual SDP by
+  projected gradient onto the PSD cone (no external solver) and recovers a monotone game
+  (eigmin `Q >= 0`) that reproduces held-out play to ~0.002.
+- **Receding-horizon Tikhonov** tracks a *drifting* objective: when the adversary switches
+  mid-engagement from jam-averse to sticky, the sliding-window estimator follows the change.
+- **Identifiability note.** A feature constant across channels is a softmax constant and its
+  weight is unrecoverable (the emitter uses a non-uniform reconnaissance prior); collinear
+  features are jointly but not individually identified -- prediction is unaffected, which is
+  why the guarantee is on held-out log-loss.
+
+```bash
+python -m experiments.exp40_inverse_game   # recovery consistency, Rademacher, drift, monotone IVI
+```
+
+## Learning-rule identification: put the learner in the bank (`exp39`)
+
+The identification bank is extended from *oblivious* generators to *adaptive* emitters
+by adding hypotheses over the emitter's **learning algorithm** -- EXP3, Exp3-IX,
+epsilon-greedy Q-learning, Hedge and follower-avoid, each over a hyper-parameter grid
+(`fhew/learners.py`). Each learner-hypothesis **replays the learner from the jammer's own
+committed-power log** (information the jammer legitimately has), computes the reward the
+emitter received through the shared effect model, and is scored by the *same*
+detection-level likelihood as LFSR/LCG/Markov; the e-process then declares e.g. "EXP3
+with eta ~ 0.3", with `H_0` still active. This answers "real adversaries adapt" directly:
+one likelihood over oblivious *and* adaptive families.
+
+- **It identifies the rule.** EXP3, Exp3-IX and Hedge are identified at 0.95-1.00 at a
+  strong sensor; oblivious controls are never mislabeled as learners (LFSR/Markov 1.00 to
+  their own family, CSPRNG 0.90 to *unknown*) -- adding learner hypotheses does not cost
+  the none-of-the-above safety.
+- **Identifiability = persistent excitation (Proposition 5, `docs/theory.md`).** Hedge's
+  rate is recovered only when the jamming is persistently exciting: with a reactive
+  jammer (excitation ~0.9) 0.40-0.80 of the time, with no jammer (excitation 0) **never**
+  -- its weights cannot move without a non-zero loss, so the likelihood in eta is flat.
+  The Fisher information of eta is `Var_{p_t}(cumulative loss)`, zero exactly on the
+  unexcited slots. This gives the active probe (component 1) a sharper job than "reactive
+  vs deterministic": **optimal input design for identification** -- maximise the loss
+  spread the probe induces. (Gain-based EXP3 self-excites through its importance weights,
+  so it is identified even without jamming -- shown as the contrast.)
+- **Honest boundary.** Near-deterministic learners degrade like exact deterministic
+  generators: epsilon-greedy Q-learning identifies perfectly at `P_d = 1` but cliffs to
+  0 under a lossy sensor (the replay desyncs on missed hops), and follower-avoid is
+  near-uniform and weakly separable from `H_0`.
+
+```bash
+python -m experiments.exp39_learner_identification   # confusion matrix, identifiability, robustness
+```
+
+## Theory, grounding, classical deinterleaving, scaling and statistics (`exp35`–`exp38`)
+
+- **Theory** ([`docs/theory.md`](docs/theory.md); paper section "Theoretical
+  Guarantees"; bounds in `fhew/theory.py`; checked per episode in `exp35` / `exp21`).
+  *Proposition 1* — funding the ACI set denies the realised hop at rate
+  `>= 1 - alpha - (alpha_1+gamma)/(gamma n) - mislabelled/n - infeasible/n` on the clean
+  sub-stream, for every sequence; the transfer to the full stream needs erasures not to
+  hide misses (stated explicitly). *Theorem 2* — the Fixed-Share tracking bound holds on
+  the erasure stream for the delta-smoothed clean-slot log-loss plus a multi-detection
+  penalty; the textbook bound on the true sequence is not licensed and fails on up to
+  47 % of episodes, the corrected one on none. *Theorem 3* — against keyed
+  counter-mode SHA-256 no jammer beats the uniform ceiling `G*` and no predictor beats
+  `1/M` (PRF reduction), so barrage at `kappa -> 0` is optimal. *Proposition 4* — a
+  change-of-measure identification converse with the sensor's Dobrushin coefficient
+  `P_d - P_fa`; an oracle SPRT that knows the law needs 1.4–2.1x Lai's bound, the bank
+  a further 6.6–8.6x to learn it online (this corrects an earlier "1.3–2.7x" claim).
+  Building the checks fixed three things: ACI now clips from above only, Fixed-Share
+  scores experts by the forecast they reported, and the BM / LCG experts report a
+  recovered prediction immediately.
+- **Grounding** ([`docs/grounding.md`](docs/grounding.md); `fhew/grounding.py`;
+  `data/rfuav_table4.csv`). Hop dwell, hop rate, hop-set size, hop-pattern period and
+  capture SNR are now `calibrated:RFUAV` (37 controller models; M = 16 is the median
+  non-overlapping hop-set size), `P_d` / `P_fa` are `derived:RFUAV` through an
+  energy-detector ROC, and the rest stay `assumed`. The paper carries the provenance
+  table.
+- **Classical deinterleaver** (`MHTSorter` in `fhew/sorter.py`, `exp34`). A
+  track-oriented multiple-hypothesis tracker over the same Kalman tracks, no learning:
+  it matches the GAT sorter (purity / completeness >= 0.99), degrades more gracefully
+  as decoy fingerprints converge, and on its own drives the exp27 decoy false-ID from
+  0.75–1.00 to 0.00.
+- **Scaling to M = 64 / 128** (`exp36`, 30 seeds, load-matched false alarms). What holds:
+  deterministic families are identified with accuracy 1.00 and *faster* as M grows
+  (4.5 -> 2.6 hops: more bits per hop) and predicted at >= 0.99; held-out lagged-Fibonacci
+  stays at 1.00 and quadratic-CG at 0.83-0.99; ACI coverage stays at ~0.90; LFSR denial
+  stays at 0.66-0.81; CSPRNG denial tracks Theorem 3's ceiling (0.181 / 0.047 / 0.019 vs
+  0.188 / 0.047 / 0.023). What does not: first-order Markov hoppers, whose M x M law cannot
+  be learned in 120 slots (identification 1.00 -> 0.63, prediction 0.28 -> 0.01 at M = 128),
+  and at M = 128 the ungated bank names an algebraic family for 7 % of Markov emitters
+  after a two-hop chance match. A 3-clean-hop evidence gate (`min_clean=3`) removes that
+  (0.00) for ~1 extra hop of identification delay.
+- **Full statistics** (`exp37`, `fhew/stats.py`). Every headline comparison is
+  recomputed paired on identical episodes (>= 30 seeds), with bootstrap CIs, Wilcoxon
+  p-values and Holm correction across the family. In the paper's settings the claims
+  reproduce and survive correction: out-of-bank hard false-ID 0.000 vs 0.208 for the
+  pairwise SPRT (CSPRNG: 0.000 vs 0.800), sensor-aware vs naive accuracy 0.978 vs 0.600
+  at P_d = 0.5, held-out top-1 +0.22 over the identification-only bank, ACI coverage
+  +0.23 over a fixed top-3, MHT sorting -1.00 on the decoy attack, reactive-refit DQN
+  -0.08 denial, MLP head +0.028 optimality over greedy. Not significant after
+  correction: in-bank accuracy vs the SPRT (tied), proposed vs PPM-C on held-out families
+  (+0.014), and -- on the smaller four-family conference bank -- the bank-vs-SPRT safety
+  gap (0.000 vs 0.033): its size depends on how many algebraic families the closed-set
+  test can wrongly name.
+- **Sensitivity** (`exp38`). ACI coverage tracks 1 - alpha for every gamma in
+  [0.005, 0.1] (Proposition 1's bound holds in every cell; small gamma is slightly
+  conservative, as its 1/(gamma n) term predicts). Any nonzero Fixed-Share share
+  recovers after a switch equally (0.33 top-1 post-switch for shares 0.005-0.2; 0.07
+  with none). An H_0 prior mass at or above the default 0.2 keeps out-of-bank hard
+  false-ID at 0.000; below it the rate rises to 0.02-0.03; raising it trades hops
+  (22 -> 27) for more "unknown" answers.
+
+```bash
+python -m experiments.exp35_theory_checks       # Propositions 1-3, episode by episode
+python -m experiments.exp21_identification_converse
+python -m experiments.exp36_scaling             # M = 16 / 64 / 128
+python -m experiments.exp37_headline_statistics # paired tests + Holm on every headline
+python -m experiments.exp38_sensitivity         # alpha, gamma, Fixed-Share share, H_0 prior
+python -m scripts.grounding_table               # regenerate the provenance table
+```
+
 ## Package layout
 
 Each concern is a single flat module in `fhew/` (the former subpackages were
@@ -631,10 +765,19 @@ fhew/
   neural.py          neural next-hop expert: GRU / Transformer / Mamba-2, pretraining
                      across the adversary library, weight cache — thesis §3.3 / §4.2
   probe.py           active probing: adaptivity test, I(A;O|x), probe policies — §8
-  sorter.py          Layer-0 emitter sorting: scenes, Kalman tracks, GAT sorter — §3.2
+  sorter.py          Layer-0 emitter sorting: scenes, Kalman tracks, GAT sorter and the
+                     classical MHT deinterleaver — §3.2
+  theory.py          computable bounds of the four theoretical results (docs/theory.md)
+  grounding.py       RFUAV-calibrated parameter ranges (data/rfuav_table4.csv)
+  stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
+  learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
+                     replayed from the jam log, in the same bank — thesis headline
+  inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
+                     monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp34 + shared style/harness
-scripts/run_all.py   run everything (RL/DL exp28-exp34 are opt-in via --only)
+experiments/         exp1..exp40 + shared style/harness
+scripts/run_all.py   run everything (RL/DL exp28-exp34 and scaling exp36 are opt-in via --only)
+scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
                      control.py (the Control room session + CLI),
                      paper.py (the paper's saved results for the Proof / How pages)
@@ -653,7 +796,12 @@ tests/test_neural.py              14 tests for the neural expert (streaming = tr
 tests/test_allocator_exact.py      6 tests for the exact DP and the MLP allocator head
 tests/test_probe.py                8 tests for the adaptivity test and probe policies
 tests/test_dqn.py                  6 tests for the DQN / reactive-refit hoppers + generators
-tests/test_sorter.py               7 tests for scenes, Kalman tracks and the GAT sorter
+tests/test_sorter.py               9 tests for scenes, Kalman tracks, the GAT sorter and the MHT
+tests/test_theory.py              11 numerical checks of the four theoretical results
+tests/test_grounding.py            4 tests for the RFUAV grounding
+tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
+tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
+tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
 ```
 
 ## Design rules that keep it reuse-ready (paper §12)
@@ -697,5 +845,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 286 tests, ~4 min
+python -m pytest        # 325 tests, ~7 min
 ```

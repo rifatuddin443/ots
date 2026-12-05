@@ -157,7 +157,7 @@ def test_identification_bound_basic_properties():
     assert b2 > b1 > 0
 
 
-# ------------------------------------------------------------- Proposition 5
+# ------------------------------------------------------------- Proposition 7 (CDT)
 @pytest.mark.parametrize("seed", range(6))
 def test_cdt_identity_and_bound_hold_on_arbitrary_sequences(seed):
     rng = np.random.default_rng(seed)

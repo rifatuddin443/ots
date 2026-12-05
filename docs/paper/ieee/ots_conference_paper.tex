@@ -630,6 +630,33 @@ Top-1, hops 6--10        & 0.72 & 0.65 & 0.53 & 0.20 \\
 \end{tabular}
 \end{table}
 
+
+\subsection{Scaling, statistics and sensitivity}
+\emph{Scaling.} Rerunning the headline claims at $M=64$ and $128$ (30 seeds, false-alarm
+load held at $0.16$ phantoms per slot) leaves the deterministic results intact---every
+algebraic family identified at accuracy $1.00$, in fewer hops as $M$ grows ($4.5\to2.6$),
+and predicted at $\geq0.99$; held-out lagged-Fibonacci at $1.00$ and quadratic-CG at
+$0.83$--$0.99$; ACI coverage at $0.90$; CSPRNG denial on Theorem~\ref{thm:converse}'s
+ceiling. First-order Markov hoppers do not scale: an $M\times M$ law cannot be learned in
+$120$ slots (identification $1.00\to0.63$ at $M=128$), and a two-hop chance match of an
+algebraic candidate then carries a likelihood ratio of $\sim M^2/K$ against the
+unlearned Markov expert, so the ungated bank names an algebraic family for $7\%$ of
+Markov emitters; requiring three clean detections before any declaration removes this
+for about one extra hop.
+
+\emph{Statistics.} Every headline comparison was recomputed paired on identical
+episodes ($\geq30$ seeds) with bootstrap CIs, Wilcoxon tests and Holm correction across
+the family. In the settings reported above all survive correction (e.g.\ out-of-bank
+hard false-ID $0.000$ vs $0.208$ for the pairwise SPRT, $p_{\mathrm{Holm}}<10^{-5}$;
+sensor-aware vs naive accuracy $0.978$ vs $0.600$ at $P_d=0.5$). Two do not: in-bank
+accuracy against the SPRT (tied, as stated), and the safety gap on the smaller
+four-family conference bank ($0.000$ vs $0.033$), which shows the gap scales with how
+many algebraic families a closed-set test can wrongly name.
+
+\emph{Sensitivity.} ACI coverage tracks $1-\alpha$ for every $\gamma\in[0.005,0.1]$;
+any non-zero Fixed-Share share recovers after a switch equally; and the default
+$H_0$ prior mass ($0.2$) is the smallest that keeps out-of-bank hard false-ID at zero.
+
 %=======================================================================
 \section{Discussion}
 \label{sec:discussion}

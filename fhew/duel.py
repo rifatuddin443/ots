@@ -68,7 +68,7 @@ class OTSJammer:
     committed for that slot, ``1 - g(power[c_hat])``, and the ACI level books whether
     ``c_hat`` was in the conformal set it committed. On a missed / false-alarm /
     decoy-cluttered slot neither updates. (``c_hat`` is a false alarm with
-    probability ``epsilon``: Proposition 1's and 5's label-noise term.)
+    probability ``epsilon``: Proposition 1's and 7's label-noise term.)
 
     ``lam0`` / ``cdt_alpha`` / ``cdt_eta`` configure the CDT knob (the coverage-mass
     target of :func:`~fhew.allocator.greedy_knapsack`); ``lam0 = 1`` starts from the
@@ -175,7 +175,7 @@ class OTSJammer:
         return float(self.alloc.cdt.lam)
 
     def calibration_summary(self) -> dict:
-        """CDT (Prop. 5) and ACI state after an engagement, for reporting."""
+        """CDT (Prop. 7) and ACI state after an engagement, for reporting."""
         out = {"cdt": self.alloc.cdt.summary()}
         if self.cpred is not None:
             out["aci_alpha_t"] = float(self.cpred.alpha_t)

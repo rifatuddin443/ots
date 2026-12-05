@@ -85,7 +85,7 @@ def _episode(gen, ch, sensor, window, seed, tgt):
                          target_labels=tgt if inb else None, lcg_keyspace=LCG_SEED_MAX)
 
 
-def compute(*, M=C.DEFAULT_M, window=120, n_seeds=12, p_d=0.95, p_fa=0.0,
+def compute(*, M=C.DEFAULT_M, window=120, n_seeds=30, p_d=0.95, p_fa=0.0,
             pd_sweep=(1.0, 0.95, 0.9, 0.8, 0.7), sweep_seeds=10) -> dict:
     ch = ChannelSet.of_size(M)
     chance = 1.0 / M
@@ -203,7 +203,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=12)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)
     jpath = C.RESULTS_DIR / f"{NAME}.json"

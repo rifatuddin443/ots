@@ -1,4 +1,4 @@
-"""Computable counterparts of the five theoretical results (``docs/theory.md``).
+"""Computable counterparts of the theoretical results (``docs/theory.md``).
 
 Each proposition in the theory note has a function here that evaluates its bound,
 so the experiments can check -- episode by episode -- that the inequality the paper
@@ -18,7 +18,10 @@ states is the one the code satisfies:
   independent of the past -- which a keyed CSPRNG is, up to the PRF advantage.
 * **Proposition 4 (identification converse).** :func:`kl_bernoulli`,
   :func:`markov_vs_uniform_kl_cap` and :func:`identification_lower_bound`.
-* **Proposition 5 (CDT risk control with saturation).** :func:`cdt_trace` replays the
+* **Proposition 5 (learning-rule identifiability).** :func:`hedge_identifiable`,
+  :func:`hedge_fisher_information`.
+* **Proposition 6 (inverse-game utility recovery).** See :mod:`fhew.inverse_game`.
+* **Proposition 7 (CDT risk control with saturation).** :func:`cdt_trace` replays the
   clipped decision-calibration update and evaluates the bound, including the
   saturation term that is non-zero exactly when the loss target is infeasible;
   :func:`cdt_safe_band` gives the band whose safety removes it.
@@ -165,6 +168,23 @@ def uniform_denial_ceiling(effect, budget: float, *, max_tones: int | None = Non
     return expected_effect(p, x, effect)
 
 
+def uniform_denied_fraction_ceiling(effect, budget: float, deny_threshold: float = 0.5
+                                    ) -> float:
+    """Theorem 3 for the *denied-fraction* metric (``g`` replaced by ``1[g >= thr]``).
+
+    A channel counts as denied once its power reaches the threshold power
+    ``x_i = tau (1 + ln(thr/(1-thr)) / s) / gain_i``; against a uniform next channel the
+    best plan funds the cheapest channels at exactly that power, so the ceiling is
+    ``(# channels affordable) / M_eff``.
+    """
+    thr = float(deny_threshold)
+    x = effect.tau * (1.0 + math.log(thr / (1.0 - thr)) / effect.sharpness) / effect.gain
+    eff = effect.channels.effective_indices()
+    xs = np.sort(x[eff])
+    k = int(np.searchsorted(np.cumsum(xs), float(budget) + 1e-12, side="right"))
+    return float(k / len(eff))
+
+
 # ------------------------------------------------------------- Proposition 4
 def kl_bernoulli(p: float, q: float) -> float:
     p = min(max(p, 1e-15), 1 - 1e-15)
@@ -195,10 +215,10 @@ def identification_lower_bound(delta: float, d_max: float) -> float:
     return float(kl_bernoulli(1.0 - delta, delta) / d_max) if d_max > 0 else float("inf")
 
 
-# ------------------------------------------------------------- Proposition 5
+# ------------------------------------------------------------- Proposition 7
 def cdt_trace(losses, *, alpha: float, eta: float, lam1: float,
               lam_min: float = 0.0, lam_max: float = 1.0) -> dict:
-    """Replay the clipped CDT update on a loss sequence and evaluate Proposition 5.
+    """Replay the clipped CDT update on a loss sequence and evaluate Proposition 7.
 
     ``lambda_{t+1} = clip(lambda_t + eta (L_t - alpha), [lam_min, lam_max])``. The
     telescoped identity is
@@ -239,6 +259,45 @@ def cdt_trace(losses, *, alpha: float, eta: float, lam1: float,
 
 
 def cdt_safe_band(alpha: float, eta: float, lam_max: float = 1.0) -> float:
-    """Lower edge of the safe band of Proposition 5(a): if the loss is ``<= alpha`` for
+    """Lower edge of the safe band of Proposition 7(b): if the loss is ``<= alpha`` for
     every ``lambda >= lam_max - eta (1 - alpha)``, the clip at ``lam_max`` never binds."""
     return float(lam_max - eta * (1.0 - alpha))
+
+
+def hedge_identifiable(excitation: float, eps: float = 1e-9) -> bool:
+    """Proposition 5 (persistent excitation): a full-information Hedge learner's rate is
+    locally identifiable iff the jamming is persistently exciting, measured by the mean
+    per-slot loss spread (:func:`fhew.learners.persistent_excitation`) being ``> 0``.
+
+    Hedge updates ``logw -= eta * loss_t``; two rates ``eta, eta'`` give the *same* weight
+    path (hence the same hop law) for every slot iff ``loss_t`` is constant across arms
+    every slot, i.e. the excitation is zero. So the Fisher information of ``eta`` is zero
+    when excitation is zero and positive otherwise -- identifiability is exactly
+    persistent excitation. (Gain-based EXP3 is different: its importance-weighted update
+    ``logw[a] += eta * r/p[a]`` moves the weights even under constant reward, so it
+    self-excites and is identifiable without jamming.)
+    """
+    return float(excitation) > eps
+
+
+def hedge_fisher_information(losses: np.ndarray, p0: np.ndarray, eta: float) -> float:
+    """Fisher information of Hedge's rate ``eta`` from a loss sequence (one engagement).
+
+    For Hedge the next-hop law is ``p_t = softmax(-eta * L_t)`` with ``L_t`` the cumulative
+    loss vector; ``d/deta log p_t(a) = -(L_t(a) - E_{p_t}[L_t])``. The per-slot Fisher
+    information is ``Var_{p_t}(L_t)``, and it is zero exactly when the accumulated losses
+    are flat across arms -- the no-excitation case. ``losses`` is ``(T, M)`` per-slot loss
+    vectors; ``p0`` the start distribution (uniform).
+    """
+    L = np.asarray(losses, dtype=np.float64)
+    cum = np.zeros(L.shape[1])
+    info = 0.0
+    for t in range(L.shape[0]):
+        z = -eta * cum
+        z -= z.max()
+        p = np.exp(z) * (p0 > 0)
+        p = p / p.sum()
+        info += float((p * cum * cum).sum() - (p * cum).sum() ** 2)   # Var_p(cum loss)
+        cum = cum + L[t]
+    return info / max(L.shape[0], 1)
+

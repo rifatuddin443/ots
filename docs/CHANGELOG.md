@@ -11,6 +11,78 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-01 — Inverse game: recover the adversary's latent utility (B8)
+
+- `fhew/inverse_game.py` — a `QuantalResponseEmitter` that plays the entropy-regularised
+  best response to a latent utility (jam-avoidance, stickiness, reconnaissance preference);
+  `recover_qre_mle` (convex multinomial-logistic recovery), `recover_monotone_ivi`
+  (monotone inverse variational inequality with the LMI `Q >= 0`, solved by PSD-cone
+  projected-gradient SDP), `recover_receding_horizon` (sliding-window Tikhonov for a
+  drifting objective), and `rademacher_bound` (the finite-sample generalisation guarantee).
+- **exp40.** MLE recovery is consistent (error ~ 1/sqrt(n)); the held-out log-loss gap
+  stays under the Rademacher bound at every n (both ~ 1/sqrt(n)); the receding-horizon
+  estimator tracks an objective that switches jam-averse -> sticky mid-engagement; the
+  monotone-IVI SDP recovers a PSD interaction predicting held-out play to ~0.002.
+- **Proposition 6** (`docs/theory.md`): the recovery is a convex MLE with a Rademacher +
+  McDiarmid guarantee; the monotone-IVI LMI makes the equilibrium inverse well-posed; the
+  identifiability note (flat features unrecoverable, collinear jointly-only).
+- Tests: `tests/test_inverse_game.py` (7). run_all registers exp40 (opt-in); README + theory.
+
+---
+
+## 2026-12-01 — Learning-rule identification: put the learner in the bank
+
+- `fhew/learners.py` — replayable learner models (EXP3, Exp3-IX, epsilon-greedy
+  Q-learning, Hedge, follower-avoid), a `LearnerHypothesis` that replays the learner from
+  a shared `JamLog` (the jammer's own committed power) and the shared effect model and is
+  scored by the same detection-level likelihood as the generator families,
+  `build_identification_bank` mixing generator + learner + H_0 hypotheses, a
+  `ReactiveSpotJammer` excitation source, `LearnerEmitter` + `learner_exp3/qlearn/hedge`
+  registry generators, and the identifiability helpers (`fisher_information_eta`,
+  `persistent_excitation`).
+- **exp39.** Rule confusion matrix (EXP3/Exp3-IX/Hedge 0.95-1.00; oblivious LFSR/Markov to
+  their own family, CSPRNG to unknown — none-of-the-above safe, 0 spurious learner-IDs);
+  persistent-excitation panel (Hedge identifiable only when excited, EXP3 self-excites);
+  robustness vs P_d (Hedge/EXP3 robust, epsilon-greedy Q cliffs under erasure — the
+  near-deterministic replay desync, a documented boundary).
+- **Proposition 5** (`docs/theory.md`, `fhew/theory.py`): a full-information Hedge
+  learner's rate is identifiable iff the jamming is persistently exciting; the per-slot
+  Fisher information is Var_{p_t}(cumulative loss), zero exactly on unexcited slots. This
+  reframes the active probe as optimal input design for identification. Gain-based EXP3
+  self-excites (remark).
+- Tests: `tests/test_learners.py` (11). run_all registers exp39 (opt-in); README + paper.
+
+---
+
+## 2026-12-01 — Scaling to M = 64/128, full statistics, sensitivity
+
+- **exp36 (scaling).** M = 16 / 64 / 128, 30 seeds, load-matched (P_fa = 0.16/M) and
+  stress (P_fa = 0.01) sensors. Holds: deterministic identification (1.00, faster with M),
+  deterministic and held-out structured prediction (>= 0.83), ACI coverage (~0.90),
+  LFSR denial, CSPRNG denial on Theorem 3's ceiling (denied-fraction version,
+  `fhew.theory.uniform_denied_fraction_ceiling`). Does not hold: first-order Markov
+  hoppers (identification 1.00 -> 0.63, prediction 0.28 -> 0.01 at M = 128).
+  **Safety finding:** at M = 128 the ungated bank names an algebraic family for 7 % of
+  Markov emitters after a two-hop chance match (MSPRT and e-process alike, because the
+  Markov expert's online likelihood lags the true law). New `HypothesisBank(min_clean=n)`
+  evidence gate (also `build_bank` / `make_bank`); n = 3 removes it for ~1 extra hop.
+  Default stays 0, so earlier results are unchanged.
+- **exp37 (headline statistics)** + `fhew/stats.py` (paired bootstrap, Wilcoxon, Holm,
+  Wilson). Paired on identical episodes, >= 30 seeds, Holm across 13 comparisons. All
+  paper-setting claims survive (out-of-bank hard false-ID 0.000 vs 0.208; CSPRNG 0.000 vs
+  0.800; sensor-aware vs naive 0.978 vs 0.600 at P_d = 0.5); held-out top-1 +0.22, ACI vs
+  top-3 +0.23, MHT decoy fix, refit DQN, MLP head all significant. Not significant: in-bank
+  accuracy vs SPRT (tied), proposed vs PPM-C held-out (+0.014), and the bank-vs-SPRT
+  safety gap on the four-family conference bank (0.000 vs 0.033).
+- **exp38 (sensitivity).** ACI alpha x gamma (bound holds in every cell), Fixed-Share
+  share (any nonzero value recovers; zero does not), H_0 prior mass (the default 0.2 is
+  the smallest that keeps out-of-bank hard false-ID at zero).
+- Standalone seed defaults raised to 30 for exp14, 19, 20, 26, 27, 29, 30, 33, 34;
+  `run_all` registers exp35-38 (exp36 opt-in). Paper gains a "Scaling, statistics and
+  sensitivity" subsection. Tests: `tests/test_stats.py`.
+
+---
+
 ## 2026-12-01 — Theory: four stated, proved and checked results
 
 `docs/theory.md` (full proofs) and `docs/paper/ieee/theory_section.tex` (statements and

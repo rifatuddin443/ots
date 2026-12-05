@@ -86,7 +86,7 @@ def _eval(jammer, fam: str, env, *, n_seeds: int, key_seed: int) -> list[float]:
     return out
 
 
-def compute(*, M=C.DEFAULT_M, window=100, n_seeds=12, budget=3.0, max_tones=4,
+def compute(*, M=C.DEFAULT_M, window=100, n_seeds=30, budget=3.0, max_tones=4,
             p_d=0.95, p_fa=0.01, train_iters=40, train_episodes=12, cvar_alpha=0.4,
             key_seed=77, quick=False, **_) -> dict:
     if quick:
@@ -208,7 +208,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=12)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--quick", action="store_true")
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)

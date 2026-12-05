@@ -165,7 +165,7 @@ def greedy_knapsack(p: np.ndarray, effect: EffectModel, budget: float, *,
     fixed order, so it is **nested in ``lam``**: per-channel power, hence ``g``, is
     non-decreasing in ``lam`` and the effect forgone ``1 - g_c(x(lam))`` is
     non-increasing for every channel ``c`` -- the monotonicity that makes ``lam`` a
-    controllable risk knob for :class:`CDTController` (``docs/theory.md``, Prop. 5).
+    controllable risk knob for :class:`CDTController` (``docs/theory.md``, Prop. 7).
 
     (An earlier version flattened the predictive, ``p' = (1-lam) p + lam u``, before
     ranking. With equal costs that is an order-preserving map for every ``lam < 1``,
@@ -579,7 +579,7 @@ class CDTController:
     barrage) and falling concentrates (more spot); the loss is non-increasing in
     ``lambda`` channel-by-channel.
 
-    **What is guaranteed** (``docs/theory.md``, Proposition 5). Telescoping the
+    **What is guaranteed** (``docs/theory.md``, Proposition 7). Telescoping the
     clipped update gives, for *any* loss sequence,
 
         (1/T) sum L_t  <=  alpha + (lam_max - lambda_1) / (eta T) + S_T / T,
@@ -627,7 +627,7 @@ class CDTController:
         return float(np.mean(self.losses)) if self.losses else float("nan")
 
     def bound(self) -> float:
-        """Proposition 5's right-hand side for the losses booked so far."""
+        """Proposition 7's right-hand side for the losses booked so far."""
         T = len(self.losses)
         if T == 0 or self.eta <= 0:
             return float("nan")

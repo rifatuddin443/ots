@@ -1,10 +1,12 @@
 # Theoretical guarantees
 
-Five results that turn demonstrated behaviour into stated, checkable guarantees. Each is
+Seven results that turn demonstrated behaviour into stated, checkable guarantees. Each is
 stated for the system **as implemented** (the code paths are named), each has a
-computable counterpart in `fhew/theory.py`, and each is checked episode by episode in
-`experiments/exp35_theory_checks.py` (Propositions 1–3 and 5) and
-`experiments/exp21_identification_converse.py` (Proposition 4).
+computable counterpart in `fhew/theory.py` (or the module it names), and each is checked
+episode by episode: `experiments/exp35_theory_checks.py` (Propositions 1–3 and 7),
+`experiments/exp21_identification_converse.py` (Proposition 4),
+`experiments/exp39_learner_identification.py` (Proposition 5) and
+`experiments/exp40_inverse_game.py` (Proposition 6).
 
 Notation. Channels `C`, `|C| = M`; slots `t = 1..T`; true hop `c_t`; detection set
 `D_t ⊆ C`; detection-level sensor with detection probability `P_d` and independent
@@ -244,7 +246,104 @@ true converse that range belongs to the oracle test, not the bank. (2) At the sm
 the bound remains valid because it is decreasing in `δ` (`E[τ] ≥ bound(δ) ≥
 bound(δ_eff)`).
 
-## Proposition 5 (CDT risk control on the allocation knob, with saturation)
+## Proposition 5 (learning-rule identifiability under persistent excitation)
+
+**Setting** (`fhew/learners.py`). The emitter runs a no-regret / bandit learner over the
+`M` channels, driven by the feedback a jammer induces. A learner-hypothesis in the bank
+replays the learner from the observed hops and the jammer's own committed power, and is
+scored by the detection-level likelihood (Prop. 1's emission). Consider the
+full-information **Hedge** learner, `logw_t = -eta * L_t`, `L_t = sum_{s<t} loss_s`,
+`p_t = softmax(logw_t)`, where `loss_s in R^M` is the sensed jammed band at slot `s`.
+
+**Proposition 5.** Two rates `eta != eta'` induce the same hop law `p_t` at every slot
+*iff* the cumulative loss `L_t` is constant across the effective arms at every slot --
+i.e. the jamming is not *persistently exciting*. Equivalently, the per-slot Fisher
+information of `eta` is `Var_{p_t}(L_t)`, which is zero exactly on the unexcited slots.
+Hence `eta` (and, a fortiori, the rule) is locally identifiable iff the excitation
+`E = (1/T) sum_t [max_a (1-g(x_t))_a - min_a (1-g(x_t))_a] > 0`.
+
+*Proof.* `d/deta log p_t(a) = -(L_t(a) - E_{p_t}[L_t])`, so the score is zero for all `a`
+at slot `t` iff `L_t` is constant across the support, and then the slot's Fisher
+information `Var_{p_t}(L_t) = 0`. If every slot's loss is flat across arms, `L_t` is flat
+for all `t` and `p_t = softmax(-eta * const) = uniform` for every `eta`, so the law does
+not depend on `eta`; the total Fisher information `sum_t Var_{p_t}(L_t)` is zero. Conversely
+one exciting slot gives a positive-variance term. A flat loss across arms is exactly
+`E = 0` (the per-channel denial is the same on every arm). ∎
+
+**Consequence for the probe (component 1).** This sharpens active probing
+(`fhew/probe.py`) from "reactive vs deterministic" to **optimal input design for
+identification**: to identify a learner's rate, the probe should *maximise* the loss
+spread `Var_{p_t}(L_t)` it induces -- jam the channels the learner currently favours, so
+its weights are forced to move at an `eta`-dependent rate. A jammer that never jams, or
+jams every channel equally, learns nothing about `eta`.
+
+**Remark (gain-based EXP3 self-excites).** EXP3's importance-weighted *gain* update
+`logw[a] += eta * r_a / p_t(a)` moves the weights even under constant reward `r` (the
+chosen arm's inverse-probability gain is larger when it is less likely), so the weight
+path depends on `eta` without any jamming. EXP3's rate is therefore identifiable even at
+zero excitation -- confirmed in exp39, where EXP3 is recovered under a null jammer while
+Hedge is not.
+
+*Check (exp39, panel B; `fhew.theory.hedge_fisher_information`).* With a reactive jammer
+(excitation ~0.9) Hedge's rate is recovered on 50--75% of engagements; with no jammer
+(excitation 0) on 0% -- the rule family itself becomes unidentifiable. EXP3 is recovered
+in both. The Fisher-information formula is zero on a flat loss sequence and positive on an
+exciting one.
+
+
+## Proposition 6 (inverse-game utility recovery with a finite-sample guarantee)
+
+**Setting** (`fhew/inverse_game.py`). The emitter faces per-slot per-channel features
+`Phi_t in R^{M x d}` (minus sensed jam exposure, stickiness to its last channel, a
+reconnaissance preference) and plays the entropy-regularised best response to the latent
+utility `U_theta(p) = <theta, Phi_t^T p> + tau H(p)`, i.e. the quantal response
+`p_t = softmax(Phi_t theta / tau)`, `theta >= 0`. We observe the realised hops on clean
+slots and recover `theta`.
+
+**Proposition 6 (recovery is a convex MLE with a Rademacher guarantee).** The negative
+log-likelihood `(1/n) sum_t [logsumexp(Phi_t theta/tau) - (Phi_t theta/tau)(c_t)]` is convex
+in `theta`, so `recover_qre_mle` is globally optimal. Let `R = max_t ||Phi_t||_{2,inf}` be the
+feature radius and `B` a bound on `||theta||`. With probability `1 - delta` over the `n`
+clean slots, for every `theta` in the ball,
+
+```
+E[ -log p_theta(c | Phi) ]  <=  (1/n) sum_t -log p_theta(c_t | Phi_t)
+                                + 2 (R B / tau) / sqrt(n)  +  (R B / tau + log M) sqrt( ln(1/delta) / (2n) ).
+```
+
+*Proof.* Convexity is that of multinomial logistic regression (the log-partition is convex
+and the linear term is affine in `theta`). For the bound, the per-slot loss
+`l_theta(Phi, c) = logsumexp(Phi theta/tau) - (Phi theta/tau)(c)` is `(1/tau)`-Lipschitz in the
+score vector `Phi theta` and bounded in `[0, R B/tau + log M]`. The standard symmetrisation
++ Talagrand contraction bound gives, for the linear score class `{x -> <theta,x> : ||theta|| <= B}`
+with features of norm `<= R`, empirical Rademacher complexity `<= R B / sqrt(n)`; contraction
+passes the Lipschitz loss through at factor `1/tau`, and McDiarmid on the bounded loss adds
+the confidence term. ∎
+
+**Identifiability.** `theta_k` is identifiable only if feature `k` *varies across channels*
+on the observed slots: a feature constant across channels is an additive constant in the
+softmax and cancels (so a flat reconnaissance prior leaves its weight unrecoverable; the
+emitter uses a non-uniform prior in exp40). Collinear features (e.g. a jammer that makes
+"avoid" track "stickiness") are jointly but not individually identifiable; prediction is
+unaffected, which is why the guarantee is on held-out log-loss.
+
+**Monotone inverse VI (the equilibrium form).** With a quadratic interaction
+`U_theta(p) = <theta, Phi^T p> - 1/2 p^T Q p + tau H(p)` the play solves a variational
+inequality with operator `F(p) = -Phi theta + Q p + tau(1 + log p)`; `F` is monotone (the VI
+has a unique solution, so the inverse problem is well-posed) iff `Q + tau diag(1/p) ⪰ 0`,
+for which `Q ⪰ 0` is sufficient -- a linear matrix inequality. `recover_monotone_ivi`
+minimises the VI residual subject to the LMI by projected gradient onto the PSD cone, a
+self-contained SDP; the recovered game is monotone (`eigmin(Q) >= 0`) and its forward VI
+reproduces held-out play (exp40, panel D).
+
+*Check (exp40).* The MLE error falls like `1/sqrt(n)` (panel A); the held-out log-loss gap
+stays below the bound at every `n` with both shrinking like `1/sqrt(n)` (panel B); the
+receding-horizon Tikhonov estimator tracks an objective that switches from jam-averse to
+sticky mid-engagement (panel C); the monotone-IVI SDP recovers a PSD interaction predicting
+held-out play to `~0.002` (panel D).
+
+
+## Proposition 7 (CDT risk control on the allocation knob, with saturation)
 
 **Setting** (`fhew/allocator.py`, `fhew/duel.py`). The knapsack plan for slot `t` is
 `x_t(λ) = greedy_knapsack(p_t, λ)`: rank channels by `p_{t,i}/c_i` and fund them, in that
@@ -267,7 +366,7 @@ every channel `c`, the loss `ℓ(λ; c) = 1 − g(x(λ)[c])` is non-increasing i
 is an order-preserving map for every `λ < 1`, so `λ` changed nothing. At `λ = 1` all
 channels tie and a fixed set is jammed.)
 
-**Proposition 5.** For every loss sequence, including one chosen by an adaptive
+**Proposition 7.** For every loss sequence, including one chosen by an adaptive
 adversary:
 
 ```
@@ -330,3 +429,6 @@ feasible.
 - T. L. Lai, "Asymptotic optimality of invariant sequential probability ratio tests," Ann. Statist. 1981.
 - A. Wald, *Sequential Analysis*, 1947.
 - J. Lekeufack, A. N. Angelopoulos, A. Bajcsy, M. I. Jordan and J. Malik, "Conformal decision theory: safe autonomous decisions from imperfect predictions," ICRA 2024.
+- P. Mertikopoulos and Z. Zhou, "Learning in games with continuous action sets and unknown payoff functions," Math. Programming 2019 (monotone games / VIs).
+- M. Mohri, A. Rostamizadeh and A. Talwalkar, *Foundations of Machine Learning*, 2nd ed. 2018 (Rademacher complexity, contraction).
+- J. Bertsekas and others on Tikhonov-regularised variational inequalities; receding-horizon estimation.

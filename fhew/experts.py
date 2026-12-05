@@ -1868,6 +1868,7 @@ class HypothesisBank(Expert):
         stopping: StoppingRule | None = None,
         prior: np.ndarray | None = None,
         h0_floor: float = 0.1,
+        min_clean: int = 0,
     ):
         if emission is None:
             if sensor is None:
@@ -1876,6 +1877,12 @@ class HypothesisBank(Expert):
         self.channels = channels
         self.emission = emission
         self.stopping = stopping or MSPRT(delta=0.05)
+        # Minimum-evidence gate: never declare before this many clean detections. A
+        # deterministic family with K candidates matches n clean hops of a foreign
+        # emitter by chance with probability ~K / M^n, and at large M a single chance
+        # match of two hops already carries a likelihood ratio of ~M^2 / K against a
+        # competitor that has not yet learned its law (exp36). 0 disables the gate.
+        self.min_clean = int(min_clean)
         # Ordered hypothesis list: H_0 first.
         self._hyps: list[Hypothesis] = [h0] + list(hypotheses)
         self.labels = [h.label for h in self._hyps]
@@ -1910,6 +1917,7 @@ class HypothesisBank(Expert):
         self.declared_index: int | None = None
         self.tau_stop: int | None = None
         self._stop_score = float("nan")
+        self._n_clean = 0
         self._next_hops = np.tile(self.channels.uniform(), (self.n, 1))
 
     def forget(self, retain: float = 0.0) -> None:
@@ -1947,7 +1955,8 @@ class HypothesisBank(Expert):
         # Bank's one-step mixture predictive log-likelihood (for a log-loss mixer).
         new_logpost = self.log_prior + self.cum_loglik
         bank_loglik = float(logsumexp(new_logpost) - logsumexp(prev_logpost))
-        if not self.declared:
+        self._n_clean += int(clean is not None)
+        if not self.declared and self._n_clean >= self.min_clean:
             decision = self.stopping.decide(self.log_prior, self.cum_loglik)
             self._stop_score = decision.score
             if decision.stop:
