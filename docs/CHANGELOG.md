@@ -104,7 +104,7 @@ close-fingerprint decoy (0.99 vs 0.96); DBSCAN merges that decoy (purity 0.51).
 `scripts/run_all.py` registers exp22–27 and exp41; exp35 panel A flags vacuous bounds;
 exp32 wording matches its numbers; README scope section lists what the spec names but
 the repo does not build (Global PSRO, TD-MPC2, a shared Mamba-2 latent with masked-hop
-pretraining, an open-set embedding score, HDW, a self-tuned CDT step). Tests: 358.
+pretraining, an open-set embedding score, HDW, a self-tuned CDT step). Tests: 359.
 
 ---
 

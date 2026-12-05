@@ -873,7 +873,7 @@ tests/test_duel.py                 9 tests for the closed-loop engagement (fair-
 tests/test_rl.py                  19 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
 tests/test_nn.py                  13 finite-difference checks for the numpy autograd
-tests/test_neural.py              15 tests for the neural expert (streaming = training, mixture, held-out hygiene)
+tests/test_neural.py              16 tests for the neural expert (streaming = training, mixture, held-out hygiene)
 tests/test_allocator_exact.py      6 tests for the exact DP and the MLP allocator head
 tests/test_probe.py                8 tests for the adaptivity test and probe policies
 tests/test_dqn.py                  6 tests for the DQN / reactive-refit hoppers + generators
@@ -958,5 +958,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 358 tests
+python -m pytest        # 359 tests
 ```
