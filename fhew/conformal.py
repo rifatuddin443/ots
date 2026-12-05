@@ -43,6 +43,17 @@ called and ``alpha_t`` holds. Coverage is therefore guaranteed over the clean
 sub-stream, which is all a passive node ever gets; this is stated honestly rather
 than assuming full feedback.
 
+**Label noise (optional, sensor-aware).** The single detection on a clean slot is a
+false alarm with probability ``epsilon`` (:func:`fhew.theory.clean_label_noise`; about
+0.35 on the contested sensor). Plain ACI then calibrates *observed* coverage, and to
+cover a uniformly random false alarm ``1 - alpha`` of the time it must grow the set
+toward the whole plan even when the true hop is pinned down. With ``label_noise`` set
+(a known ``epsilon``, or ``"auto"`` to take it from the predictor's sensor model), the
+miss bit is replaced by the unbiased estimate of the *true* miss
+(:func:`debiased_miss`), which removes Proposition 1's ``m_T / n`` term in expectation
+at the cost of trusting ``P_d`` / ``P_fa`` (``docs/theory.md``, Remark 1). Off by
+default, so the default guarantee stays distribution-free.
+
 Why this matters for action (coupling to Layer 4)
 -------------------------------------------------
 The set *is* the multi-tone jam plan: fund exactly the channels in ``S_t`` and
@@ -88,6 +99,25 @@ def aps_set(p: np.ndarray, level: float, *, min_size: int = 1) -> list[int]:
     return order[:k].astype(int).tolist()
 
 
+def debiased_miss(err_obs: float, set_size: int, M: int, eps: float) -> float:
+    """Unbiased estimate of the *true* miss bit from the observed-label miss bit.
+
+    On a clean slot the observed label is the true hop with probability ``1 - eps``
+    and otherwise a false alarm uniform over the other ``M - 1`` channels, so for a
+    set of size ``k`` and true miss bit ``e``,
+    ``E[err_obs | e] = e (1 - eps M / (M - 1)) + eps (M - k) / (M - 1)``. Inverting::
+
+        e_hat = (err_obs - eps (M - k) / (M - 1)) / (1 - eps M / (M - 1))
+
+    has ``E[e_hat | e] = e`` and lies in ``[-eps / d, 1 / d]``, ``d = 1 - eps M / (M - 1)``.
+    Requires ``eps < (M - 1) / M``.
+    """
+    d = 1.0 - eps * M / (M - 1)
+    if d <= 0:
+        raise ValueError("label noise too high to debias: need eps < (M-1)/M")
+    return float((err_obs - eps * (M - set_size) / (M - 1)) / d)
+
+
 class ConformalChannelPredictor:
     """Wrap a :class:`~fhew.predict.ChannelPredictor` with ACI prediction sets.
 
@@ -105,10 +135,16 @@ class ConformalChannelPredictor:
         regime switch) at the cost of a noisier set size.
     min_size:
         Floor on the set size (default 1 — always name at least one channel).
+    label_noise:
+        ``None`` (default): plain ACI on the observed-label miss bit, distribution-free.
+        A float ``epsilon`` or ``"auto"`` (from the predictor's ``sensor``): calibrate on
+        :func:`debiased_miss`, which targets coverage of the *true* hop on clean slots
+        and stops the set inflating to cover false alarms; relies on the sensor model.
     """
 
     def __init__(self, predictor: ChannelPredictor, *, alpha: float = 0.1,
-                 gamma: float = 0.02, min_size: int = 1):
+                 gamma: float = 0.02, min_size: int = 1,
+                 label_noise: float | str | None = None):
         if not 0.0 < alpha < 1.0:
             raise ValueError("alpha (target miscoverage) must be in (0, 1)")
         self.pred = predictor
@@ -118,6 +154,14 @@ class ConformalChannelPredictor:
         self.gamma = float(gamma)
         self.min_size = int(min_size)
         self.alpha_t = float(alpha)
+        if label_noise == "auto":
+            from fhew.theory import clean_label_noise
+            sensor = predictor.sensor
+            label_noise = clean_label_noise(sensor.p_d, sensor.p_fa, self.M)
+        self.label_noise = float(label_noise) if label_noise else 0.0
+        if self.label_noise and self.label_noise * self.M / (self.M - 1) >= 1.0:
+            raise ValueError("label_noise too high to debias: need eps < (M-1)/M")
+        self._last_size = self.M
 
     # ------------------------------------------------------------------ driving
     def reset(self) -> None:
@@ -141,8 +185,11 @@ class ConformalChannelPredictor:
         """
         p = self.pred.predict_next()
         if self.alpha_t <= 0.0:
-            return [int(c) for c in np.argsort(np.asarray(p))[::-1]]
-        return aps_set(p, self.level(), min_size=self.min_size)
+            S = [int(c) for c in np.argsort(np.asarray(p))[::-1]]
+        else:
+            S = aps_set(p, self.level(), min_size=self.min_size)
+        self._last_size = len(S)
+        return S
 
     def predict_next(self) -> np.ndarray:
         return self.pred.predict_next()
@@ -151,15 +198,21 @@ class ConformalChannelPredictor:
         return self.pred.predictability()
 
     # -------------------------------------------------------------- calibration
-    def calibrate(self, covered: bool) -> float:
+    def calibrate(self, covered: bool, set_size: int | None = None) -> float:
         """Update the effective level from one feedback bit (was the hop covered?).
 
         Call this only when a clean realised next channel is available (erasure
-        feedback). Returns the new effective level ``1 - alpha_t``.
+        feedback). With ``label_noise`` set, the bit is debiased against the size of
+        the set it scores (``set_size``, default: the last :meth:`prediction_set`).
+        Returns the new effective level ``1 - alpha_t``.
         """
         err = 0.0 if covered else 1.0
+        if self.label_noise:
+            k = self._last_size if set_size is None else int(set_size)
+            err = debiased_miss(err, k, self.M, self.label_noise)
         # clip from above only: alpha_t <= 0 means "the whole channel set", which cannot
-        # miss, so alpha_t rises again and never goes below -gamma (Proposition 1)
+        # miss (and debiases to 0), so alpha_t rises again and never goes below -gamma
+        # (-gamma / d with label-noise debiasing; Proposition 1, Remark 1)
         self.alpha_t = float(min(self.alpha_t + self.gamma * (self.alpha - err), 1.0))
         return self.level()
 

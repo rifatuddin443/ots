@@ -58,6 +58,26 @@ def clean_label_noise(p_d: float, p_fa: float, M: int) -> float:
     return float(bad / (good + bad)) if good + bad > 0 else 0.0
 
 
+def aci_debiased_miss_bound(alpha: float, gamma: float, alpha1: float, n: int,
+                            eps: float, M: int, *, delta: float = 0.05) -> float:
+    """Remark 1: true-label clean-stream miss-rate bound for label-noise-debiased ACI.
+
+    With ``e_hat`` the unbiased miss estimate (``fhew.conformal.debiased_miss``,
+    ``e_hat in [-eps/d, 1/d]``, ``d = 1 - eps M/(M-1)``), ``alpha_t in [-gamma/d, 1]`` and
+    ``(1/n) sum e_hat <= alpha + (alpha_1 + gamma/d)/(gamma n)`` deterministically; the
+    true misses differ from ``e_hat`` by a martingale with increments in an interval of
+    width ``(1 + eps)/d``, so with probability ``1 - delta`` (Azuma-Hoeffding)
+    ``(1/n) sum e <= alpha + (alpha_1 + gamma/d)/(gamma n) + ((1+eps)/d) sqrt(log(1/delta)/(2n))``.
+    """
+    if n <= 0:
+        return 1.0
+    d = 1.0 - eps * M / (M - 1)
+    if d <= 0:
+        return 1.0
+    return float(alpha + (alpha1 + gamma / d) / (gamma * n)
+                 + (1.0 + eps) / d * math.sqrt(math.log(1.0 / delta) / (2.0 * n)))
+
+
 def clean_probability(p_d: float, p_fa: float, M: int) -> float:
     """``pi = P(slot is clean)`` under the detection-level sensor."""
     return float(p_d * (1 - p_fa) ** (M - 1)

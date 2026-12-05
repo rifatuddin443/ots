@@ -192,3 +192,14 @@ def test_cdt_safe_band_removes_saturation():
         lam = min(max(lam + eta * (L - alpha), 0.0), 1.0)
     tr = TH.cdt_trace(losses, alpha=alpha, eta=eta, lam1=0.0)
     assert tr["saturation_term"] == 0.0 and tr["mean_loss"] <= tr["classical_bound"] + 1e-12
+
+
+def test_aci_debiased_bound_shrinks_to_alpha():
+    from fhew.theory import aci_debiased_miss_bound, aci_miss_bound
+    b1 = aci_debiased_miss_bound(0.1, 0.03, 0.1, 200, 0.35, 16)
+    b2 = aci_debiased_miss_bound(0.1, 0.03, 0.1, 20000, 0.35, 16)
+    assert b1 > b2 > 0.1
+    assert b2 < 0.13
+    # with no label noise the deterministic part reduces to Proposition 1's term
+    b0 = aci_debiased_miss_bound(0.1, 0.03, 0.1, 10**9, 0.0, 16)
+    assert abs(b0 - aci_miss_bound(0.1, 0.03, 0.1, 10**9)) < 1e-3

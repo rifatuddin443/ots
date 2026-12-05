@@ -140,3 +140,83 @@ def test_converse_bound_is_a_lower_bound():
     # the drift estimator's noise)
     assert min(effs) >= 0.75
     assert r["efficiency"]["mean"] >= 1.0
+
+
+class _StubPredictor:
+    """A predictor that always puts mass `top` on the true next channel."""
+
+    def __init__(self, M, sensor, top=0.95):
+        self.channels = CS.of_size(M)
+        self.M = M
+        self.sensor = sensor
+        self.top = top
+        self.nxt = 0
+
+    def reset(self):
+        pass
+
+    def observe(self, obs):
+        return 0.0
+
+    def predict_next(self):
+        p = np.full(self.M, (1.0 - self.top) / (self.M - 1))
+        p[self.nxt] = self.top
+        return p
+
+    def predictability(self):
+        return self.top
+
+
+def test_debiased_miss_is_unbiased():
+    from fhew.conformal import debiased_miss
+    rng = np.random.default_rng(0)
+    M, eps = 16, 0.3
+    for k in (1, 3, 8, 15):
+        S = set(range(k))
+        for true in (0, k):                      # covered, then missed (k <= 15)
+            if true >= M:
+                continue
+            e = float(true not in S)
+            vals = []
+            for _ in range(40000):
+                if rng.random() < eps:           # clean label is a false alarm,
+                    lab = int(rng.choice([c for c in range(M) if c != true]))
+                else:                            # uniform over the other channels
+                    lab = true
+                vals.append(debiased_miss(float(lab not in S), k, M, eps))
+            assert abs(np.mean(vals) - e) < 0.02
+
+
+def test_label_noise_correction_stops_false_alarm_inflation():
+    # a predictor that already knows the hop: on observed labels with eps ~ 0.35 plain
+    # ACI must cover random false alarms and inflates the set; the debiased update
+    # keeps true coverage at target with a near-singleton set
+    from fhew.theory import clean_label_noise
+    M = 16
+    sensor = SensorModel(0.6, 0.05)
+    eps = clean_label_noise(0.6, 0.05, M)
+    assert 0.3 < eps < 0.4
+    rng = np.random.default_rng(1)
+    out = {}
+    for mode in (None, "auto"):
+        stub = _StubPredictor(M, sensor)
+        cp = ConformalChannelPredictor(stub, alpha=0.1, gamma=0.03, label_noise=mode)
+        cov, size = [], []
+        for t in range(4000):
+            stub.nxt = int(rng.integers(M))
+            S = cp.prediction_set()
+            cov.append(stub.nxt in S)
+            size.append(len(S))
+            lab = stub.nxt if rng.random() >= eps else int(
+                rng.choice([c for c in range(M) if c != stub.nxt]))
+            cp.calibrate(lab in S)
+        out[mode] = (np.mean(cov), np.mean(size))
+    assert out[None][1] > 5.0                     # inflated to cover false alarms
+    assert out["auto"][1] < 2.5                   # near-singleton
+    assert out["auto"][0] >= 0.88                 # true coverage still ~ 1 - alpha
+
+
+def test_label_noise_rejects_undebiasable_eps():
+    stub = _StubPredictor(16, SensorModel(0.9, 0.01))
+    with pytest.raises(ValueError):
+        ConformalChannelPredictor(stub, label_noise=0.95)

@@ -73,6 +73,34 @@ covered while every hop escapes). Look-through blanking that blinds the sensor o
 channels has the opposite sign (`π_1 < π_0`) and is conservative. (c) Feasibility is a
 budget condition, not a statistical one: `f_T` is zero whenever `B ≥ Σ_i c_i`.
 
+**Remark 1 (removing the label-noise term with a known sensor).** Proposition 1 calibrates
+*observed* coverage, so when `ε > α` the set must also cover a uniformly random false
+alarm `1 − α` of the time and grows toward the whole plan even when the true hop is
+pinned down (exp38 panel D: about 10 tones on an LFSR at the contested sensor,
+`ε ≈ 0.35`). If `P_d, P_fa` are known — the sensor-aware setting the identification
+bank already assumes — replace `err_t` by
+
+```
+ê_t = (err_t − ε (M − |S_t|)/(M − 1)) / d,     d = 1 − ε M/(M − 1)
+```
+
+(`fhew.conformal.debiased_miss`; `label_noise="auto"`). Given the past, `S_t` and the
+true hop, a false-alarm label is uniform on the other `M − 1` channels, so
+`E[err_t | e_t] = d e_t + ε (M − |S_t|)/(M − 1)` and `E[ê_t | e_t] = e_t` for the
+true miss bit `e_t = 1[c_{t+1} ∉ S_t]`. Since `ê_t ∈ [−ε/d, 1/d]`, steps (i)–(ii) go
+through with `α_t ∈ [−γ/d, 1]` (at `α_t ≤ 0`, `S_t = C` and `ê_t = 0`), giving
+`(1/n) Σ ê_t ≤ α + (α_1 + γ/d)/(γ n)` deterministically, and `Σ (ê_t − e_t)` is a
+martingale with increments in an interval of width `(1 + ε)/d`, so by Azuma–Hoeffding,
+with probability `≥ 1 − δ`,
+
+```
+(1/n) Σ e_t  ≤  α + (α_1 + γ/d)/(γ n) + ((1 + ε)/d) √(log(1/δ) / (2n))
+```
+
+(`fhew.theory.aci_debiased_miss_bound`). The `m_T/n` term is gone; the price is that the
+guarantee is no longer distribution-free in the sensor: a wrong `ε` biases the
+calibration by `O(|ε̂ − ε|/d)`. The plain update stays the default.
+
 *Check (exp35, panel A).* 30 episodes × 5 emitters (incl. a reactive evader) × 2 sensors ×
 2 budgets × 2 levels: the deterministic inequality holds in **100 %** of episodes. With
 an ample budget at `α = 0.1` the clean-stream denial is 0.90–0.99 against bounds of

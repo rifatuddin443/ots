@@ -14,6 +14,11 @@ CIs, to show which conclusions depend on them:
   hard false-ID and *unknown* rates on out-of-bank emitters, as the prior mass on H_0
   varies from 0.01 to 0.6 (the default 0.15 floor is inactive with five hypotheses,
   whose uniform prior already gives H_0 0.2 -- so we sweep the mass directly).
+* **D -- label noise in the calibration label.** On a clean slot the single detection is
+  a false alarm with probability epsilon (0.008 / 0.07 / 0.35 at the strong / typical /
+  contested sensor). Plain observed-label ACI (the default) vs the sensor-aware debiased
+  update (``label_noise="auto"``), both fed the same predictive: true-hop coverage and
+  set size on the exp20 predictor and protocol.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from fhew.rl.psro import fast_ots_specs
 from fhew.sensor import SensorModel
 from fhew.sim import run_bank
 from fhew.stats import mean_ci
+from fhew.theory import clean_label_noise
 
 NAME = "exp38_sensitivity"
 ALPHAS = (0.05, 0.1, 0.2, 0.3)
@@ -134,6 +140,50 @@ def panel_c(ch, n_seeds, window):
     return out
 
 
+D_SENSORS = {"strong": (0.95, 0.01), "typical": (0.8, 0.02), "contested": (0.6, 0.05)}
+D_GENERATORS = ("lfsr", "lagged_fib", "markov", "csprng")
+
+
+def panel_d(ch, n_seeds, window=140, alpha=0.1, gamma=0.03, warmup=5):
+    """Plain vs label-noise-debiased ACI on one shared predictive (exp20 protocol)."""
+    from experiments import exp20_conformal_sets as E20
+
+    out = {}
+    for name, (p_d, p_fa) in D_SENSORS.items():
+        sensor = SensorModel(p_d, p_fa)
+        pred = ChannelPredictor(ch, sensor, specs=E20._pred_specs(ch.size))
+        cell = {"epsilon": clean_label_noise(p_d, p_fa, ch.size)}
+        for gen in D_GENERATORS:
+            per = {"plain": ([], []), "debiased": ([], [])}
+            for s in C.seeds(n_seeds):
+                ep = E20._episode(gen, ch, sensor, window, s)
+                cals = {"plain": ConformalChannelPredictor(pred, alpha=alpha, gamma=gamma),
+                        "debiased": ConformalChannelPredictor(pred, alpha=alpha, gamma=gamma,
+                                                              label_noise="auto")}
+                pred.reset()
+                cov = {k: [] for k in cals}
+                size = {k: [] for k in cals}
+                obs, true = ep.observations, ep.true_channels
+                for t, o in enumerate(obs[:-1]):
+                    pred.observe(o)                       # one predictor pass, two calibrators
+                    sets = {k: c.prediction_set() for k, c in cals.items()}
+                    if t >= warmup:
+                        for k, S in sets.items():
+                            cov[k].append(int(true[t + 1]) in S)
+                            size[k].append(len(S))
+                    det = obs[t + 1].detections
+                    if len(det) == 1:                     # erasure feedback, observed label
+                        for k, c in cals.items():
+                            c.calibrate(det[0].channel in sets[k], len(sets[k]))
+                for k in cals:
+                    per[k][0].append(float(np.mean(cov[k])))
+                    per[k][1].append(float(np.mean(size[k])))
+            cell[gen] = {k: {"coverage": mean_ci(v[0]), "set_size": mean_ci(v[1])}
+                         for k, v in per.items()}
+        out[name] = cell
+    return out
+
+
 def compute(*, M=C.DEFAULT_M, n_seeds=30, window=120, quick=False, **_) -> dict:
     if quick:
         n_seeds = 6
@@ -142,13 +192,13 @@ def compute(*, M=C.DEFAULT_M, n_seeds=30, window=120, quick=False, **_) -> dict:
                      "defaults": {"aci_alpha": 0.1, "aci_gamma": "0.03-0.05",
                                   "fixed_share": 0.02, "h0_prior": 0.2}},
             "A": panel_a(ch, n_seeds, window), "B": panel_b(ch, n_seeds),
-            "C": panel_c(ch, n_seeds, window)}
+            "C": panel_c(ch, n_seeds, window), "D": panel_d(ch, min(n_seeds, 20))}
 
 
 def plot(results: dict, path: str | Path) -> Path:
     import matplotlib.pyplot as plt
 
-    fig, (axA, axA2, axB, axC) = plt.subplots(1, 4, figsize=(20, 4.5))
+    fig, (axA, axA2, axB, axC, axD) = plt.subplots(1, 5, figsize=(25, 4.5))
     A = results["A"]
     pal = [style.PALETTE[c] for c in ("blue", "orange", "green", "vermillion", "purple")]
     for i, a in enumerate(ALPHAS):
@@ -197,6 +247,33 @@ def plot(results: dict, path: str | Path) -> Path:
     axC.set_ylim(-0.03, 1.05)
     axC.set_title("C. H_0 prior")
     axC.legend(fontsize=8)
+
+    D = results.get("D")
+    if D:
+        labels, plain, deb, cov_p, cov_d = [], [], [], [], []
+        for sname, cell in D.items():
+            for gen in D_GENERATORS:
+                if gen not in cell:
+                    continue
+                labels.append(f"{sname[:4]}\n{gen}")
+                plain.append(cell[gen]["plain"]["set_size"]["mean"])
+                deb.append(cell[gen]["debiased"]["set_size"]["mean"])
+                cov_p.append(cell[gen]["plain"]["coverage"]["mean"])
+                cov_d.append(cell[gen]["debiased"]["coverage"]["mean"])
+        x = np.arange(len(labels))
+        w = 0.38
+        axD.bar(x - w / 2, plain, w, color=pal[1], label="plain (observed label)")
+        axD.bar(x + w / 2, deb, w, color=pal[0], label="debiased (sensor-aware)")
+        axD.set_xticks(x, labels, fontsize=7)
+        axD.set_ylabel("mean set size (tones)")
+        axD.set_title("D. Label noise: plain vs debiased ACI")
+        axD2 = axD.twinx()
+        axD2.plot(x - w / 2, cov_p, "v", color="#333", ms=5, label="true coverage (plain)")
+        axD2.plot(x + w / 2, cov_d, "^", color="#333", ms=5, label="true coverage (debiased)")
+        axD2.axhline(0.9, color="#333", ls=":", lw=0.8)
+        axD2.set_ylim(0.5, 1.02)
+        axD2.set_ylabel("true-hop coverage (dotted: target)")
+        axD.legend(fontsize=7, loc="upper left")
     fig.tight_layout()
     return style.save(fig, path)
 
@@ -226,6 +303,13 @@ def main(argv=None):
         print(f"  C h0={k:5s} acc={v['in_bank_accuracy']['mean']:.3f} "
               f"hops={v['in_bank_hops']['mean']:.1f} hfid={v['oob_hard_false_id']['mean']:.3f} "
               f"unknown={v['oob_unknown']['mean']:.3f}")
+    for sname, cell in results.get("D", {}).items():
+        print(f"  D {sname:9s} eps={cell['epsilon']:.3f} " + "  ".join(
+            f"{g}:plain cov={cell[g]['plain']['coverage']['mean']:.3f} "
+            f"size={cell[g]['plain']['set_size']['mean']:.2f} | debiased "
+            f"cov={cell[g]['debiased']['coverage']['mean']:.3f} "
+            f"size={cell[g]['debiased']['set_size']['mean']:.2f}"
+            for g in D_GENERATORS if g in cell))
 
 
 if __name__ == "__main__":
