@@ -327,14 +327,56 @@ def test_knapsack_max_tones_none_is_unchanged():
 
 def test_allocation_controller_tone_count_follows_confidence():
     eff = _effect()
+    # the calibrated mass target: sharp -> one tone covers it, flat -> up to the cap
     ctrl = AllocationController(eff, budget=12.0, max_tones=5,
-                               cdt=CDTController(alpha=0.2, eta=0.0, lam0=0.0))
+                               cdt=CDTController(alpha=0.2, eta=0.0, lam0=0.9))
     sharp = np.zeros(M); sharp[3] = 0.97; sharp[4] = 0.03
     step_sharp = ctrl.step(sharp, true_next=3)
     assert step_sharp.n_tones == 1 and step_sharp.kappa > 0.8     # confident -> spot
     flat = np.full(M, 1.0 / M)
     step_flat = ctrl.step(flat, true_next=0)
     assert step_flat.n_tones == 5 and step_flat.kappa < 0.05      # unsure -> max tones
+    # the legacy linear kappa rule (ablation) gives the same two endpoints
+    legacy = AllocationController(eff, budget=12.0, max_tones=5, tone_rule="kappa")
+    assert legacy.step(sharp, true_next=3).n_tones == 1
+    assert legacy.step(flat, true_next=0).n_tones == 5
+
+
+def test_knapsack_lambda_is_a_live_nested_knob():
+    """lambda changes the plan (it used to be inert under equal costs) and the
+    funded set is nested in it, so the loss is monotone -- the CDT precondition."""
+    eff = _effect()
+    rng = np.random.default_rng(3)
+    changed = 0
+    for _ in range(300):
+        p = rng.dirichlet(np.full(M, 0.4))
+        plans = [greedy_knapsack(p, eff, budget=6.0, lam=l) for l in (0.0, 0.3, 0.6, 0.9, 1.0)]
+        for lo, hi in zip(plans, plans[1:]):
+            assert (hi >= lo - 1e-12).all()                       # nested / monotone
+        changed += int(not np.allclose(plans[0], plans[-1]))
+        assert int((plans[0] > 0).sum()) == 1                     # lam = 0 -> spot
+    assert changed > 250
+    # lam = 1 spends the budget exactly as the uncalibrated plan did
+    p = rng.dirichlet(np.ones(M))
+    assert abs(greedy_knapsack(p, eff, budget=3.0, lam=1.0).sum() - 3.0) < 1e-9
+
+
+def test_cdt_bound_holds_with_saturation_and_flags_infeasible_targets():
+    # feasible: the loss falls with lambda and reaches alpha -> no saturation
+    rng = np.random.default_rng(1)
+    cdt = CDTController(alpha=0.2, eta=0.1, lam0=0.3)
+    for _ in range(400):
+        cdt.update(float(np.clip(0.6 - 0.6 * cdt.lam + 0.1 * rng.standard_normal(), 0, 1)))
+    s = cdt.summary()
+    assert s["mean_loss"] <= s["bound"] + 1e-12 and s["frac_saturated"] < 0.05
+    # infeasible: even lambda = 1 leaves loss 0.5 > alpha -> pinned, reported, bound holds
+    cdt = CDTController(alpha=0.1, eta=0.05, lam0=0.5)
+    for _ in range(400):
+        cdt.update(0.5)
+    s = cdt.summary()
+    assert s["lam_final"] == 1.0 and s["frac_saturated"] > 0.9 and not s["target_met"]
+    assert s["mean_loss"] <= s["bound"] + 1e-12
+    assert s["saturation_term"] > 0.3          # the term the old docstring omitted
 
 
 def test_reactive_follower_denies_observed_channel():

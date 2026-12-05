@@ -1,9 +1,9 @@
 # Theoretical guarantees
 
-Four results that turn demonstrated behaviour into stated, checkable guarantees. Each is
+Five results that turn demonstrated behaviour into stated, checkable guarantees. Each is
 stated for the system **as implemented** (the code paths are named), each has a
 computable counterpart in `fhew/theory.py`, and each is checked episode by episode in
-`experiments/exp35_theory_checks.py` (Propositions 1–3) and
+`experiments/exp35_theory_checks.py` (Propositions 1–3 and 5) and
 `experiments/exp21_identification_converse.py` (Proposition 4).
 
 Notation. Channels `C`, `|C| = M`; slots `t = 1..T`; true hop `c_t`; detection set
@@ -244,6 +244,79 @@ true converse that range belongs to the oracle test, not the bank. (2) At the sm
 the bound remains valid because it is decreasing in `δ` (`E[τ] ≥ bound(δ) ≥
 bound(δ_eff)`).
 
+## Proposition 5 (CDT risk control on the allocation knob, with saturation)
+
+**Setting** (`fhew/allocator.py`, `fhew/duel.py`). The knapsack plan for slot `t` is
+`x_t(λ) = greedy_knapsack(p_t, λ)`: rank channels by `p_{t,i}/c_i` and fund them, in that
+order, until the funded predictive mass reaches `λ` (at least one channel), the budget
+`B` runs out, or `max_tones` are lit. The knob is updated by Conformal Decision Theory
+from erasure feedback: on a clean slot with observed label `ĉ_t`, book
+`L̂_t = 1 − g(x_t(λ_t)[ĉ_t])` and set
+
+```
+λ_{t+1} = Π_[0,1]( λ_t + η (L̂_t − α) ),
+```
+
+holding `λ` on erased slots. Let `n` be the number of updates, `top` the total amount
+the projection removes at `λ = 1` and `bottom` the amount it removes at `λ = 0`.
+
+**Lemma (the knob is monotone).** For any predictive `p`, the funded set of `x(λ)` is a
+prefix of one fixed order, so `λ ≤ λ'` implies `x(λ) ≤ x(λ')` componentwise. Hence, for
+every channel `c`, the loss `ℓ(λ; c) = 1 − g(x(λ)[c])` is non-increasing in `λ`.
+(The earlier rule `p' = (1−λ)p + λu` failed this in a degenerate way. Under equal costs it
+is an order-preserving map for every `λ < 1`, so `λ` changed nothing. At `λ = 1` all
+channels tie and a fixed set is jammed.)
+
+**Proposition 5.** For every loss sequence, including one chosen by an adaptive
+adversary:
+
+```
+(a)  (1/n) Σ L̂_t  =  α + (λ_{n+1} − λ_1)/(η n) + (top − bottom)/(η n)
+                  ≤  α + (1 − λ_1)/(η n) + Σ_sat,       Σ_sat := top/(η n),
+
+     with 0 ≤ Σ_sat ≤ (1/n) Σ_{t saturated} (L̂_t − α)
+     (a step is saturated when λ_t + η(L̂_t − α) > 1).
+(b)  Safe band. If ℓ_t(λ) ≤ α for every λ ≥ 1 − η(1 − α) and every t, then Σ_sat = 0
+     and the textbook α + (1 − λ_1)/(η n) holds.
+(c)  Observed → true. On the same clean slots, the true loss
+     L_t = 1 − g(x_t[c_t]) satisfies (1/n) Σ L_t ≤ (1/n) Σ L̂_t + ε̂, where
+     ε̂ is the fraction of clean slots whose label is a false alarm (E ε̂ = ε of Prop. 1).
+```
+
+*Proof.* (a) Write the projected step as `λ_{t+1} = λ_t + η(L̂_t − α) − top_t + bottom_t`,
+where `top_t, bottom_t ≥ 0`. Summing over `t` gives the identity. Then use
+`λ_{n+1} ≤ 1` and `bottom ≥ 0`. On a saturated step,
+`top_t = λ_t + η(L̂_t − α) − 1 ≤ η(L̂_t − α)` because `λ_t ≤ 1`.
+(b) Suppose `λ_t ≥ 1 − η(1−α)`. Then `L̂_t ≤ α`, so the step does not increase `λ`.
+Otherwise `λ_t + η(L̂_t − α) < 1 − η(1−α) + η(1−α) = 1`. Either way the upper clip
+never binds, so `top = 0`. The Lemma makes the band hypothesis a statement about
+`λ = 1 − η(1−α)` alone.
+(c) `|L_t − L̂_t| ≤ 1`, with equality possible only when `ĉ_t ≠ c_t`. ∎
+
+**Reading.** The old documentation claimed `α + O(1/T)` "for any sequence". That holds
+only under (b). When the budget cannot reach `α` even at `λ = 1`, `λ` pins at 1 and
+`Σ_sat` grows linearly. The controller then plays the spend-the-budget plan, which is
+the best it can do, and it *reports* the infeasibility (`CDTController.summary()`:
+`frac_saturated`, `saturation_term`) rather than silently missing the target.
+Theorem 3 gives the canonical case. Against a CSPRNG the best plan forgoes at least
+`1 − G*`, so any `α < 1 − G*` is infeasible, and saturation is the correct outcome.
+The guarantee covers the clean sub-stream. Clean-ness depends only on the sensor, not on
+which channel was hopped, so the clean-slot mean is an unbiased estimate of the
+full-stream mean. Feedback is the observed label only: no ground truth enters the
+controller.
+
+*Check (exp35, panel D).* In closed-loop duels the knapsack jammer's `λ` is calibrated
+from observed labels. The setup covers strong and typical sensors, `α ∈ {0.1, 0.3}`,
+`B = 3c` and `max_tones = 4`, against an LFSR, a Markov hopper, the logistic map, a
+CSPRNG and a reactive evader. (a) holds on every episode. The true-label loss stays
+below the bound plus `ε̂` on every episode. Saturation correctly flags the targets the
+budget cannot reach: the CSPRNG and the evader always, and Markov at this budget. On
+the cracked LFSR with `α = 0.3`, `λ` falls to ≈0.6 and the mean tone count drops from
+1.6 to 1.3 at the same loss. *(exp16, panel C)* traces the full loss-vs-tones frontier
+of fixed `λ`. CDT lands on it at its target where the target is feasible. For example,
+a Markov hopper at `α = 0.55` realises 0.54–0.55. CDT saturates where the target is not
+feasible.
+
 ---
 
 ## References
@@ -256,3 +329,4 @@ bound(δ_eff)`).
 - J. E. Cohen, J. H. B. Kemperman and Gh. Zbăganu, *Comparisons of Stochastic Matrices*, Birkhäuser 1998 (strong data processing, `η_KL ≤ η_TV`).
 - T. L. Lai, "Asymptotic optimality of invariant sequential probability ratio tests," Ann. Statist. 1981.
 - A. Wald, *Sequential Analysis*, 1947.
+- J. Lekeufack, A. N. Angelopoulos, A. Bajcsy, M. I. Jordan and J. Malik, "Conformal decision theory: safe autonomous decisions from imperfect predictions," ICRA 2024.

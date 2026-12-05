@@ -124,7 +124,7 @@ def test_jam_hit_tracks_coverage():
             cov.append(int(nxt in S))
             hit.append(int(effect.effect_on(power, nxt) >= 0.5))
         if len(ep.observations[t + 1].detections) == 1:
-            cp.calibrate(nxt in S)
+            cp.calibrate(ep.observations[t + 1].detections[0].channel in S)
     assert np.mean(hit) == pytest.approx(np.mean(cov), abs=0.02)
 
 

@@ -1,4 +1,4 @@
-"""Computable counterparts of the four theoretical results (``docs/theory.md``).
+"""Computable counterparts of the five theoretical results (``docs/theory.md``).
 
 Each proposition in the theory note has a function here that evaluates its bound,
 so the experiments can check -- episode by episode -- that the inequality the paper
@@ -18,6 +18,10 @@ states is the one the code satisfies:
   independent of the past -- which a keyed CSPRNG is, up to the PRF advantage.
 * **Proposition 4 (identification converse).** :func:`kl_bernoulli`,
   :func:`markov_vs_uniform_kl_cap` and :func:`identification_lower_bound`.
+* **Proposition 5 (CDT risk control with saturation).** :func:`cdt_trace` replays the
+  clipped decision-calibration update and evaluates the bound, including the
+  saturation term that is non-zero exactly when the loss target is infeasible;
+  :func:`cdt_safe_band` gives the band whose safety removes it.
 """
 
 from __future__ import annotations
@@ -189,3 +193,52 @@ def markov_vs_uniform_kl_cap(T: np.ndarray, p_d: float, p_fa: float = 0.0) -> fl
 def identification_lower_bound(delta: float, d_max: float) -> float:
     """``E_P[tau] >= kl(1-delta, delta) / D_max`` for any delta-correct identifier."""
     return float(kl_bernoulli(1.0 - delta, delta) / d_max) if d_max > 0 else float("inf")
+
+
+# ------------------------------------------------------------- Proposition 5
+def cdt_trace(losses, *, alpha: float, eta: float, lam1: float,
+              lam_min: float = 0.0, lam_max: float = 1.0) -> dict:
+    """Replay the clipped CDT update on a loss sequence and evaluate Proposition 5.
+
+    ``lambda_{t+1} = clip(lambda_t + eta (L_t - alpha), [lam_min, lam_max])``. The
+    telescoped identity is
+
+        mean(L) - alpha = (lambda_{n+1} - lambda_1)/(eta n) + (top - bottom)/(eta n),
+
+    with ``top`` / ``bottom`` the total overshoot removed by the clip at ``lam_max`` /
+    ``lam_min``; dropping the non-positive pieces gives the bound
+    ``mean(L) <= alpha + (lam_max - lambda_1)/(eta n) + top/(eta n)``. ``top/(eta n)``
+    is the *saturation term*: zero under a safe band, and at most the mean of
+    ``(L_t - alpha)`` over the saturated steps otherwise.
+    """
+    L = np.clip(np.asarray(losses, dtype=np.float64), 0.0, 1.0)
+    n = L.size
+    if n == 0 or eta <= 0:
+        return {"n": int(n)}
+    lam = float(np.clip(lam1, lam_min, lam_max))
+    top = bottom = 0.0
+    sat, sat_excess = 0, 0.0
+    for x in L:
+        raw = lam + eta * (x - alpha)
+        if raw > lam_max:
+            top += raw - lam_max
+            sat += 1
+            sat_excess += max(x - alpha, 0.0)
+        elif raw < lam_min:
+            bottom += lam_min - raw
+        lam = min(max(raw, lam_min), lam_max)
+    mean = float(L.mean())
+    sat_term = top / (eta * n)
+    bound = alpha + (lam_max - float(np.clip(lam1, lam_min, lam_max))) / (eta * n) + sat_term
+    return {"n": int(n), "mean_loss": mean, "bound": float(bound),
+            "classical_bound": float(bound - sat_term), "saturation_term": float(sat_term),
+            "saturation_cap": float(sat_excess / n), "frac_saturated": sat / n,
+            "identity_residual": float(mean - alpha - (lam - float(np.clip(lam1, lam_min,
+                                       lam_max))) / (eta * n) - (top - bottom) / (eta * n)),
+            "holds": bool(mean <= bound + 1e-12), "lam_final": float(lam)}
+
+
+def cdt_safe_band(alpha: float, eta: float, lam_max: float = 1.0) -> float:
+    """Lower edge of the safe band of Proposition 5(a): if the loss is ``<= alpha`` for
+    every ``lambda >= lam_max - eta (1 - alpha)``, the clip at ``lam_max`` never binds."""
+    return float(lam_max - eta * (1.0 - alpha))

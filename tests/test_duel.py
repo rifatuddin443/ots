@@ -142,3 +142,35 @@ def test_conformal_plan_runs(ch, sensor):
     em = _evader("lfsr", ch, rng, EvasionConfig(), length=7)
     agg = run_duel(em, j, sensor, ch, rng, window=90).aggregate()
     assert 0.0 <= agg["denied_frac"] <= 1.0
+
+
+def test_calibration_uses_observed_labels_only(ch, sensor):
+    """CDT and ACI step once per clean slot, from the observed detection -- the true
+    next channel run_duel draws never reaches either calibrator."""
+    for plan in ("knapsack", "conformal"):
+        j = OTSJammer(ch, sensor, EffectModel(ch, tau=1.0), budget=3.0, plan=plan,
+                      max_tones=4)
+        rng = np.random.default_rng(5)
+        res = run_duel(_evader("markov", ch, rng, NO_EVASION_CFG, alpha=0.2), j, sensor,
+                       ch, rng, window=WINDOW)
+        clean = [s for s in res.slots if s.slot >= 1 and s.clean_label >= 0]
+        assert len(j.alloc.cdt.losses) == len(clean) > 0
+        # each booked loss is the committed power's effect on the OBSERVED label
+        assert res.meta["calibration"]["cdt"]["n_updates"] == len(clean)
+        assert all(0.0 <= L <= 1.0 for L in j.alloc.cdt.losses)
+
+
+def test_cdt_lambda_moves_and_saves_tones_on_a_cracked_hopper(ch, sensor):
+    """On a predictable hopper with a loose loss target the knob falls and fewer tones
+    are lit than the spend-the-budget plan (lambda = 1), at no loss of denial."""
+    def run(**kw):
+        j = OTSJammer(ch, sensor, EffectModel(ch, tau=1.0), budget=4.0, max_tones=4, **kw)
+        rng = np.random.default_rng(11)
+        em = _evader("lfsr", ch, rng, NO_EVASION_CFG, length=7)
+        return run_duel(em, j, sensor, ch, rng, window=160).aggregate(warmup=40)
+
+    fixed = run(lam0=1.0, cdt_eta=0.0)
+    cdt = run(lam0=1.0, cdt_alpha=0.3, cdt_eta=0.1)
+    assert cdt["lam_mean"] < 0.9
+    assert cdt["mean_tones"] < fixed["mean_tones"]
+    assert cdt["denied_frac"] >= fixed["denied_frac"] - 0.05

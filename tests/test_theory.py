@@ -155,3 +155,40 @@ def test_identification_bound_basic_properties():
     b1 = TH.identification_lower_bound(0.05, 0.5)
     b2 = TH.identification_lower_bound(0.01, 0.5)
     assert b2 > b1 > 0
+
+
+# ------------------------------------------------------------- Proposition 5
+@pytest.mark.parametrize("seed", range(6))
+def test_cdt_identity_and_bound_hold_on_arbitrary_sequences(seed):
+    rng = np.random.default_rng(seed)
+    L = np.clip(rng.beta(0.5, 0.5, 300) * rng.uniform(0.2, 1.0), 0, 1)   # bursty losses
+    for alpha, eta, lam1 in ((0.1, 0.05, 1.0), (0.3, 0.2, 0.0), (0.2, 0.1, 0.5)):
+        tr = TH.cdt_trace(L, alpha=alpha, eta=eta, lam1=lam1)
+        assert abs(tr["identity_residual"]) < 1e-9
+        assert tr["holds"]
+        assert 0.0 <= tr["saturation_term"] <= tr["saturation_cap"] + 1e-12
+
+
+def test_cdt_trace_matches_the_controller():
+    from fhew.allocator import CDTController
+    rng = np.random.default_rng(0)
+    cdt = CDTController(alpha=0.15, eta=0.07, lam0=0.8)
+    L = rng.random(200)
+    for x in L:
+        cdt.update(x)
+    tr = TH.cdt_trace(L, alpha=0.15, eta=0.07, lam1=0.8)
+    assert tr["lam_final"] == pytest.approx(cdt.lam)
+    assert tr["bound"] == pytest.approx(cdt.bound())
+
+
+def test_cdt_safe_band_removes_saturation():
+    # a loss monotone in lambda that is <= alpha on the safe band never clips at 1
+    alpha, eta = 0.2, 0.1
+    lo = TH.cdt_safe_band(alpha, eta)
+    lam, losses = 0.0, []
+    for _ in range(500):
+        L = 0.9 if lam < 0.5 else (0.5 if lam < lo else 0.1)
+        losses.append(L)
+        lam = min(max(lam + eta * (L - alpha), 0.0), 1.0)
+    tr = TH.cdt_trace(losses, alpha=alpha, eta=eta, lam1=0.0)
+    assert tr["saturation_term"] == 0.0 and tr["mean_loss"] <= tr["classical_bound"] + 1e-12

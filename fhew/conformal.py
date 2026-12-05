@@ -222,7 +222,7 @@ def _clean_channel(obs: Observation) -> int | None:
 
 def conformal_over_episode(cpred: ConformalChannelPredictor, true_channels, observations,
                            *, warmup: int = 5, reset: bool = True,
-                           feedback: str = "truth_on_clean") -> ConformalScore:
+                           feedback: str = "observed") -> ConformalScore:
     """Run a conformal predictor over one episode and score coverage + set size.
 
     At each slot ``t`` the predictor ingests ``observations[t]`` and then forms a
@@ -233,10 +233,11 @@ def conformal_over_episode(cpred: ConformalChannelPredictor, true_channels, obse
     learn the realised hop. ``warmup`` slots are ingested but excluded from the
     score.
 
-    ``feedback`` picks the calibration label on a clean slot: ``"truth_on_clean"``
-    (the hidden true channel -- the idealised erasure channel) or ``"observed"`` (the
-    single detected channel, which is a false alarm with probability ``epsilon``;
-    the realistic setting of Proposition 1's label-noise term).
+    ``feedback`` picks the calibration label on a clean slot: ``"observed"`` (the
+    default: the single detected channel, which is a false alarm with probability
+    ``epsilon`` -- the realistic setting of Proposition 1's label-noise term, and the
+    only one a passive node can run) or ``"truth_on_clean"`` (the hidden true
+    channel -- the idealised erasure channel, an oracle kept for ablation only).
     """
     if feedback not in ("truth_on_clean", "observed"):
         raise ValueError("feedback must be 'truth_on_clean' or 'observed'")

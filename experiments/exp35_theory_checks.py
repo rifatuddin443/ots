@@ -21,6 +21,16 @@ exact quantities it is stated in (:mod:`fhew.theory`):
   CSPRNG at ``M = 16`` and ``M = 64``: top-1 accuracy of every predictor against
   ``1/M`` (with 95% CIs), and the realised denial of the OTS jammers against the
   uniform ceiling ``max_x (1/M) sum g(x_i)`` that no plan can beat.
+* **D -- Proposition 5 (CDT risk control with saturation).** The OTS knapsack jammer in
+  closed-loop duels, its knob ``lambda`` calibrated online by CDT from the *observed*
+  clean label only. Per episode: the observed-label mean loss against the bound
+  ``alpha + (1-lambda_1)/(eta n) + saturation``, the true-label loss on the same slots
+  against the bound plus the realised mislabel fraction, and the saturation fraction,
+  which flags targets the budget cannot reach (e.g. against a CSPRNG, Theorem 3).
+
+Panel A's tight-budget rows can make the bound vacuous (negative): the infeasible-plan
+term dominates when the ACI set outgrows the budget. Those rows are reported with a
+``vacuous`` flag rather than counted as evidence.
 """
 
 from __future__ import annotations
@@ -129,6 +139,8 @@ def panel_a(ch, n_seeds, window, alphas=(0.1, 0.2), gamma=0.05):
                         "full_denial_ci": [float(x) for x in bootstrap_ci(fd)],
                         "bound_mean": float(np.mean([r["bound"] for r in eps_rows])),
                         "slack_min": float(min(r["clean_denial"] - r["bound"] for r in eps_rows)),
+                        # a bound <= 0 holds trivially and is no evidence for Prop. 1
+                        "vacuous_frac": float(np.mean([r["bound"] <= 0.0 for r in eps_rows])),
                         "mislabel_frac": float(np.mean([r["mislabel_frac"] for r in eps_rows])),
                         "infeasible_frac": float(np.mean([r["infeasible_frac"] for r in eps_rows])),
                         "n_clean_mean": float(np.mean([r["n_clean"] for r in eps_rows])),
@@ -206,6 +218,52 @@ def panel_b(ch, n_seeds, window):
     return out
 
 
+# ---------------------------------------------------------------- panel D
+def cdt_duel_episode(gen: str, jam: OTSJammer, ch, sensor, *, window: int, seed: int) -> dict:
+    """One duel with the CDT-calibrated knapsack; Proposition 5 on the clean slots."""
+    rng = np.random.default_rng(seed)
+    res = run_duel(_emitter(gen, ch, rng), jam, sensor, ch, rng, window=window)
+    cdt = jam.alloc.cdt
+    tr = TH.cdt_trace(cdt.losses, alpha=cdt.alpha, eta=cdt.eta, lam1=cdt.lam0)
+    upd = [r for r in res.slots if r.slot >= 1 and r.clean_label >= 0]
+    assert len(upd) == len(cdt.losses)               # one update per clean slot
+    true_loss = np.array([1.0 - r.effect_on_true for r in upd])
+    mislabel = float(np.mean([r.clean_label != r.true_channel for r in upd])) if upd else 0.0
+    return {**tr, "true_mean_loss": float(true_loss.mean()) if upd else float("nan"),
+            "mislabel_frac": mislabel,
+            "true_holds": bool(true_loss.mean() <= tr["bound"] + mislabel + 1e-12),
+            "full_loss": float(1.0 - np.mean([r.effect_on_true for r in res.slots[1:]])),
+            "mean_tones": res.aggregate(warmup=1)["mean_tones"],
+            "lam_mean": float(np.mean(cdt.lams))}
+
+
+def panel_d(ch, n_seeds, window, alphas=(0.1, 0.3), eta=0.05):
+    effect = EffectModel(ch)
+    budget = 3.0 * float(effect.costs().max())
+    gens = ("lfsr", "markov", "logistic", "csprng", "evasion_lfsr")
+    out = {}
+    for sname in ("strong", "typical"):
+        sensor = SensorModel(*SENSORS[sname])
+        for a in alphas:
+            jam = OTSJammer(ch, sensor, effect, budget=budget, plan="knapsack", max_tones=4,
+                            specs=fast_ots_specs(), lam0=1.0, cdt_alpha=a, cdt_eta=eta)
+            rows = {}
+            for g in gens:
+                eps = [cdt_duel_episode(g, jam, ch, sensor, window=window, seed=s)
+                       for s in C.seeds(n_seeds)]
+                rows[g] = {k: float(np.mean([e[k] for e in eps])) for k in (
+                    "mean_loss", "bound", "classical_bound", "saturation_term",
+                    "frac_saturated", "true_mean_loss", "mislabel_frac", "full_loss",
+                    "mean_tones", "lam_mean")}
+                rows[g]["holds_frac"] = float(np.mean([e["holds"] for e in eps]))
+                rows[g]["true_holds_frac"] = float(np.mean([e["true_holds"] for e in eps]))
+                rows[g]["target_met_frac"] = float(np.mean([e["mean_loss"] <= a + 1e-9
+                                                            for e in eps]))
+            out[f"{sname}|alpha={a}"] = {"alpha": a, "eta": eta, "budget": budget,
+                                         "rows": rows}
+    return out
+
+
 # ---------------------------------------------------------------- panel C
 def panel_c(n_seeds, window, Ms=(16, 64)):
     out = {}
@@ -261,13 +319,14 @@ def compute(*, M=C.DEFAULT_M, n_seeds=30, window=200, quick=False, **_) -> dict:
     return {"meta": {"M": M, "n_seeds": n_seeds, "window": window},
             "panelA": panel_a(ch, n_seeds, window),
             "panelB": panel_b(ch, n_seeds, min(window, 150)),
-            "panelC": panel_c(n_seeds, min(window, 150))}
+            "panelC": panel_c(n_seeds, min(window, 150)),
+            "panelD": panel_d(ch, n_seeds, min(window, 160))}
 
 
 def plot(results: dict, path: str | Path) -> Path:
     import matplotlib.pyplot as plt
 
-    fig, (axA, axB, axC) = plt.subplots(1, 3, figsize=(17, 4.8))
+    fig, (axA, axB, axC, axD) = plt.subplots(1, 4, figsize=(22, 4.8))
     A = results["panelA"]
     keys = [k for k in A if k.endswith("alpha=0.1")]
     gens = list(next(iter(A.values()))["rows"])
@@ -327,6 +386,28 @@ def plot(results: dict, path: str | Path) -> Path:
         + f"  <= ceiling {d['ceiling']:.3f}" for M, d in Cp.items())
     axC.text(0.02, 0.97, txt, transform=axC.transAxes, va="top", fontsize=7.5)
     axC.legend(fontsize=8, loc="upper right")
+
+    D = results.get("panelD")
+    if D:
+        keys_d = list(D)
+        gens_d = list(D[keys_d[0]]["rows"])
+        xd = np.arange(len(gens_d))
+        wd = 0.8 / len(keys_d)
+        for i, k in enumerate(keys_d):
+            rows = D[k]["rows"]
+            off = (i - (len(keys_d) - 1) / 2) * wd
+            axD.bar(xd + off, [rows[g]["true_mean_loss"] for g in gens_d], wd,
+                    color=pal[i % 4], label=k.replace("|", ", "))
+            axD.scatter(xd + off, [rows[g]["bound"] + rows[g]["mislabel_frac"]
+                                   for g in gens_d], marker="_", s=120, color="k", zorder=3)
+            axD.scatter(xd + off, [D[k]["alpha"]] * len(gens_d), marker=".", s=30,
+                        color="#555", zorder=3)
+        axD.set_xticks(xd, [g.replace("_", "\n") for g in gens_d], fontsize=8)
+        axD.set_ylim(0, 1.05)
+        axD.set_ylabel("effect forgone on clean slots (bars)\n"
+                       "Prop. 5 bound + mislabel (ticks), alpha (dots)")
+        axD.set_title("D. CDT risk control (saturation = infeasible target)")
+        axD.legend(fontsize=7, loc="upper left")
     fig.tight_layout()
     return style.save(fig, path)
 
@@ -347,12 +428,18 @@ def main(argv=None):
     print(f"[{NAME}] wrote {jpath} and {fig}")
     for k, d in results["panelA"].items():
         print(f"  A {k:28s} eps={d['epsilon']:.3f} " + "  ".join(
-            f"{g}:{r['clean_denial']:.3f}>={r['bound_mean']:.3f}({r['holds_frac']:.2f}) "
+            f"{g}:{r['clean_denial']:.3f}>={r['bound_mean']:.3f}({r['holds_frac']:.2f}"
+            f"{', VACUOUS' if r.get('vacuous_frac', 0) > 0.5 else ''}) "
             f"full={r['full_denial']:.3f}" for g, r in d["rows"].items()))
     for s, d in results["panelB"].items():
         print(f"  B {s:10s} " + "  ".join(
             f"{g}:ok={r['holds_data_frac']:.2f}/{r['holds_worst_frac']:.2f} "
             f"naive_ok={r['naive_holds_frac']:.2f}" for g, r in d["rows"].items()))
+    for k, d in results.get("panelD", {}).items():
+        print(f"  D {k:18s} " + "  ".join(
+            f"{g}:L={r['mean_loss']:.3f}<={r['bound']:.3f}({r['holds_frac']:.2f}) "
+            f"true={r['true_mean_loss']:.3f} sat={r['frac_saturated']:.2f} "
+            f"tones={r['mean_tones']:.2f}" for g, r in d["rows"].items()))
     for M, d in results["panelC"].items():
         print(f"  C M={M}: " + "  ".join(f"{n}={v['mean']:.4f}[{v['ci'][0]:.4f},{v['ci'][1]:.4f}]"
                                         for n, v in d["top1"].items())

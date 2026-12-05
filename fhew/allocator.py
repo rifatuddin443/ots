@@ -18,20 +18,23 @@ knob ``lambda`` (no operator-selected mode):
       channels as it can afford at ``tau``: *barrage*-like.
 
 ``lambda`` (the conservatism knob, calibrated online by :class:`CDTController`,
-Section 6.3) slides between the two by raising a floor on the predictive before
-ranking. This module also carries the **reactive / follower** allocation
+Section 6.3) slides between the two as a *coverage-mass target*: fund channels in
+value-density order until they hold a ``lambda`` share of the predictive mass. The
+funded set is nested in ``lambda``, so the effect forgone is monotone in it and the
+CDT controller has a real lever. This module also carries the **reactive / follower** allocation
 (Section 7 and the feasibility map): when the emitter dwells longer than the
 reaction latency, jam the *observed* channel directly -- no prediction needed,
 whatever kappa says.
 
 On top of ``lambda`` there is an explicit **multiple-transmit-frequency** cap:
 ``max_tones`` bounds how many channels (tones) the predictive allocator may light
-up in one slot. The *active* count scales with prediction confidence
-(:func:`tones_from_confidence`) -- a sharp prediction concentrates to a single
-spot tone, and an unsure one opens out to ``max_tones``. ``max_tones`` is the
-operator control ("how many frequencies may we transmit on at once when we are
-not sure?"); a real jammer has a finite number of tone generators, and this is
-that limit.
+up in one slot. The *active* count is what the mass target needs -- a sharp
+prediction reaches ``lambda`` with a single spot tone, an unsure one opens out to
+``max_tones`` -- so the tone count scales with confidence and is calibrated to the
+loss target. (The earlier fixed linear map :func:`tones_from_confidence` is kept as
+the ``tone_rule="kappa"`` ablation.) ``max_tones`` is the operator control ("how
+many frequencies may we transmit on at once when we are not sure?"); a real jammer
+has a finite number of tone generators, and this is that limit.
 
 Everything here is pure numpy over the predictive distribution and a shared
 effect model; the same ``g`` and ``tau`` drive the conformal loss, so the risk
@@ -143,49 +146,83 @@ def tones_from_confidence(kappa: float, max_tones: int, *, min_tones: int = 1) -
 
 
 def greedy_knapsack(p: np.ndarray, effect: EffectModel, budget: float, *,
-                    lam: float = 0.0, channels: ChannelSet | None = None,
+                    lam: float = 1.0, channels: ChannelSet | None = None,
                     max_tones: int | None = None) -> np.ndarray:
     """Greedy threshold-aware knapsack allocation (main method, Section 7.2).
 
-    1. Raise a conservatism floor on the predictive: ``p' = (1-lam) p + lam u``
-       over the effective channel set. ``lam=0`` keeps the raw prediction
-       (spot-leaning); ``lam->1`` flattens it toward barrage.
-    2. Rank channels by value density ``p'_i / c_i``.
-    3. Fully fund channels in that order until the budget runs out; spend any
-       remainder partially on the next channel.
+    1. Rank channels by value density ``p_i / c_i`` (``c_i`` = cost to cross ``tau``).
+    2. Fully fund channels in that order until the **funded share of the
+       predictive mass reaches ``lam``** (always at least one channel), the budget
+       runs out, or ``max_tones`` channels are lit; a budget remainder is spent
+       partially on the last channel reached.
+
+    ``lam`` in ``[0, 1]`` is the conservatism knob of Section 6.3, read as a
+    *coverage-mass target*: ``lam = 0`` is a single spot tone on the top channel,
+    ``lam = 1`` funds as many channels as the budget and tone cap allow (the
+    uncalibrated, spend-everything plan and the default). In between, a sharp
+    predictive reaches ``lam`` with one tone and a flat one needs many, so spot vs
+    barrage falls out of ``lam`` *and* the predictive. The funded set is a prefix of a
+    fixed order, so it is **nested in ``lam``**: per-channel power, hence ``g``, is
+    non-decreasing in ``lam`` and the effect forgone ``1 - g_c(x(lam))`` is
+    non-increasing for every channel ``c`` -- the monotonicity that makes ``lam`` a
+    controllable risk knob for :class:`CDTController` (``docs/theory.md``, Prop. 5).
+
+    (An earlier version flattened the predictive, ``p' = (1-lam) p + lam u``, before
+    ranking. With equal costs that is an order-preserving map for every ``lam < 1``,
+    so the knob changed nothing, and at ``lam = 1`` every channel tied and a fixed set
+    was jammed regardless of the prediction.)
 
     ``max_tones`` caps the number of channels (transmit frequencies) that may be
-    funded in one slot. ``None`` (default) leaves the count implicit, bounded
-    only by the budget -- the original behaviour. A finite cap models a jammer
-    with a fixed number of tone generators: no more than ``max_tones`` channels
-    are ever lit, and any budget left after the cap is reached goes unspent
-    (power beyond ``tau`` on a funded channel is wasted anyway).
+    funded in one slot. ``None`` (default) leaves the count bounded only by the
+    budget. A finite cap models a jammer with a fixed number of tone generators:
+    no more than ``max_tones`` channels are ever lit, and any budget left after the
+    cap is reached goes unspent (power beyond ``tau`` on a funded channel is wasted).
     """
     p = np.asarray(p, dtype=np.float64)
     M = p.size
     channels = channels or effect.channels
     costs = effect.costs()
     eff_mask = _effective_mask(channels)
-    u = np.zeros(M)
-    u[eff_mask] = 1.0 / max(1, int(eff_mask.sum()))
-    lam = float(np.clip(lam, 0.0, 1.0))
-    p_eff = (1.0 - lam) * p + lam * u
-    p_eff = np.where(eff_mask, p_eff, 0.0)
+    p_eff = np.where(eff_mask, np.clip(p, 0.0, None), 0.0)
+    target = float(np.clip(lam, 0.0, 1.0)) * float(p_eff.sum())
 
     density = np.where(costs > 0, p_eff / costs, 0.0)
     order = np.argsort(density)[::-1]
     power = np.zeros(M, dtype=np.float64)
     remaining = float(budget)
     cap = M if max_tones is None else max(1, int(max_tones))
-    funded = 0
+    funded, covered = 0, 0.0
     for i in order:
         if remaining <= 0 or p_eff[i] <= 0 or funded >= cap:
+            break
+        if funded >= 1 and covered >= target - 1e-12:
             break
         pay = min(costs[i], remaining)
         power[i] = pay
         remaining -= pay
         funded += 1
+        covered += p_eff[i]
     return power
+
+
+def tones_for_mass(p: np.ndarray, lam: float, *, max_tones: int | None = None,
+                   channels: ChannelSet | None = None) -> int:
+    """How many tones the mass target ``lam`` asks for (before the budget binds).
+
+    The smallest number of top-ranked channels whose predictive mass reaches ``lam``
+    (at least one, at most ``max_tones``). Equal-cost version of the count
+    :func:`greedy_knapsack` funds; reported as the CDT-driven tone count.
+    """
+    p = np.asarray(p, dtype=np.float64)
+    if channels is not None:
+        p = np.where(_effective_mask(channels), p, 0.0)
+    s = p.sum()
+    if s <= 0:
+        return 1
+    cum = np.cumsum(np.sort(p / s)[::-1])
+    k = int(np.searchsorted(cum, float(np.clip(lam, 0.0, 1.0)) - 1e-12, side="left")) + 1
+    hi = p.size if max_tones is None else max(1, int(max_tones))
+    return int(np.clip(k, 1, hi))
 
 
 def water_filling(p: np.ndarray, effect: EffectModel, budget: float, *,
@@ -230,13 +267,14 @@ def spot(p: np.ndarray, effect: EffectModel, budget: float) -> np.ndarray:
 
 
 def reactive_follower(observed_channel: int, effect: EffectModel, budget: float, *,
-                      p: np.ndarray | None = None, lam: float = 0.0,
+                      p: np.ndarray | None = None, lam: float = 1.0,
                       channels: ChannelSet | None = None) -> np.ndarray:
     """Reactive / follower allocation (Section 7, the feasibility floor).
 
     Jam the channel the emitter is *currently* sitting on: fund it to ``tau``
     first (detect-and-follow, no prediction), then spend any remaining budget via
-    the knapsack over the predictive. This is the mode that works whenever the
+    the knapsack over the predictive (with mass target ``lam`` over the residual
+    mass; ``lam = 1`` spends it all). This is the mode that works whenever the
     reaction latency is shorter than the dwell, and it is the floor against a
     slow keyed hopper that prediction can never beat.
     """
@@ -535,12 +573,26 @@ class CDTController:
     """Conformal Decision Theory controller on the conservatism knob ``lambda``
     (thesis Section 6.3).
 
-    Updates ``lambda_{t+1} = lambda_t + eta (L_t - alpha)`` where ``L_t`` is the
-    realised *effect forgone* in ``[0, 1]`` and ``alpha`` the target. The
-    guarantee is a long-run average: the mean realised loss stays at or below
-    ``alpha + O(1/T)`` for *any* sequence, because ``lambda`` is bounded and the
-    update is a bounded-gradient online step. ``lambda`` rising spreads the
-    allocation (more barrage); falling concentrates it (more spot).
+    Updates ``lambda_{t+1} = clip(lambda_t + eta (L_t - alpha), [lam_min, lam_max])``
+    where ``L_t`` in ``[0, 1]`` is the realised *effect forgone* and ``alpha`` the
+    target. With the mass-target knapsack ``lambda`` rising lights more tones (more
+    barrage) and falling concentrates (more spot); the loss is non-increasing in
+    ``lambda`` channel-by-channel.
+
+    **What is guaranteed** (``docs/theory.md``, Proposition 5). Telescoping the
+    clipped update gives, for *any* loss sequence,
+
+        (1/T) sum L_t  <=  alpha + (lam_max - lambda_1) / (eta T) + S_T / T,
+
+    where the *saturation term* ``S_T = (1/eta) sum_t (overshoot clipped at
+    lam_max)`` is at most ``sum over saturated steps of (L_t - alpha)``. It is zero
+    whenever a *safe band* exists (``L_t <= alpha`` for every ``lambda`` within
+    ``eta (1 - alpha)`` of ``lam_max``), which recovers the textbook
+    ``alpha + O(1/T)``. When the budget cannot reach ``alpha`` even at
+    ``lam_max`` -- an unpredictable hopper -- ``lambda`` pins at ``lam_max``, ``S_T``
+    grows linearly and the controller *reports* the infeasibility rather than
+    silently missing the target: see :meth:`summary`. (Earlier docs claimed
+    ``alpha + O(1/T)`` for any sequence; that is false once the clip binds.)
     """
 
     def __init__(self, alpha: float = 0.2, eta: float = 0.05, *, lam0: float = 0.3,
@@ -548,20 +600,51 @@ class CDTController:
         self.alpha = float(alpha)
         self.eta = float(eta)
         self.lam = float(np.clip(lam0, lam_min, lam_max))
+        self.lam0 = self.lam
         self.lam_min = float(lam_min)
         self.lam_max = float(lam_max)
         self.losses: list[float] = []
+        self.lams: list[float] = []          # lambda in force when each loss was booked
+        self.clip_top = 0.0                   # sum of overshoot removed at lam_max
+        self.clip_bottom = 0.0                # sum of undershoot removed at lam_min
+        self.n_saturated = 0                  # steps clipped at lam_max
 
     def update(self, loss_forgone: float) -> float:
         L = float(np.clip(loss_forgone, 0.0, 1.0))
         self.losses.append(L)
-        self.lam = float(np.clip(self.lam + self.eta * (L - self.alpha),
-                                 self.lam_min, self.lam_max))
+        self.lams.append(self.lam)
+        raw = self.lam + self.eta * (L - self.alpha)
+        if raw > self.lam_max:
+            self.clip_top += raw - self.lam_max
+            self.n_saturated += 1
+        elif raw < self.lam_min:
+            self.clip_bottom += self.lam_min - raw
+        self.lam = float(np.clip(raw, self.lam_min, self.lam_max))
         return self.lam
 
     @property
     def mean_loss(self) -> float:
         return float(np.mean(self.losses)) if self.losses else float("nan")
+
+    def bound(self) -> float:
+        """Proposition 5's right-hand side for the losses booked so far."""
+        T = len(self.losses)
+        if T == 0 or self.eta <= 0:
+            return float("nan")
+        return (self.alpha + (self.lam_max - self.lam0) / (self.eta * T)
+                + self.clip_top / (self.eta * T))
+
+    def summary(self) -> dict:
+        """Mean loss vs target, the Prop.-5 bound and its saturation diagnostics."""
+        T = len(self.losses)
+        if T == 0:
+            return {"n_updates": 0}
+        return {"n_updates": T, "alpha": self.alpha, "eta": self.eta,
+                "mean_loss": self.mean_loss, "bound": self.bound(),
+                "saturation_term": self.clip_top / (self.eta * T) if self.eta > 0 else 0.0,
+                "frac_saturated": self.n_saturated / T,
+                "lam_mean": float(np.mean(self.lams)), "lam_final": self.lam,
+                "target_met": bool(self.mean_loss <= self.alpha + 1e-9)}
 
 
 @dataclass
@@ -574,7 +657,7 @@ class AllocationStep:
     effect_on_true: float      # realised jamming effect on the true next channel
     loss_forgone: float        # 1 - effect_on_true, in [0, 1]
     n_tones: int = 0           # transmit frequencies actually lit this slot
-    kappa: float = float("nan")  # prediction confidence that set the tone count
+    kappa: float = float("nan")  # prediction confidence of the predictive
 
 
 class AllocationController:
@@ -583,25 +666,40 @@ class AllocationController:
     Mode selection is the explicit second weapon of Section 7: if the emitter
     has dwelt longer than the reaction latency, use reactive / follower jamming
     on the observed channel *regardless of kappa*; otherwise allocate from the
-    predictive with the greedy knapsack, with ``lambda`` deciding spot vs
-    barrage. The controller is online: after the true next channel is revealed
-    it books the realised effect-forgone loss and steps ``lambda``.
+    predictive with the greedy knapsack, with ``lambda`` (the coverage-mass target)
+    deciding spot vs barrage. The controller is online: once the realised channel
+    of the slot is known (:meth:`book`, from a clean *observed* label in the duel;
+    :meth:`step` for a fixed-tape run) it books the effect-forgone loss of the
+    power it committed and steps ``lambda``.
+
+    ``tone_rule`` picks how many transmit frequencies the knapsack may light:
+
+    * ``"cdt"`` (default) -- as many as the calibrated mass target ``lambda`` needs,
+      capped by the hardware limit ``max_tones``. Sharp predictive -> one tone; flat
+      -> up to ``max_tones``; the threshold is calibrated online to the loss target.
+    * ``"kappa"`` -- the earlier fixed rule: ``lambda`` pinned at 1 and the count
+      capped by :func:`tones_from_confidence` (a linear map of ``kappa``), not
+      calibrated to any loss target. Kept as the ablation.
     """
 
     def __init__(self, effect: EffectModel, budget: float, *,
                  reaction_latency: float = 1.0, cdt: CDTController | None = None,
-                 allocator: str = "greedy_knapsack", max_tones: int | None = None):
+                 allocator: str = "greedy_knapsack", max_tones: int | None = None,
+                 tone_rule: str = "cdt"):
+        if tone_rule not in ("cdt", "kappa"):
+            raise ValueError("tone_rule must be 'cdt' or 'kappa'")
         self.effect = effect
         self.channels = effect.channels
         self.budget = float(budget)
         self.reaction_latency = float(reaction_latency)
         self.cdt = cdt or CDTController()
         self.allocator = allocator
+        self.tone_rule = tone_rule
         # Maximum number of transmit frequencies (tones) the predictive allocator
-        # may light up in one slot. ``None`` leaves the count budget-bounded
-        # (original behaviour). When set, the active count scales with prediction
-        # confidence (:func:`tones_from_confidence`): sharp -> 1 tone, unsure ->
-        # up to ``max_tones``.
+        # may light up in one slot (the hardware limit). ``None`` leaves the count
+        # budget-bounded. Under ``tone_rule="cdt"`` the active count is what the
+        # calibrated mass target needs (sharp -> 1 tone, unsure -> up to the cap);
+        # under ``"kappa"`` it is :func:`tones_from_confidence`.
         self.max_tones = None if max_tones is None else max(1, int(max_tones))
         self.last_n_tones = 0
         self.last_kappa = float("nan")
@@ -615,10 +713,9 @@ class AllocationController:
         exceeds the reaction latency (the feasibility condition, independent of
         kappa) and a current channel has been observed to follow.
 
-        In predictive mode with ``max_tones`` set, the number of frequencies lit
-        this slot is driven by the prediction confidence ``kappa``: a confident
-        prediction concentrates to a single tone, an unsure one spreads across up
-        to ``max_tones`` tones.
+        In predictive mode the number of frequencies lit is set by ``tone_rule``
+        (class docstring): a confident prediction concentrates to a single tone, an
+        unsure one spreads across up to ``max_tones`` tones.
         """
         self.last_kappa = predictability(p, self.channels)
         reactive = (observed_channel is not None
@@ -649,19 +746,42 @@ class AllocationController:
                     self._mlp = pretrained_mlp_allocator()
                 power = self._mlp(p, self.effect, self.budget, max_tones=cap,
                                   channels=self.channels)
-        else:
+        elif self.tone_rule == "kappa":
             cap = (None if self.max_tones is None
                    else tones_from_confidence(self.last_kappa, self.max_tones))
-            power = greedy_knapsack(p, self.effect, self.budget, lam=self.cdt.lam,
+            power = greedy_knapsack(p, self.effect, self.budget, lam=1.0,
                                     channels=self.channels, max_tones=cap)
+        else:
+            power = greedy_knapsack(p, self.effect, self.budget, lam=self.cdt.lam,
+                                    channels=self.channels, max_tones=self.max_tones)
         self.last_n_tones = int((power > 1e-12).sum())
         return power, "predictive"
 
-    def step(self, p: np.ndarray, true_next: int, *, observed_channel: int | None = None,
+    def book(self, power: np.ndarray, realised_channel: int) -> float:
+        """Book the effect forgone by ``power`` on ``realised_channel``; step ``lambda``.
+
+        In an engagement ``realised_channel`` is the clean *observed* label of the
+        slot the power was committed for (erasure feedback: call only on a single
+        detection), so no ground truth enters the controller.
+        """
+        loss = 1.0 - self.effect.effect_on(power, int(realised_channel))
+        self.cdt.update(loss)
+        return loss
+
+    def step(self, p: np.ndarray, true_next: int | None, *, observed_channel: int | None = None,
              dwell_estimate: float = 1.0, current_run: int = 0) -> AllocationStep:
-        """Allocate, score against the revealed next channel, and update lambda."""
+        """Allocate, score against the revealed next channel, and update lambda.
+
+        The fixed-tape convenience used by ``exp16``: allocate and book in one call.
+        ``true_next`` is the label the loss is booked against; pass ``None`` to score
+        the slot without stepping ``lambda`` (an erased slot).
+        """
         power, mode = self.allocate(p, observed_channel=observed_channel,
                                     dwell_estimate=dwell_estimate, current_run=current_run)
+        if true_next is None:
+            return AllocationStep(power=power, mode=mode, lam=self.cdt.lam,
+                                  effect_on_true=float("nan"), loss_forgone=float("nan"),
+                                  n_tones=self.last_n_tones, kappa=self.last_kappa)
         eff = self.effect.effect_on(power, int(true_next))
         loss = 1.0 - eff
         self.cdt.update(loss)

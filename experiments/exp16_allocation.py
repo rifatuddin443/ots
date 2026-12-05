@@ -1,4 +1,4 @@
-"""Experiment 15: multi-frequency power allocation (thesis Sections 6.3 / 7).
+"""Experiment 16: multi-frequency power allocation (thesis Sections 6.3 / 7).
 
 A single next-channel prediction is not enough to act on, so the action is a
 power *vector* over channels (a multi-tone jam). This experiment shows the two
@@ -17,6 +17,17 @@ barrage floor, but detect-and-follow jams it whenever the dwell exceeds the
 reaction latency -- so reward rises with dwell independently of kappa. The
 entropy-maximising hopper at dwell 1 defeats both: that corner is the thesis'
 true predictability boundary.
+
+Panel C -- **the CDT knob is a real risk/power lever.** ``lambda`` is the knapsack's
+coverage-mass target (fund channels until they hold a ``lambda`` share of the
+predictive). Sweeping a *fixed* ``lambda`` traces a loss-vs-tones frontier; the CDT
+controller, calibrated online from the *observed* clean label only, should land on
+that frontier at its target ``alpha`` when the budget can reach it, and pin at
+``lambda = 1`` (reported as saturation) when it cannot. The earlier uncalibrated
+confidence rule (``tone_rule="kappa"``) is shown for comparison.
+
+Every run books the CDT loss against the next slot's clean *observed* detection
+(erasure feedback); the true next channel is used only to score the reward.
 """
 
 from __future__ import annotations
@@ -51,15 +62,19 @@ _ALLOCATORS = ("greedy_knapsack", "weighted_water_filling", "water_filling", "eq
 
 
 def _run_allocation(gen, gen_params, allocator, ch, sensor, window, budget, effect,
-                    reaction_latency, dwell, seed, *, enable_reactive=True):
+                    reaction_latency, dwell, seed, *, enable_reactive=True,
+                    cdt_alpha=0.2, lam0=1.0, eta=0.05, tone_rule="cdt", max_tones=None,
+                    detail=False):
     rng = np.random.default_rng(seed)
     ep = make_dwell_episode(gen, ch, sensor, window, rng, dwell=dwell,
                             gen_params=dict(gen_params))
     mix = build_default_mixture(ch, window, sensor)
     tracker = DwellTracker()
     ctrl = AllocationController(effect, budget, reaction_latency=reaction_latency,
-                               cdt=CDTController(alpha=0.2, eta=0.05), allocator=allocator)
-    rewards = []
+                                cdt=CDTController(alpha=cdt_alpha, eta=eta, lam0=lam0),
+                                allocator=allocator, tone_rule=tone_rule,
+                                max_tones=max_tones)
+    rewards, tones = [], []
     for t, o in enumerate(ep.observations):
         mix.update(o)
         tracker.update(o)
@@ -68,16 +83,55 @@ def _run_allocation(gen, gen_params, allocator, ch, sensor, window, budget, effe
         obs_ch = (o.detections[0].channel if len(o.detections) == 1
                   else tracker.current_channel)
         dwell_est = tracker.estimate() if enable_reactive else 0.0
-        step = ctrl.step(mix.predict(), int(ep.true_channels[t + 1]),
-                         observed_channel=obs_ch, dwell_estimate=dwell_est,
-                         current_run=tracker.current_run)
-        rewards.append(step.effect_on_true)
-    return float(np.mean(rewards))
+        power, _mode = ctrl.allocate(mix.predict(), observed_channel=obs_ch,
+                                     dwell_estimate=dwell_est,
+                                     current_run=tracker.current_run)
+        rewards.append(effect.effect_on(power, int(ep.true_channels[t + 1])))  # scoring
+        tones.append(ctrl.last_n_tones)
+        nxt = ep.observations[t + 1].detections
+        if len(nxt) == 1:                     # erasure feedback: observed label only
+            ctrl.book(power, nxt[0].channel)
+    if not detail:
+        return float(np.mean(rewards))
+    return {"reward": float(np.mean(rewards)), "loss": float(1.0 - np.mean(rewards)),
+            "tones": float(np.mean(tones)), "cdt": ctrl.cdt.summary()}
+
+
+_FRONTIER_SOURCES = [("markov", {"alpha": 0.2}), ("weak_seed", {"keyspace": 256}),
+                     ("lfsr", {"length": 7})]
+_FRONTIER_LAMS = (0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0)
+_FRONTIER_ALPHAS = (0.3, 0.45, 0.55)
+
+
+def _frontier(ch, sensor, effect, window, n_seeds, budget, reaction_latency, *,
+              eta=0.15) -> dict:
+    out = {"budget": budget, "lams": list(_FRONTIER_LAMS), "window": window, "eta": eta,
+           "alphas": list(_FRONTIER_ALPHAS), "sources": {}}
+    for gen, params in _FRONTIER_SOURCES:
+        def run(**kw):
+            rs = [_run_allocation(gen, params, "greedy_knapsack", ch, sensor, window, budget,
+                                  effect, reaction_latency, dwell=1, seed=s,
+                                  enable_reactive=False, detail=True, **kw)
+                  for s in C.seeds(n_seeds)]
+            loss = np.array([r["loss"] for r in rs])
+            obs_loss = np.array([r["cdt"].get("mean_loss", np.nan) for r in rs])
+            return {"loss": float(loss.mean()), "loss_ci": bootstrap_ci(loss),
+                    "observed_loss": float(np.nanmean(obs_loss)),
+                    "tones": float(np.mean([r["tones"] for r in rs])),
+                    "frac_saturated": float(np.mean([r["cdt"].get("frac_saturated", 0.0)
+                                                     for r in rs])),
+                    "lam_mean": float(np.mean([r["cdt"].get("lam_mean", np.nan)
+                                               for r in rs]))}
+        fixed = [run(lam0=l, eta=0.0) for l in _FRONTIER_LAMS]
+        cdt = [dict(run(cdt_alpha=a, lam0=1.0, eta=eta), alpha=a) for a in _FRONTIER_ALPHAS]
+        kappa = run(tone_rule="kappa", max_tones=int(budget / effect.costs().mean()) + 1)
+        out["sources"][f"{gen}"] = {"fixed": fixed, "cdt": cdt, "kappa_rule": kappa}
+    return out
 
 
 def compute(*, M=C.DEFAULT_M, window=160, n_seeds=30, p_d=0.95, p_fa=0.01,
             budget=3.0, tau=1.0, reaction_latency=1,
-            dwell_grid=(1, 2, 3, 5, 8)) -> dict:
+            dwell_grid=(1, 2, 3, 5, 8), frontier_budget=6.0) -> dict:
     ch = ChannelSet.of_size(M)
     sensor = SensorModel(p_d=p_d, p_fa=p_fa)
     effect = EffectModel(ch, tau=tau, sharpness=10.0)
@@ -115,13 +169,19 @@ def compute(*, M=C.DEFAULT_M, window=160, n_seeds=30, p_d=0.95, p_fa=0.01,
                 {"dwell": dwell, "mean": float(np.mean(rv)), "ci": bootstrap_ci(np.asarray(rv))})
             out["panelB"]["series"][key]["knapsack_predict_only"].append(
                 {"dwell": dwell, "mean": float(np.mean(pv)), "ci": bootstrap_ci(np.asarray(pv))})
+
+    # Panel C: the lambda frontier and where CDT lands on it.
+    out["panelC"] = _frontier(ch, sensor, effect, max(window, 240), max(6, n_seeds // 3),
+                              frontier_budget, reaction_latency)
     return out
 
 
 def plot(results: dict, path: str | Path) -> Path:
     import matplotlib.pyplot as plt
 
-    fig, (axA, axB) = plt.subplots(1, 2, figsize=(12.6, 4.8))
+    has_c = "panelC" in results
+    fig, axes = plt.subplots(1, 3 if has_c else 2, figsize=(19 if has_c else 12.6, 4.8))
+    axA, axB = axes[0], axes[1]
 
     # Panel A
     x = results["panelA"]["predictability"]
@@ -157,6 +217,26 @@ def plot(results: dict, path: str | Path) -> Path:
     axB.set_ylabel("power-on-target reward (mean $g$)")
     axB.set_title("B. Reactive jamming beats an unpredictable but slow hopper")
     axB.legend(fontsize=9)
+
+    if has_c:
+        axC = axes[2]
+        P = results["panelC"]
+        cols = [style.PALETTE[c] for c in ("blue", "orange", "green")]
+        for (src, d), col in zip(P["sources"].items(), cols):
+            axC.plot([r["tones"] for r in d["fixed"]], [r["loss"] for r in d["fixed"]],
+                     "-o", ms=3.5, color=col, alpha=0.8, label=f"{src}: fixed $\\lambda$ sweep")
+            axC.scatter([r["tones"] for r in d["cdt"]], [r["loss"] for r in d["cdt"]],
+                        marker="*", s=110, color=col, edgecolor="k", zorder=4)
+            for r in d["cdt"]:
+                axC.annotate(f"$\\alpha$={r['alpha']}", (r["tones"], r["loss"]), fontsize=6.5,
+                             xytext=(4, 3), textcoords="offset points")
+            k = d["kappa_rule"]
+            axC.scatter([k["tones"]], [k["loss"]], marker="x", s=60, color=col, zorder=4)
+        axC.set_xlabel("mean tones lit per slot")
+        axC.set_ylabel("effect forgone (1 - mean $g$ on true hop)")
+        axC.set_title(f"C. CDT on the $\\lambda$ frontier (budget {P['budget']:g}; "
+                      "stars = CDT, x = kappa rule)", fontsize=10)
+        axC.legend(fontsize=8)
     return style.save(fig, path)
 
 
@@ -181,6 +261,16 @@ def main(argv=None):
     s = results["panelB"]["series"]["csprng"]
     for rr, pp in zip(s["knapsack_reactive"], s["knapsack_predict_only"]):
         print(f"    dwell={rr['dwell']}: reactive={rr['mean']:.2f}  predict-only={pp['mean']:.2f}")
+    if "panelC" in results:
+        print("  panel C (lambda frontier; CDT target -> realised loss / tones / saturation):")
+        for src, d in results["panelC"]["sources"].items():
+            fx = "  ".join(f"l={l:g}:{r['loss']:.2f}/{r['tones']:.1f}"
+                           for l, r in zip(results["panelC"]["lams"], d["fixed"]))
+            cd = "  ".join(f"a={r['alpha']}:{r['loss']:.2f}/{r['tones']:.1f}"
+                           f"(sat {r['frac_saturated']:.2f})" for r in d["cdt"])
+            k = d["kappa_rule"]
+            print(f"    {src:10s} fixed {fx}\n               CDT {cd}  kappa-rule "
+                  f"{k['loss']:.2f}/{k['tones']:.1f}")
 
 
 if __name__ == "__main__":

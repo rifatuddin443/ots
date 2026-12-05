@@ -116,8 +116,9 @@ def _jam_hit_rate(cpred: ConformalChannelPredictor, true, observations, effect, 
         nxt = int(true[t + 1])
         if t >= warmup:
             hits.append(int(effect.effect_on(power, nxt) >= 0.5))
-        if len(observations[t + 1].detections) == 1:
-            cpred.calibrate(nxt in S)
+        nxt_obs = observations[t + 1].detections
+        if len(nxt_obs) == 1:                      # erasure feedback, observed label
+            cpred.calibrate(nxt_obs[0].channel in S)
     return float(np.mean(hits)) if hits else float("nan")
 
 

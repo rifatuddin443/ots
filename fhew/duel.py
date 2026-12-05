@@ -62,14 +62,26 @@ class OTSJammer:
       than the reaction latency, else fall back to the knapsack.
 
     It consumes only observations (possibly deception-corrupted) and never the true
-    channel.
+    channel -- including for **calibration**. Both online calibrators learn from
+    erasure feedback inside :meth:`observe`: when a slot's observation is clean (one
+    detection ``c_hat``), the CDT knob books the effect forgone by the power it
+    committed for that slot, ``1 - g(power[c_hat])``, and the ACI level books whether
+    ``c_hat`` was in the conformal set it committed. On a missed / false-alarm /
+    decoy-cluttered slot neither updates. (``c_hat`` is a false alarm with
+    probability ``epsilon``: Proposition 1's and 5's label-noise term.)
+
+    ``lam0`` / ``cdt_alpha`` / ``cdt_eta`` configure the CDT knob (the coverage-mass
+    target of :func:`~fhew.allocator.greedy_knapsack`); ``lam0 = 1`` starts from the
+    spend-the-budget plan. ``tone_rule="kappa"`` swaps in the earlier uncalibrated
+    confidence-to-tones map (ablation).
     """
 
     def __init__(self, channels: ChannelSet, sensor: SensorModel, effect: EffectModel, *,
                  budget: float = 3.0, specs=None, plan: str = "knapsack",
                  max_tones: int = 3, reaction_latency: float = 2.0,
-                 alpha: float = 0.1, gamma: float = 0.03, lam0: float = 0.3,
-                 monitor: bool = False):
+                 alpha: float = 0.1, gamma: float = 0.03, lam0: float = 1.0,
+                 cdt_alpha: float | None = None, cdt_eta: float = 0.05,
+                 tone_rule: str = "cdt", monitor: bool = False):
         if plan not in ("knapsack", "conformal", "reactive"):
             raise ValueError("plan must be 'knapsack', 'conformal' or 'reactive'")
         self.channels = channels
@@ -79,6 +91,9 @@ class OTSJammer:
         self.plan = plan
         self.max_tones = int(max_tones)
         self._alpha, self._gamma, self._lam0 = float(alpha), float(gamma), float(lam0)
+        self._cdt_alpha = float(alpha if cdt_alpha is None else cdt_alpha)
+        self._cdt_eta = float(cdt_eta)
+        self._tone_rule = tone_rule
         self._reaction_latency = float(reaction_latency)
         self.pred = ChannelPredictor(channels, sensor, specs=specs, monitor=monitor)
         self.cpred = (ConformalChannelPredictor(self.pred, alpha=alpha, gamma=gamma)
@@ -90,11 +105,14 @@ class OTSJammer:
         from fhew.dwell import DwellTracker
         self.dwell = DwellTracker()
         self._last_p = channels.uniform()
+        self._pending_power: np.ndarray | None = None   # committed for the next slot
+        self._pending_set: list[int] | None = None
 
     def _new_allocator(self) -> None:
         self.alloc = AllocationController(
             self.effect, self.budget, reaction_latency=self._reaction_latency,
-            cdt=CDTController(alpha=self._alpha, lam0=self._lam0), max_tones=self.max_tones)
+            cdt=CDTController(alpha=self._cdt_alpha, eta=self._cdt_eta, lam0=self._lam0),
+            max_tones=self.max_tones, tone_rule=self._tone_rule)
 
     def reset(self) -> None:
         self.pred.reset()
@@ -104,8 +122,22 @@ class OTSJammer:
         from fhew.dwell import DwellTracker
         self.dwell = DwellTracker()
         self._last_p = self.channels.uniform()
+        self._pending_power = None
+        self._pending_set = None
 
     def observe(self, obs: Observation) -> None:
+        """Ingest one slot's observation; on a clean slot, calibrate on its label.
+
+        The power / set committed last slot were *for* this slot, so a clean label
+        ``c_hat`` here is exactly the erasure-feedback signal both calibrators need.
+        """
+        c_hat = self._clean(obs)
+        if c_hat is not None and self._pending_power is not None:
+            self.alloc.book(self._pending_power, c_hat)
+            if self.cpred is not None and self._pending_set is not None:
+                self.cpred.calibrate(c_hat in self._pending_set)
+        self._pending_power = None
+        self._pending_set = None
         self.pred.observe(obs)
         self.dwell.update(obs)
 
@@ -133,11 +165,21 @@ class OTSJammer:
         else:  # knapsack
             power, _mode = self.alloc.allocate(p)
         n_tones = int((power > 1e-12).sum())
+        self._pending_power = power.copy()
+        self._pending_set = conf_set
         return power, n_tones, kappa, conf_set
 
-    def calibrate_conformal(self, covered: bool) -> None:
+    @property
+    def lam(self) -> float:
+        """The CDT knob currently in force."""
+        return float(self.alloc.cdt.lam)
+
+    def calibration_summary(self) -> dict:
+        """CDT (Prop. 5) and ACI state after an engagement, for reporting."""
+        out = {"cdt": self.alloc.cdt.summary()}
         if self.cpred is not None:
-            self.cpred.calibrate(covered)
+            out["aci_alpha_t"] = float(self.cpred.alpha_t)
+        return out
 
 
 @dataclass
@@ -155,6 +197,8 @@ class DuelSlot:
     pressure: float                # adversary's denial pressure after this slot
     rekeys: int                    # cumulative re-keys so far
     n_decoys: int
+    lam: float = float("nan")      # CDT knob used to plan the NEXT slot
+    clean_label: int = -1          # the single detection if the slot was clean, else -1
 
 
 @dataclass
@@ -172,12 +216,14 @@ class DuelResult:
         hit = np.array([r.pred_hit for r in s if r.predicted_next is not None], dtype=float)
         kap = np.array([r.kappa for r in s])
         ton = np.array([r.n_tones for r in s])
+        lam = np.array([r.lam for r in s])
         return {
             "denied_frac": float(den.mean()),
             "mean_effect": float(eff.mean()),
             "nexthop_top1": float(hit.mean()) if hit.size else float("nan"),
             "kappa_mean": float(kap.mean()),
             "mean_tones": float(ton.mean()),
+            "lam_mean": float(np.nanmean(lam)) if np.isfinite(lam).any() else float("nan"),
             "rekeys": int(self.slots[-1].rekeys),
             "pressure_final": float(self.slots[-1].pressure),
             "n_slots": len(s),
@@ -229,18 +275,18 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
         fb = JammingFeedback(slot=t, effect_on_self=float(eff), denied=denied,
                              jammed_mask=jammed_mask)
         c_next = emitter.next_channel(fb) if t < window - 1 else None
-
-        # conformal calibration: did the committed jam set cover the realised next hop?
-        if jammer.cpred is not None and c_next is not None and _set is not None:
-            jammer.calibrate_conformal(c_next in _set)
+        # (no calibration here: the jammer calibrates itself in observe() from the
+        # next slot's clean observed label -- the true c_next is for scoring only)
 
         result.slots.append(DuelSlot(
             slot=t, true_channel=int(c_cur), effect_on_true=float(eff), denied=denied,
             predicted_next=pred_top1,
             pred_hit=bool(c_next is not None and pred_top1 == c_next),
             kappa=float(kappa), n_tones=int(n_tones), pressure=float(emitter.pressure),
-            rekeys=int(emitter.rekeys), n_decoys=len(decoys)))
+            rekeys=int(emitter.rekeys), n_decoys=len(decoys), lam=jammer.lam,
+            clean_label=-1 if jammer._clean(o) is None else int(jammer._clean(o))))
 
         power_cur = power_next
         c_cur = c_next if c_next is not None else c_cur
+    result.meta["calibration"] = jammer.calibration_summary()
     return result
