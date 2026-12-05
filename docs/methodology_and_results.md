@@ -1063,7 +1063,7 @@ result is the action-side mirror of the predictability boundary in Section 6.
 swept. A pairwise SPRT **without** `H_0` is false-identified **100 %** of the time at
 every persistence — lacking a none-of-the-above class, it must name the decoy. The
 bank **with** `H_0` instead routes an intermittent decoy to `unknown` (hard-false-ID
-≈ 0.03, `unknown` ≈ 0.9 at `p_present ≤ 0.35`): the graceful escape that `exp4`
+≤ 0.07, `unknown` ≥ 0.83 at `p_present ≤ 0.35`): the graceful escape that `exp4`
 established against a *passive* out-of-bank source now holds against an *active*
 deceiver, provided the deception is not persistent. The honest limit is shown, not
 hidden: a near-always-on, perfectly coherent decoy (`p_present ≥ 0.7`) embeds a
@@ -1073,7 +1073,7 @@ motivation for the journal's emitter-ID / multi-emitter sorting.
 
 **Counter-jam (panel B).** In the closed loop against a predictable emitter the OTS
 would otherwise deny completely, a handful of coherent decoys split the predictive
-jammer's belief and drive denial on the *real* hop from ≈ 1.0 to ≈ 0.1 while the tone
+jammer's belief and drive denial on the *real* hop from ≈ 1.0 to 0.13–0.18 while the tone
 count climbs. The effect is stronger than a naive "split across N emitters" would
 predict because, under a lossy sensor, a persistent decoy is a *cleaner* signal than
 the real emitter (which the sensor misses `1 − P_d` of the time), so the predictor
