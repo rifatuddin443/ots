@@ -610,8 +610,8 @@ $46$\,ms ($82$\,ms at $M{=}64$).
 \subsection{Switch tracking and the cost of identification}
 Table~\ref{tab:switch} replays $24$ random switch plans over all thirteen
 algorithms ($113$ switches) through the switch tracker. Switches are detected in
-$95$--$97\%$ of cases with a median delay of $0$ hops on a perfect sensor and
-$12$ on a contested one; dangerous locks stay at or below $0.015$ per regime
+$94$--$97\%$ of cases with a median delay of $0$ hops on a perfect sensor and
+$11$ on a contested one; dangerous locks stay at or below $0.015$ per regime
 (two across the whole contested run). Finally, against the identification converse
 (Proposition~\ref{prop:idconverse}) and Lai's asymptotic KL-rate bound, an
 oracle sequential test that knows the Markov hopper's transition law needs
@@ -632,10 +632,10 @@ $M=16$.}
 \toprule
 Sensor & Perfect & Strong & Typical & Contested \\
 \midrule
-Switches detected        & 97\% & 97\% & 97\% & 95\% \\
-Delay, median/90th (hops)& 0/6  & 1/7  & 4/12 & 12/34 \\
+Switches detected        & 97\% & 97\% & 97\% & 94\% \\
+Delay, median/90th (hops)& 0/6  & 1/8  & 4/11 & 11/30 \\
 Dangerous locks /regime  & .000 & .000 & .000 & .015 \\
-Top-1, hops 6--10        & 0.72 & 0.65 & 0.53 & 0.20 \\
+Top-1, hops 6--10        & 0.73 & 0.66 & 0.53 & 0.20 \\
 \bottomrule
 \end{tabular}
 \end{table}
