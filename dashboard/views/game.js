@@ -201,8 +201,10 @@
     card.append(el("h2", {}, "The exploitability certificate (PSRO)"),
       el("p", { class: "muted" },
         "Both sides grow a population of strategies, each a best response to the other. ",
-        el("b", {}, "Exploitability"), " — how much a fresh best-response adversary still ",
-        "beats the current meta — falls from an exploitable start toward the equilibrium: ",
+        el("b", {}, "Exploitability"), " — how much the best adversary we can find (a freshly ",
+        "trained best response or a library strategy) still beats the current meta — falls from ",
+        "an exploitable start toward the equilibrium. It is a ", el("b", {}, "lower bound"),
+        " (a stronger best response could find more), re-measured on held-out seeds: ",
         "evidence the system is not just winning against adversaries we wrote."));
 
     const psro = (G && G.psro) || null;
