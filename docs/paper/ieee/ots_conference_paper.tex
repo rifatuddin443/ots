@@ -583,7 +583,12 @@ hopper and CSPRNG need $14$ of $16$ channels: the system reporting that only
 barrage works. A fixed top-3 shortlist denies every LFSR hop but only $0.35$
 (Markov) and $0.19$ (CSPRNG). The price rises as the sensor degrades: on the
 contested sensor the lagged-Fibonacci set grows to $12.0$ tones, and four tones
-deny only $0.64$ of its hops.
+deny only $0.64$ of its hops. Part of that price is label noise: the set is
+calibrated on the observed clean label, which on the contested sensor is a false
+alarm a third of the time ($\varepsilon\approx0.35$), so it must cover random false
+alarms as well and an LFSR's set holds $\approx10$ tones although its hop is
+pinned down. If $P_d,P_{fa}$ are trusted, debiasing the miss bit by $\varepsilon$
+cuts that to $3.2$ tones at the same true coverage (Sec.~\ref{sec:scaling}).
 
 \begin{figure}[t]
 \centering
@@ -642,6 +647,7 @@ Top-1, hops 6--10        & 0.73 & 0.66 & 0.53 & 0.20 \\
 
 
 \subsection{Scaling, statistics and sensitivity}
+\label{sec:scaling}
 \emph{Scaling.} Rerunning the headline claims at $M=64$ and $128$ (30 seeds, false-alarm
 load held at $0.16$ phantoms per slot) leaves the deterministic results intact---every
 algebraic family identified at accuracy $1.00$, in fewer hops as $M$ grows ($4.5\to2.6$),
@@ -666,6 +672,9 @@ many algebraic families a closed-set test can wrongly name.
 \emph{Sensitivity.} ACI coverage tracks $1-\alpha$ for every $\gamma\in[0.005,0.1]$;
 any non-zero Fixed-Share share recovers after a switch equally; and the default
 $H_0$ prior mass ($0.2$) is the smallest that keeps out-of-bank hard false-ID at zero.
+Calibrating on the sensor-debiased miss bit instead of the raw observed one (an
+option that trusts $P_d,P_{fa}$) shrinks the contested-sensor LFSR set from $9.7$ to
+$3.2$ tones and leaves the strong sensor unchanged.
 
 %=======================================================================
 \section{Discussion}

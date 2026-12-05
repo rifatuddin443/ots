@@ -745,6 +745,15 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
   with none). An H_0 prior mass at or above the default 0.2 keeps out-of-bank hard
   false-ID at 0.000; below it the rate rises to 0.02-0.03; raising it trades hops
   (22 -> 27) for more "unknown" answers.
+- **Label noise in the calibration label** (`exp38` panel D). A clean slot's single
+  detection is a false alarm with probability eps = 0.008 / 0.07 / 0.35 (strong /
+  typical / contested). Plain observed-label ACI must then cover random false alarms
+  too, so on the contested sensor its set holds **9.7 tones on an LFSR** the predictor
+  pins down (true coverage 1.00). The opt-in sensor-aware debiased update
+  (`ConformalChannelPredictor(label_noise="auto")`, `docs/theory.md` Remark 1) cuts that
+  to **3.2 tones** at the same true coverage (lagged-Fib 11.9 -> 10.1 at 0.95; typical
+  LFSR 1.39 -> 1.22; Markov and CSPRNG unchanged). It trusts `P_d`/`P_fa`, so the
+  distribution-free plain update stays the default.
 
 ```bash
 python -m experiments.exp35_theory_checks       # Propositions 1-3 and 7, episode by episode
@@ -866,7 +875,7 @@ tests/test_fhew.py                81 tests incl. the information-parity audit
 tests/test_mixture_allocation.py  39 tests for the mixture / regime / allocator (incl. the CDT knob)
 tests/test_tracker.py             27 tests for the switch tracker, recurrence learner, control room
 tests/test_sequences.py           23 tests for the structured-sequence experts
-tests/test_conformal.py           10 tests for the conformal sets + identification converse
+tests/test_conformal.py           13 tests for the conformal sets (+ label-noise debiasing) + identification converse
 tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
 tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
@@ -878,7 +887,7 @@ tests/test_allocator_exact.py      6 tests for the exact DP and the MLP allocato
 tests/test_probe.py                8 tests for the adaptivity test and probe policies
 tests/test_dqn.py                  6 tests for the DQN / reactive-refit hoppers + generators
 tests/test_sorter.py              11 tests for scenes, Kalman tracks, the GAT sorter, the MHT and DBSCAN
-tests/test_theory.py              19 numerical checks of the theoretical results (incl. Proposition 7)
+tests/test_theory.py              20 numerical checks of the theoretical results (incl. Proposition 7, Remark 1)
 tests/test_grounding.py            4 tests for the RFUAV grounding
 tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
 tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
@@ -958,5 +967,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 359 tests
+python -m pytest        # 363 tests
 ```

@@ -85,7 +85,17 @@ quadratic-CG 0.53; exp36 quadratic-CG at `M = 128` 0.85; exp38 Fixed-Share recov
 `quadratic_cg` sets are now ~1 channel at coverage 1.00 (were 7.8 / 12.6 tones), and the
 paper's denial paragraph (exp24) and identification-baselines table (exp22) are
 updated. The paper's `extra_*` data (2026-11-10, fixed 16-cycle quadratic generator)
-are regenerated.
+are regenerated; the paper's confusion text no longer says held-out sources are
+"never" misnamed (measured: at most 0.03, Markov 0.05).
+
+**Label noise after the information-parity fix (`fhew/conformal.py`, exp38 D).**
+Calibrating on the observed clean label is a false alarm with probability `ε`
+(0.35 at the contested sensor), so plain ACI must cover random false alarms and its
+set grows toward the whole plan: ≈ 10 tones on a pinned-down LFSR (it was ≈ 1.8 while
+calibration peeked at the true hop). `ConformalChannelPredictor(label_noise="auto")`
+calibrates on the unbiased true-miss estimate `(err − ε(M−|S|)/(M−1)) / (1 − εM/(M−1))`
+(`docs/theory.md` Remark 1, `fhew.theory.aci_debiased_miss_bound`): 9.7 → 3.2 tones at
+the same true coverage, strong sensor unchanged. Opt-in, because it trusts `P_d`/`P_fa`.
 
 **Spec baselines (`fhew/online_conformal.py`, exp41, `fhew/sorter.py`).** DtACI,
 a SAOCP-style strongly adaptive calibrator (simplified meta-learner, documented), split
@@ -104,7 +114,7 @@ close-fingerprint decoy (0.99 vs 0.96); DBSCAN merges that decoy (purity 0.51).
 `scripts/run_all.py` registers exp22–27 and exp41; exp35 panel A flags vacuous bounds;
 exp32 wording matches its numbers; README scope section lists what the spec names but
 the repo does not build (Global PSRO, TD-MPC2, a shared Mamba-2 latent with masked-hop
-pretraining, an open-set embedding score, HDW, a self-tuned CDT step). Tests: 359.
+pretraining, an open-set embedding score, HDW, a self-tuned CDT step). Tests: 363.
 
 ---
 

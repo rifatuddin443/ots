@@ -904,6 +904,15 @@ honestly: it collapses to a single channel on a pinned-down deterministic family
 (κ ≈ 0.93–0.94) and opens toward the whole plan on the CSPRNG (κ ≈ 0.01), so the
 number of tones is set by the data rather than by a hand-tuned `max_tones`.
 
+**Label noise in the calibration label.** The table is at the strong sensor, where a
+clean slot's single detection is a false alarm with probability `ε ≈ 0.008`. At the
+contested sensor (`P_d = 0.6`, `P_fa = 0.05`) `ε ≈ 0.35 > α`, so plain observed-label
+ACI must cover random false alarms as well and an LFSR's set holds ≈ 10 tones although
+the predictor pins the hop (true coverage 1.00). The opt-in sensor-aware update
+`label_noise="auto"` calibrates on the unbiased estimate of the *true* miss bit
+(`docs/theory.md` Remark 1) and holds 3.2 tones at the same coverage (exp38 panel D).
+It trusts `P_d`/`P_fa`, so the distribution-free plain update stays the default.
+
 **Coverage becomes a jamming guarantee (Panel C, the action coupling).** The set
 *is* the multi-tone jam plan: funding every channel in `S_t`
 (`jam_set_from_conformal`) denies the realised next hop at the coverage rate, so
