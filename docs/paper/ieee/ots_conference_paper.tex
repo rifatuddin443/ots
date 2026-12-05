@@ -362,8 +362,10 @@ CSPRNG (control) & SHA-256 counter mode & key \\
 Fig.~\ref{fig:confusion} shows family confusion matrices at the four sensors.
 The diagonal is clean for every generator an expert targets. As the sensor
 degrades, errors are \emph{graceful}: a held-out generator or a worn-down
-Markov source routes to the Markov or $H_0$ column, never to a false algebraic
-claim. Table~\ref{tab:ident} aggregates the identifiable families.
+Markov source routes to the Markov or $H_0$ column, and only rarely to a false
+algebraic claim (at most $0.03$ of held-out episodes and $0.05$ of Markov ones, at
+any sensor: a few cycles whose first hops happen to fit a shift register or
+congruential rule). Table~\ref{tab:ident} aggregates the identifiable families.
 Deterministic families are named at $1.00$ accuracy in a handful of hops even on
 the contested sensor; the hard false-ID rate stays at or below $0.05$
 throughout, and is $0.00$ for the shift-register and weak-seed families that an
@@ -392,8 +394,8 @@ and less safe.
 sensor, $100$ seeds per cell. Rows are the thirteen generators including the
 three held-out families and the CSPRNG; columns are the declared families and
 $H_0$/unknown. The diagonal stays clean for identifiable families; held-out and
-unbreakable sources degrade to Markov/$H_0$, never to a false algebraic claim,
-even on the contested sensor.}
+unbreakable sources degrade to Markov/$H_0$, and to a false algebraic claim on at
+most $0.03$ of episodes, even on the contested sensor.}
 \label{fig:confusion}
 \end{figure*}
 
