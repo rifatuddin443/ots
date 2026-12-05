@@ -162,8 +162,15 @@ def run_engagement(hopper: HopperPolicy, jammer: JammerPolicy, env: EngagementEn
     Both policies receive their per-slot reward (with the correct one-slot lag) via
     :meth:`observe_reward`, so a learning agent passed here collects a full training
     trajectory as a side effect; scripted policies simply ignore it.
+
+    A hopper with a ``reseed`` hook (a :class:`GeneratorHopper` in factory mode) is
+    rebuilt first from a key rng *spawned* from ``rng`` -- a fresh key per episode that
+    does not disturb ``rng``'s own stream, and is the same for every opponent played on
+    the same episode seed (common random numbers).
     """
     if reset:
+        if hasattr(hopper, "reseed"):
+            hopper.reseed(episode_key_rng(rng))
         hopper.reset()
         jammer.reset()
     M = env.M
@@ -226,6 +233,19 @@ def run_engagement(hopper: HopperPolicy, jammer: JammerPolicy, env: EngagementEn
 
 
 # ------------------------------------------------------------------------ adapters
+def episode_key_rng(rng: np.random.Generator) -> np.random.Generator:
+    """A child rng for drawing an episode's hopper key, independent of ``rng``'s stream.
+
+    Uses :meth:`numpy.random.Generator.spawn` (it advances ``rng``'s seed sequence, not
+    its bit stream, so the sensor draws an episode makes are unchanged); falls back to
+    one draw for a generator built without a seed sequence.
+    """
+    try:
+        return rng.spawn(1)[0]
+    except (AttributeError, TypeError, ValueError):
+        return np.random.default_rng(int(rng.integers(0, 2**63 - 1)))
+
+
 class GeneratorHopper(HopperPolicy):
     """Expose a scripted hopper as a :class:`HopperPolicy`.
 
@@ -233,12 +253,36 @@ class GeneratorHopper(HopperPolicy):
     feedback) or an :class:`~fhew.evasion.AdaptiveEvasionGenerator` (reactive --
     folds the feedback into its evasion state). Both are fixed strategies in the
     empirical game's initial hopper population.
+
+    Two modes:
+
+    * ``GeneratorHopper(gen)`` -- one generator, ``reset()`` every episode. For a
+      deterministic or fixed-seed generator that **replays the same channel tape**
+      every episode (a keyed CSPRNG included), which a learner can memorise. Use it
+      for scoring one fixed emitter, never as a training opponent.
+    * ``GeneratorHopper(factory=f)`` -- ``f(key_rng)`` builds a fresh generator each
+      episode; :func:`run_engagement` calls :meth:`reseed` with a key rng spawned
+      from the episode rng. ``f`` decides what a "key" is: a whole new emitter of the
+      family (:func:`family_factory`), or one fixed key with a fresh trajectory / phase
+      (:func:`fixed_key_factory`).
     """
 
-    def __init__(self, gen, *, label: str | None = None):
+    def __init__(self, gen=None, *, factory=None, label: str | None = None):
+        if (gen is None) == (factory is None):
+            raise ValueError("pass exactly one of gen or factory")
+        self.factory = factory
+        self._set_gen(gen if gen is not None else factory(np.random.default_rng(0)))
+        self.label = label or getattr(self.gen, "name",
+                                      getattr(self.gen, "label", "scripted_hopper"))
+
+    def _set_gen(self, gen) -> None:
         self.gen = gen
         self._reactive = hasattr(gen, "next_channel") and _takes_feedback(gen)
-        self.label = label or getattr(gen, "name", getattr(gen, "label", "scripted_hopper"))
+
+    def reseed(self, key_rng: np.random.Generator) -> None:
+        """Rebuild the generator for a new episode (factory mode only)."""
+        if self.factory is not None:
+            self._set_gen(self.factory(key_rng))
 
     def reset(self) -> None:
         self.gen.reset()
@@ -252,6 +296,62 @@ class GeneratorHopper(HopperPolicy):
                                      denied=obs.denied, jammed_mask=obs.jammed_mask)
             return int(self.gen.next_channel(fb))
         return int(self.gen.next_channel())
+
+
+class PhaseShiftedGenerator:
+    """A generator started ``offset`` hops into its sequence (``reset`` keeps the shift).
+
+    Gives a deterministic keyed hopper (LFSR, CSPRNG, ...) a fresh *phase* per episode
+    while keeping its key: the emitter is the same, the tape is not.
+    """
+
+    def __init__(self, gen, offset: int):
+        self.gen = gen
+        self.offset = int(offset)
+        self.name = getattr(gen, "name", "phase_shifted")
+        self.n_channels = getattr(gen, "n_channels", None)
+        self.reset()
+
+    def reset(self) -> None:
+        self.gen.reset()
+        for _ in range(self.offset):
+            self.gen.next_channel()
+
+    def next_channel(self) -> int:
+        return int(self.gen.next_channel())
+
+
+def family_factory(name: str, n_channels: int, **params):
+    """Factory: a fresh emitter of family ``name`` per episode (new key / new matrix)."""
+    from fhew.generators import make_generator
+
+    def build(key_rng):
+        return make_generator(name, n_channels, rng=key_rng, **params)
+    build.__name__ = f"family_{name}"
+    return build
+
+
+def fixed_key_factory(name: str, n_channels: int, key_seed: int, *, max_phase: int = 4096,
+                      **params):
+    """Factory: one emitter (key ``key_seed``) with a fresh trajectory every episode.
+
+    A stochastic generator (Markov) keeps its transition matrix but samples a new path
+    (new start, new transition draws); a deterministic one is started at a random phase
+    in ``[0, max_phase)``. The structure is fixed and learnable across episodes; the
+    channel tape is not, so a learner cannot score by memorising it.
+    """
+    from fhew.generators import MarkovGenerator, make_generator
+
+    def build(key_rng):
+        gen = make_generator(name, n_channels, rng=np.random.default_rng(key_seed), **params)
+        if isinstance(gen, MarkovGenerator):
+            gen._rng = key_rng
+            gen._start = int(key_rng.integers(0, n_channels))
+            gen.state = gen._start
+            return gen
+        return PhaseShiftedGenerator(gen, int(key_rng.integers(0, max_phase)))
+    build.__name__ = f"fixed_key_{name}_{key_seed}"
+    return build
 
 
 def _takes_feedback(gen) -> bool:

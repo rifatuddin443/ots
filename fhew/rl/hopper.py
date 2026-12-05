@@ -92,12 +92,19 @@ class RLHopperAgent(HopperPolicy):
 
     def __init__(self, channels: ChannelSet, *, rng: np.random.Generator | None = None,
                  memory: float = 0.6, eff_mask: np.ndarray | None = None,
-                 label: str = "rl_hopper", training: bool = False):
+                 label: str = "rl_hopper", training: bool = False,
+                 prior_beta: float = 0.0, init_scale: float = 0.0):
         self.channels = channels
         self.M = channels.size
         self.rng = rng or np.random.default_rng()
         self.feat = _HopperFeatures(self.M, memory=memory)
-        self.policy = LinearSoftmaxPolicy(self.M, self.feat.dim, rng=self.rng)
+        self.policy = LinearSoftmaxPolicy(self.M, self.feat.dim, rng=self.rng,
+                                          init_scale=init_scale)
+        if prior_beta:
+            # reactive-avoidance prior: logit_a -= prior_beta * hot_a ("steer away from
+            # where I was just jammed"); PPO then fine-tunes from there instead of from
+            # the uniform policy a zero init gives
+            self.policy.W[np.arange(self.M), np.arange(self.M)] -= float(prior_beta)
         self.baseline = LinearBaseline(self.feat.dim)
         self.label = label
         self.training = bool(training)
@@ -287,17 +294,21 @@ def _mask_of(channels: ChannelSet) -> np.ndarray:
 def train_hopper(opponent_factory: Callable[[], object], channels: ChannelSet,
                  env, *, n_iters: int = 30, episodes_per_iter: int = 16,
                  cfg: PPOConfig | None = None, rng: np.random.Generator | None = None,
-                 seed: int = 0) -> RLHopperAgent:
+                 seed: int = 0, prior_beta: float = 0.0,
+                 init_scale: float = 0.0) -> RLHopperAgent:
     """Train an :class:`RLHopperAgent` against a (possibly stochastic) opponent.
 
     ``opponent_factory`` returns a fresh :class:`~fhew.rl.env.JammerPolicy` each
     call (so a meta-strategy can resample which jammer is faced per episode). The
     agent plays ``episodes_per_iter`` engagements per PPO phase for ``n_iters``
-    phases. Returns the trained (still-training-capable) agent.
+    phases. Returns the trained (still-training-capable) agent. ``prior_beta`` starts
+    the policy from the reactive-avoidance rule instead of uniform (zero weights);
+    ``init_scale`` adds a random initialisation.
     """
     cfg = cfg or PPOConfig()
     rng = rng or np.random.default_rng(seed)
-    agent = RLHopperAgent(channels, rng=rng, eff_mask=_mask_of(channels), training=True)
+    agent = RLHopperAgent(channels, rng=rng, eff_mask=_mask_of(channels), training=True,
+                          prior_beta=prior_beta, init_scale=init_scale)
     for _ in range(n_iters):
         for _ in range(episodes_per_iter):
             opp = opponent_factory()

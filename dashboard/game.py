@@ -137,30 +137,14 @@ def run_duel_trace(hopper_id: str, *, M=M_DEFAULT, p_d=0.95, p_fa=0.01, window=5
 
 
 def _psro_floor(res, ch, sensor, effect, window, n_seeds) -> float:
-    """CSPRNG denial against the final jammer meta (the boundary floor)."""
-    from fhew.rl.env import OTSJammerPolicy, ScriptedJammer, run_engagement
-    from fhew.rl.psro import fast_ots_specs
+    """CSPRNG denial (fresh key per episode) against the final jammer meta (the floor)."""
+    from fhew.rl.env import family_factory
+    from fhew.rl.psro import _value_vs_mix
 
-    env = EngagementEnv(ch, sensor, effect, window=window)
-    sj = np.asarray(res.final_sigma_jammer)
-    val, wsum = 0.0, 0.0
-    for lab, w in zip(res.jammer_labels, sj):
-        if w <= 1e-6 or lab.startswith("rl_jammer"):
-            continue
-        if lab == "spot":
-            jam = ScriptedJammer(ch, effect, BUDGET, mode="spot")
-        elif lab == "barrage":
-            jam = ScriptedJammer(ch, effect, BUDGET, mode="barrage", n_tones=MAX_TONES)
-        elif lab == "ots_knapsack":
-            jam = OTSJammerPolicy(OTSJammer(ch, sensor, effect, budget=BUDGET,
-                                           max_tones=MAX_TONES, specs=fast_ots_specs()))
-        else:
-            continue
-        ds = [run_engagement(GeneratorHopper(make_generator("csprng", ch.size,
-              rng=np.random.default_rng(900 + s))), jam, env, np.random.default_rng(900 + s)
-              ).jammer_payoff() for s in range(n_seeds)]
-        val += w * float(np.mean(ds)); wsum += w
-    return float(val / wsum) if wsum > 0 else float("nan")
+    game = res.game
+    csprng = GeneratorHopper(factory=family_factory("csprng", ch.size))
+    return _value_vs_mix(csprng, game.jammers, np.asarray(res.final_sigma_jammer),
+                         game, policy_is_jammer=False, seed0=90_000)
 
 
 def record_psro(*, M=M_DEFAULT, window=64, n_iters=5, n_seeds=5, quick=False,
@@ -186,6 +170,8 @@ def record_psro(*, M=M_DEFAULT, window=64, n_iters=5, n_seeds=5, quick=False,
         "iterations": res.iterations, "exploitability": res.exploitability,
         "jammer_gain": res.jammer_gain, "hopper_gain": res.hopper_gain,
         "meta_value": res.meta_value, "ots_vs_meta_hopper": res.ots_vs_meta_hopper,
+        "heldout_exploitability": res.heldout_exploitability,
+        "hopper_br_label": res.hopper_br_label, "jammer_br_label": res.jammer_br_label,
         "payoff_matrix": res.payoff_matrix, "hopper_labels": res.hopper_labels,
         "jammer_labels": res.jammer_labels, "final_sigma_hopper": res.final_sigma_hopper,
         "final_sigma_jammer": res.final_sigma_jammer, "csprng_floor": floor,
@@ -236,6 +222,10 @@ class GameSession:
         self.game.U = np.zeros((0, len(self.game.jammers)))
         for h in hoppers:
             self.game.add_hopper(h)
+        from fhew.rl.psro import hopper_library, jammer_library
+        self.hlib = hopper_library(self.ch, include_unpredictable=False)
+        self.jlib = jammer_library(self.ch, self.sensor, self.effect, BUDGET,
+                                   max_tones=MAX_TONES)
         self.rng = np.random.default_rng(seed)
         self.iters: list[int] = []
         self.exploitability: list[float] = []
@@ -256,21 +246,20 @@ class GameSession:
 
     def step(self) -> dict:
         from fhew.rl.agents import PPOConfig
-        from fhew.rl.psro import (Strategy, exploitability, solve_zero_sum,
-                                  train_hopper_br, train_jammer_br)
+        from fhew.rl.psro import Strategy, exploitability
         br = {"n_iters": 10, "episodes_per_iter": 10, "cfg": PPOConfig()}
         rep = exploitability(self.game, self.ch, self.effect, BUDGET, max_tones=MAX_TONES,
-                             br=br, rng=np.random.default_rng(self.rng.integers(1 << 30)))
-        sh, sj = solve_zero_sum(self.game.U)
+                             br=br, rng=np.random.default_rng(self.rng.integers(1 << 30)),
+                             hopper_lib=self.hlib, jammer_lib=self.jlib, heldout_seed0=None)
         self.iters.append(self._it)
         self.exploitability.append(round(rep.exploitability, 4))
         self.meta_value.append(round(rep.meta_value, 4))
-        h_br = train_hopper_br(self.game, sj, self.ch, br=br,
-                               rng=np.random.default_rng(self.rng.integers(1 << 30)))
-        j_br = train_jammer_br(self.game, sh, self.ch, self.effect, BUDGET, max_tones=MAX_TONES,
-                               br=br, rng=np.random.default_rng(self.rng.integers(1 << 30)))
-        self.game.add_hopper(Strategy(f"rl_hopper_{self._it}", h_br, "hopper", learned=True))
-        self.game.add_jammer(Strategy(f"rl_jammer_{self._it}", j_br, "jammer", learned=True))
+        # add the measured best responses (the same policies the certificate scored)
+        for b, add in ((rep.hopper_br, self.game.add_hopper), (rep.jammer_br, self.game.add_jammer)):
+            gain = rep.hopper_gain if b is rep.hopper_br else rep.jammer_gain
+            if b is not None and gain > 0.005:
+                lab = f"{b.label}_{self._it}" if b.learned else b.label
+                add(Strategy(lab, b.policy, b.kind, learned=b.learned))
         self._it += 1
         return self.snapshot()
 

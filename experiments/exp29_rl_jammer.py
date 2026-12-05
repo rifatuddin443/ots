@@ -51,16 +51,23 @@ from fhew.duel import OTSJammer
 from fhew.generators import make_generator
 from fhew.logging_utils import load_json, save_json
 from fhew.rl.agents import PPOConfig
+from fhew import theory as TH
 from fhew.rl.env import (EngagementEnv, GeneratorHopper, OTSJammerPolicy, ScriptedJammer,
-                         run_engagement)
+                         family_factory, fixed_key_factory, run_engagement)
 from fhew.rl.jammer import RLJammerAgent, train_jammer
 from fhew.rl.psro import fast_ots_specs
 from fhew.sensor import SensorModel
 
 NAME = "exp29_rl_jammer"
 
-# Hopper families, drawn with a FIXED key per family so the structure is learnable
-# across episodes (a fresh key each episode would be a different emitter each time).
+# Hopper families. Training uses ONE key per family (so the structure -- the LFSR's
+# m-sequence, the Markov matrix -- is learnable across episodes) but a FRESH trajectory
+# every episode (a new Markov path, a random LFSR / CSPRNG phase): the learner can learn
+# the emitter, not memorise its tape. (An earlier version rebuilt the generator from the
+# same seed each episode, so every episode replayed one identical channel tape; the
+# "learned" jammer scored 0.17 on a keyed CSPRNG -- above the 0.12 ceiling of Theorem 3 --
+# by memorising it.) Evaluation is on fresh trajectories of the training key AND on
+# held-out keys (new emitters of the family).
 FAMILIES = {
     "lfsr": ("lfsr", {"length": 7}),
     "markov_peaky": ("markov", {"alpha": 0.05}),
@@ -71,19 +78,20 @@ FAM_LABELS = {"lfsr": "LFSR", "markov_peaky": "Markov (peaky)",
               "markov_broad": "Markov (broad)", "csprng": "CSPRNG"}
 
 
-def _fixed_hopper(fam: str, key_seed: int):
+def _train_opponent(fam: str, key_seed: int, M: int = 16) -> GeneratorHopper:
     gen_name, kw = FAMILIES[fam]
-    return make_generator(gen_name, 16, rng=np.random.default_rng(key_seed), **kw)
+    return GeneratorHopper(factory=fixed_key_factory(gen_name, M, key_seed, **kw))
 
 
-def _eval(jammer, fam: str, env, *, n_seeds: int, key_seed: int) -> list[float]:
-    """Per-episode denial of a (reset-able) jammer against a fixed-key hopper family."""
-    out = []
-    for s in range(n_seeds):
-        hop = GeneratorHopper(_fixed_hopper(fam, key_seed))
-        rec = run_engagement(hop, jammer, env, np.random.default_rng(500 + s))
-        out.append(rec.denied_frac())
-    return out
+def _heldout_opponent(fam: str, M: int = 16) -> GeneratorHopper:
+    gen_name, kw = FAMILIES[fam]
+    return GeneratorHopper(factory=family_factory(gen_name, M, **kw))
+
+
+def _eval(jammer, hop: GeneratorHopper, env, *, n_seeds: int, seed0: int = 500) -> list[float]:
+    """Per-episode denial of a (reset-able) jammer; ``hop`` is reseeded every episode."""
+    return [run_engagement(hop, jammer, env, np.random.default_rng(seed0 + s)).denied_frac()
+            for s in range(n_seeds)]
 
 
 def compute(*, M=C.DEFAULT_M, window=100, n_seeds=30, budget=3.0, max_tones=4,
@@ -105,17 +113,19 @@ def compute(*, M=C.DEFAULT_M, window=100, n_seeds=30, budget=3.0, max_tones=4,
 
     panelA = {}
     for fam in FAMILIES:
-        def opp(fam=fam):
-            return GeneratorHopper(_fixed_hopper(fam, key_seed))
+        train_opp = _train_opponent(fam, key_seed, M)
         # A learned specialist jammer per family (it knows which family it faces).
-        rlj = train_jammer(opp, ch, effect, env, budget=budget, max_tones=max_tones,
-                           n_iters=train_iters, episodes_per_iter=train_episodes,
-                           cfg=PPOConfig(), rng=np.random.default_rng(10)).freeze()
+        rlj = train_jammer(lambda: train_opp, ch, effect, env, budget=budget,
+                           max_tones=max_tones, n_iters=train_iters,
+                           episodes_per_iter=train_episodes, cfg=PPOConfig(),
+                           rng=np.random.default_rng(10)).freeze()
         row = {}
         for name, jam in (("spot", spot), ("barrage", barrage), ("ots_pipeline", ots),
                           ("rl_jammer", rlj)):
-            d = _eval(jam, fam, env, n_seeds=n_seeds, key_seed=key_seed)
-            row[name] = {"denied_mean": float(np.mean(d)), "denied_std": float(np.std(d))}
+            d = _eval(jam, _train_opponent(fam, key_seed, M), env, n_seeds=n_seeds)
+            h = _eval(jam, _heldout_opponent(fam, M), env, n_seeds=n_seeds, seed0=900)
+            row[name] = {"denied_mean": float(np.mean(d)), "denied_std": float(np.std(d)),
+                         "heldout_mean": float(np.mean(h)), "heldout_std": float(np.std(h))}
         panelA[fam] = row
 
     # Panel B: learning curves -- denial vs training iteration on a learnable
@@ -132,39 +142,50 @@ def compute(*, M=C.DEFAULT_M, window=100, n_seeds=30, budget=3.0, max_tones=4,
     panelB = {"curves": curves, "eval_every": eval_every, "total_iters": total_iters,
               "eval_seeds": eval_seeds}
 
+    ceiling = TH.uniform_denial_ceiling(effect, budget, max_tones=max_tones)
     return {"meta": {"M": M, "window": window, "n_seeds": n_seeds, "budget": budget,
                      "max_tones": max_tones, "p_d": p_d, "p_fa": p_fa,
                      "train_iters": train_iters, "train_episodes": train_episodes,
-                     "cvar_alpha": cvar_alpha},
+                     "cvar_alpha": cvar_alpha, "key_seed": key_seed,
+                     "uniform_ceiling": ceiling,
+                     "protocol": "train: one key, fresh trajectory/phase per episode; "
+                                 "eval: fresh trajectories of the train key (denied_mean) "
+                                 "and held-out keys (heldout_mean)"},
             "panelA": panelA, "panelB": panelB}
 
 
 def _learning_curve(ch, effect, env, fam, key_seed, budget, max_tones, *, total_iters,
                     eval_every, episodes_per_iter, eval_seeds, seed) -> dict:
-    """Denial vs training iteration for a learned jammer against one hopper family."""
+    """Denial vs training iteration for a learned jammer against one hopper family,
+    on fresh trajectories of the training key and on held-out keys."""
     agent = RLJammerAgent(ch, effect, budget, rng=np.random.default_rng(seed),
                           max_tones=max_tones, training=True)
-    base = _fixed_hopper(fam, key_seed)
+    train_opp = _train_opponent(fam, key_seed, ch.size)
     cfg = PPOConfig()
     rng = np.random.default_rng(seed)
 
-    def eval_denial() -> float:
+    def eval_denial() -> tuple[float, float]:
         fr = agent.freeze()
-        return float(np.mean([run_engagement(GeneratorHopper(base), fr, env,
-                     np.random.default_rng(800 + s)).denied_frac() for s in range(eval_seeds)]))
+        return (float(np.mean(_eval(fr, _train_opponent(fam, key_seed, ch.size), env,
+                                    n_seeds=eval_seeds, seed0=800))),
+                float(np.mean(_eval(fr, _heldout_opponent(fam, ch.size), env,
+                                    n_seeds=eval_seeds, seed0=1300))))
 
-    iters, denial = [0], [eval_denial()]
+    d0, h0 = eval_denial()
+    iters, denial, heldout = [0], [d0], [h0]
     done = 0
     while done < total_iters:
         for _ in range(eval_every):
             for _ in range(episodes_per_iter):
-                run_engagement(GeneratorHopper(base), agent, env, rng)
+                run_engagement(train_opp, agent, env, rng)
                 agent.end_episode()
             agent.learn(cfg)
             done += 1
+        d, h = eval_denial()
         iters.append(done)
-        denial.append(eval_denial())
-    return {"iters": iters, "denial": denial}
+        denial.append(d)
+        heldout.append(h)
+    return {"iters": iters, "denial": denial, "heldout": heldout}
 
 
 def plot(results: dict, path: str | Path) -> Path:
@@ -183,6 +204,10 @@ def plot(results: dict, path: str | Path) -> Path:
     for k, jm in enumerate(jammers):
         vals = [results["panelA"][f][jm]["denied_mean"] for f in fams]
         axA.bar(x + (k - 1.5) * w, vals, w, label=jlabels[jm], color=colors[jm])
+        ho = [results["panelA"][f][jm].get("heldout_mean") for f in fams]
+        if all(v is not None for v in ho):
+            axA.scatter(x + (k - 1.5) * w, ho, marker="_", s=110, color="k", zorder=3,
+                        label="held-out keys" if k == 0 else None)
     axA.set_xticks(x); axA.set_xticklabels([FAM_LABELS[f] for f in fams], fontsize=8)
     axA.set_ylabel("fraction of hops denied"); axA.set_ylim(0, 1.05)
     axA.set_title("A. Learned jammer vs pipeline, per hopper family")
@@ -192,14 +217,19 @@ def plot(results: dict, path: str | Path) -> Path:
     b = results["panelB"]
     cm = {"markov_peaky": style.PALETTE["vermillion"], "csprng": style.PALETTE["grey"]}
     for fam, c in b["curves"].items():
-        axB.plot(c["iters"], c["denial"], "-o", ms=4, color=cm[fam], label=FAM_LABELS[fam])
-    axB.axhline(1.0 / results["meta"]["M"], color=style.PALETTE["black"], ls=":", lw=1.0,
-                alpha=0.6, label="1/M (chance)")
+        axB.plot(c["iters"], c["denial"], "-o", ms=4, color=cm[fam],
+                 label=f"{FAM_LABELS[fam]}: train key, fresh trajectories")
+        if "heldout" in c:
+            axB.plot(c["iters"], c["heldout"], "--x", ms=4, color=cm[fam], alpha=0.7,
+                     label=f"{FAM_LABELS[fam]}: held-out keys")
+    if "uniform_ceiling" in results["meta"]:
+        axB.axhline(results["meta"]["uniform_ceiling"], color=style.PALETTE["black"],
+                    ls=":", lw=1.0, alpha=0.6, label="uniform ceiling $G^*$ (Thm 3)")
     axB.set_xlabel("policy-gradient training iteration")
     axB.set_ylabel("fraction of hops denied")
     axB.set_ylim(0, max(0.6, max(max(c["denial"]) for c in b["curves"].values()) + 0.08))
     axB.set_title("B. Learned jammer: learns structure, floors on CSPRNG")
-    axB.legend(fontsize=8, loc="center right")
+    axB.legend(fontsize=7, loc="center right")
 
     fig.tight_layout()
     return style.save(fig, path)
@@ -222,11 +252,14 @@ def main(argv=None):
     print(f"[{NAME}] wrote {jpath} and {fig}")
     for fam, row in results["panelA"].items():
         print(f"  {fam:13s} " + "  ".join(
-            f"{k}={row[k]['denied_mean']:.2f}" for k in ("spot", "barrage", "ots_pipeline", "rl_jammer")))
+            f"{k}={row[k]['denied_mean']:.2f}/{row[k].get('heldout_mean', float('nan')):.2f}"
+            for k in ("spot", "barrage", "ots_pipeline", "rl_jammer")) + "  (train key/held-out)")
     b = results["panelB"]
     for fam, c in b["curves"].items():
         print(f"  learning curve {fam:13s}: {c['denial'][0]:.2f} -> {c['denial'][-1]:.2f} "
-              f"over {c['iters'][-1]} iters")
+              f"(held-out {c.get('heldout', [float('nan')])[0]:.2f} -> "
+              f"{c.get('heldout', [float('nan')])[-1]:.2f}) over {c['iters'][-1]} iters")
+    print(f"  uniform ceiling G* = {results['meta'].get('uniform_ceiling', float('nan')):.3f}")
 
 
 if __name__ == "__main__":

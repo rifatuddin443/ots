@@ -225,12 +225,47 @@ def test_run_psro_produces_finite_certificate(setup):
     ch, sensor, effect, _ = setup
     br = {"n_iters": 4, "episodes_per_iter": 6, "cfg": PPOConfig()}
     res = run_psro(ch, sensor, effect, budget=3.0, max_tones=4, window=50,
-                   n_iters=2, n_seeds=3, br=br, include_unpredictable=False, seed=0)
-    assert len(res.exploitability) == 2
+                   n_iters=2, n_seeds=3, br=br, include_unpredictable=False,
+                   include_dqn=False, seed=0)
+    # one certificate per meta, the final meta included (unless it converged early)
+    assert 1 <= len(res.exploitability) <= 3
+    assert len(res.exploitability) == len(res.iterations) == len(res.hopper_br_label)
     assert all(np.isfinite(x) and x >= 0 for x in res.exploitability)
     assert all(0.0 <= v <= 1.0 for v in res.meta_value)
-    # populations grew by one per side per iteration
-    assert len(res.hopper_labels) == res.meta["n_init_hoppers"] + 2
-    assert len(res.jammer_labels) == res.meta["n_init_jammers"] + 2
+    # populations grow by at most one per side per iteration, with measured BRs
+    assert len(res.hopper_labels) <= res.meta["n_init_hoppers"] + 2
+    assert len(res.jammer_labels) <= res.meta["n_init_jammers"] + 2
+    # the oracle searches the library: the seed meta is beaten by a hand-built escaper
+    assert res.hopper_gain[0] > 0.05
+    assert res.meta["certificate"].startswith("lower bound")
     # exploitability should fall from the (exploitable) start toward the equilibrium
     assert res.exploitability[-1] <= res.exploitability[0] + 0.05
+
+
+def test_lp_nash_is_exact_minimax():
+    from fhew.rl.psro import lp_nash
+    U = np.random.default_rng(4).random((7, 5))
+    p, q, v = lp_nash(U)
+    assert (U @ q).min() == pytest.approx(v, abs=1e-7)       # jammer guarantees v
+    assert (p @ U).max() == pytest.approx(v, abs=1e-7)       # hopper concedes at most v
+
+
+def test_generator_hopper_factory_never_replays_a_tape():
+    from fhew.rl.env import episode_key_rng, family_factory, fixed_key_factory
+
+    def tape(h, seed):
+        h.reseed(episode_key_rng(np.random.default_rng(seed)))
+        h.reset()
+        return [h.act(None) for _ in range(16)]
+
+    for fac in (family_factory("csprng", 16), fixed_key_factory("csprng", 16, 77),
+                fixed_key_factory("markov", 16, 77, alpha=0.05),
+                fixed_key_factory("lfsr", 16, 77, length=7)):
+        h = GeneratorHopper(factory=fac)
+        assert tape(h, 1) != tape(h, 2)          # fresh tape per episode
+        assert tape(h, 3) == tape(h, 3)          # common random numbers per seed
+    # the plain wrapper DOES replay (documented); never use it as a training opponent
+    plain = GeneratorHopper(make_generator("csprng", 16, rng=np.random.default_rng(0)))
+    plain.reset(); a = [plain.act(None) for _ in range(16)]
+    plain.reset(); b = [plain.act(None) for _ in range(16)]
+    assert a == b

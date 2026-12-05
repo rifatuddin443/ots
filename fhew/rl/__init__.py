@@ -23,7 +23,7 @@ missing *learned* half of the game and the tool to evaluate it:
     * :mod:`fhew.rl.jammer`   -- the end-to-end learned jammer (the "PPO / CVaR-PPO
       jammer" baseline of Section 12), a ``JammerPolicy`` trained to deny hops,
       reusing the shared ``EffectModel`` so g and tau match the pipeline.
-    * :mod:`fhew.rl.psro`     -- the empirical game: a payoff oracle, a replicator
+    * :mod:`fhew.rl.psro`     -- the empirical game: a payoff oracle, an LP
       meta-Nash solver, the PSRO loop that grows both populations with best-response
       oracles, and the **exploitability certificate** (thesis Sections 9 / 13).
 
@@ -46,7 +46,11 @@ from fhew.rl.env import (
     HopperPolicy,
     JammerPolicy,
     OTSJammerPolicy,
+    PhaseShiftedGenerator,
     ScriptedJammer,
+    episode_key_rng,
+    family_factory,
+    fixed_key_factory,
     run_engagement,
 )
 
@@ -58,8 +62,12 @@ __all__ = [
     "HopperPolicy",
     "JammerPolicy",
     "run_engagement",
+    "episode_key_rng",
     # adapters
     "GeneratorHopper",
+    "PhaseShiftedGenerator",
+    "family_factory",
+    "fixed_key_factory",
     "OTSJammerPolicy",
     "ScriptedJammer",
 ]
@@ -81,8 +89,9 @@ def __getattr__(name):
     if name in ("RLJammerAgent", "train_jammer"):
         import fhew.rl.jammer as j
         return getattr(j, name)
-    if name in ("EmpiricalGame", "PSROResult", "run_psro", "replicator_nash",
-                "exploitability"):
+    if name in ("EmpiricalGame", "PSROResult", "run_psro", "solve_zero_sum", "lp_nash",
+                "fictitious_play", "exploitability", "best_response", "hopper_library",
+                "jammer_library"):
         import fhew.rl.psro as p
         return getattr(p, name)
     raise AttributeError(f"module 'fhew.rl' has no attribute {name!r}")
