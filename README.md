@@ -370,18 +370,19 @@ python -m dashboard.control --hops 150 --sensor clear  --plan csprng:0 \
 | --- | --- | --- | --- | --- | --- |
 | Perfect (`P_d=1, P_fa=0`) | 100 % | 0 / 6 hops | 0.04 | 81 % (+19 %) | 0 % |
 | Strong (0.95, 0.01) | 97 % | 1 / 6 | 0.04 | 72 % (+28 %) | 0 % |
-| Typical (0.8, 0.02) | 93 % | 4 / 12 | 0.25 | 78 % (+22 %) | 0 % |
-| Contested (0.6, 0.05) | 90 % | 11 / 24 | 0.13 | 75 % (+17 %) | 3 % (1 of 36) |
+| Typical (0.8, 0.02) | 97 % | 4 / 11 | 0.08 | 75 % (+25 %) | 0 % |
+| Contested (0.6, 0.05) | 100 % | 12 / 28 | 0.08 | 75 % (+17 %) | 3 % (1 of 36) |
 
-Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %); in brackets,
-the same plans without the recurrence learner and the LCG-anchoring fix:
+Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-05
+rerun); in brackets, the same plans without the recurrence learner and the
+LCG-anchoring fix (earlier run):
 
 | Sensor | hops 1–5 | 6–10 | 11–20 | 21–40 |
 | --- | --- | --- | --- | --- |
-| Perfect | 31 % (30) | **79 % (66)** | **76 % (64)** | 77 % (73) |
-| Strong | 21 % (19) | **71 % (59)** | **74 % (60)** | **75 % (64)** |
-| Typical | 9 % (11) | 55 % (51) | **68 % (58)** | **72 % (60)** |
-| Contested | 5 % (4) | 21 % (21) | 45 % (44) | 56 % (52) |
+| Perfect | 27 % (30) | **77 % (66)** | **76 % (64)** | 77 % (73) |
+| Strong | 21 % (19) | **69 % (59)** | **74 % (60)** | **75 % (64)** |
+| Typical | 11 % (11) | 55 % (51) | **70 % (58)** | **75 % (60)** |
+| Contested | 3 % (4) | 19 % (21) | 48 % (44) | 60 % (52) |
 
 - From hop 6 on, the tracker matches an oracle restarted at the exact switch hop;
   hops 1–5 are the evidence any detector needs to notice the switch. What remains
