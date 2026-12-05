@@ -376,12 +376,12 @@
         },
         "quadratic_cg": {
           "lfsr": 0,
-          "filtered_lfsr": 0,
+          "filtered_lfsr": 1,
           "lcg": 0,
           "lcg_full": 0,
           "weak_seed": 0,
           "chaos": 0,
-          "markov": 100,
+          "markov": 99,
           "unknown": 0
         },
         "sine_map": {
@@ -476,8 +476,8 @@
         "quadratic_cg": {
           "target": "unknown",
           "accuracy": 0.0,
-          "hard_false_id": 0.0,
-          "n_hard": 0,
+          "hard_false_id": 0.01,
+          "n_hard": 1,
           "mean_hops": null
         },
         "sine_map": {
@@ -606,11 +606,11 @@
         "quadratic_cg": {
           "lfsr": 0,
           "filtered_lfsr": 0,
-          "lcg": 1,
+          "lcg": 0,
           "lcg_full": 0,
-          "weak_seed": 0,
+          "weak_seed": 2,
           "chaos": 0,
-          "markov": 99,
+          "markov": 98,
           "unknown": 0
         },
         "sine_map": {
@@ -705,8 +705,8 @@
         "quadratic_cg": {
           "target": "unknown",
           "accuracy": 0.0,
-          "hard_false_id": 0.01,
-          "n_hard": 1,
+          "hard_false_id": 0.02,
+          "n_hard": 2,
           "mean_hops": null
         },
         "sine_map": {
@@ -833,14 +833,14 @@
           "unknown": 7
         },
         "quadratic_cg": {
-          "lfsr": 0,
-          "filtered_lfsr": 1,
-          "lcg": 3,
+          "lfsr": 1,
+          "filtered_lfsr": 0,
+          "lcg": 0,
           "lcg_full": 0,
-          "weak_seed": 0,
+          "weak_seed": 2,
           "chaos": 0,
-          "markov": 78,
-          "unknown": 18
+          "markov": 77,
+          "unknown": 20
         },
         "sine_map": {
           "lfsr": 0,
@@ -933,9 +933,9 @@
         },
         "quadratic_cg": {
           "target": "unknown",
-          "accuracy": 0.18,
-          "hard_false_id": 0.04,
-          "n_hard": 4,
+          "accuracy": 0.2,
+          "hard_false_id": 0.03,
+          "n_hard": 3,
           "mean_hops": null
         },
         "sine_map": {
