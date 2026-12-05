@@ -36,6 +36,7 @@ from fhew.config import (
     identification_bank_specs,
     prediction_expert_specs,
 )
+from fhew.experts import HypothesisSpec
 from fhew.logging_utils import load_json, save_json
 from fhew.predict import ChannelPredictor, predict_over_episode
 from fhew.sensor import SensorModel
@@ -49,7 +50,12 @@ WEAK_KEYSPACE = 256
 
 IN_BANK = ("lfsr", "weak_seed", "lcg", "logistic", "markov")
 CONTROL = ("csprng",)
-GENERATORS = IN_BANK + NEW_ALGORITHM_GENERATORS + CONTROL
+#: the new algorithms of the config, plus the truncated (hidden-state) quadratic
+#: generator: its next channel is not a function of the last one, so neither a lookup
+#: table nor an order-1 model captures it -- the hardest "no dedicated expert" case.
+NEW_ALGOS = tuple(NEW_ALGORITHM_GENERATORS) + ("quadratic_cg_trunc",)
+GENERATORS = IN_BANK + NEW_ALGOS + CONTROL
+TYPICAL_SENSOR = (0.8, 0.02)
 
 
 def _pred_specs(M):
@@ -58,6 +64,15 @@ def _pred_specs(M):
 
 def _id_specs(M):
     return identification_bank_specs(M, lcg_seed_max=LCG_SEED_MAX, weak_keyspace=WEAK_KEYSPACE)
+
+
+def _universal_specs(M):
+    """The training-free universal experts alone: no identification bank and none of
+    the structured experts (rule search, seed beam, wide BM) -- the attribution arm."""
+    return [HypothesisSpec("context_mixing", "markov", "context_mixing",
+                           options={"max_order": 4}),
+            HypothesisSpec("phase_space", "logistic", "phase_space"),
+            HypothesisSpec("barrage", "none", "barrage")]
 
 
 def _markov_top1(true, observations, M):
@@ -94,31 +109,50 @@ def compute(*, M=C.DEFAULT_M, window=120, n_seeds=30, p_d=0.95, p_fa=0.0,
     sensor = SensorModel(p_d=p_d, p_fa=p_fa)
     proposed = ChannelPredictor(ch, sensor, specs=_pred_specs(M))
     id_only = ChannelPredictor(ch, sensor, specs=_id_specs(M))
+    universal = ChannelPredictor(ch, sensor, specs=_universal_specs(M))
     tgt = C.default_target_labels(_id_specs(M))
 
     per_gen = {}
     for gen in GENERATORS:
         acc = {k: [] for k in ("proposed_top1", "proposed_steady", "proposed_top3",
-                               "proposed_logloss", "id_only_steady", "markov_top1")}
+                               "proposed_logloss", "id_only_steady", "universal_steady",
+                               "markov_top1")}
         for s in C.seeds(n_seeds):
             ep = _episode(gen, ch, sensor, window, s, tgt)
             pr = predict_over_episode(proposed, ep.true_channels, ep.observations)
             idr = predict_over_episode(id_only, ep.true_channels, ep.observations)
+            ur = predict_over_episode(universal, ep.true_channels, ep.observations)
             acc["proposed_top1"].append(pr.top1)
             acc["proposed_steady"].append(pr.top1_steady)
             acc["proposed_top3"].append(pr.top3)
             acc["proposed_logloss"].append(pr.logloss)
             acc["id_only_steady"].append(idr.top1_steady)
+            acc["universal_steady"].append(ur.top1_steady)
             acc["markov_top1"].append(_markov_top1(ep.true_channels, ep.observations, M))
         per_gen[gen] = {k: float(np.nanmean(v)) for k, v in acc.items()}
         per_gen[gen]["uniform_top1"] = chance
         per_gen[gen]["group"] = ("in_bank" if gen in IN_BANK
-                                 else "new_algorithm" if gen in NEW_ALGORITHM_GENERATORS
+                                 else "new_algorithm" if gen in NEW_ALGOS
                                  else "control")
+
+    # --- the same comparison through a typical (lossier) sensor ---
+    tsens = SensorModel(p_d=TYPICAL_SENSOR[0], p_fa=TYPICAL_SENSOR[1])
+    t_pred = {"proposed": ChannelPredictor(ch, tsens, specs=_pred_specs(M)),
+              "universal": ChannelPredictor(ch, tsens, specs=_universal_specs(M)),
+              "id_only": ChannelPredictor(ch, tsens, specs=_id_specs(M))}
+    typical = {}
+    for gen in NEW_ALGOS + ("lfsr", "markov", "csprng"):
+        vals = {k: [] for k in t_pred}
+        for s in C.seeds(sweep_seeds):
+            ep = _episode(gen, ch, tsens, window, s, tgt)
+            for k, pr in t_pred.items():
+                vals[k].append(predict_over_episode(pr, ep.true_channels,
+                                                    ep.observations).top1_steady)
+        typical[gen] = {f"{k}_steady": float(np.mean(v)) for k, v in vals.items()}
 
     # --- detection-probability robustness sweep for the new-algorithm group ---
     sweep = {"p_d": list(pd_sweep), "proposed": {}, "id_only": {}}
-    for gen in NEW_ALGORITHM_GENERATORS:
+    for gen in NEW_ALGOS:
         prop_curve, id_curve = [], []
         for pd in pd_sweep:
             sens = SensorModel(p_d=pd, p_fa=p_fa)
@@ -136,8 +170,10 @@ def compute(*, M=C.DEFAULT_M, window=120, n_seeds=30, p_d=0.95, p_fa=0.0,
 
     return {
         "meta": {"M": M, "window": window, "n_seeds": n_seeds, "p_d": p_d, "p_fa": p_fa,
-                 "chance": chance, "metric": "next-channel top-1 accuracy"},
+                 "chance": chance, "metric": "next-channel top-1 accuracy",
+                 "typical_sensor": list(TYPICAL_SENSOR), "typical_seeds": sweep_seeds},
         "operating_point": per_gen,
+        "typical_sensor": typical,
         "pd_sweep": sweep,
     }
 
@@ -153,20 +189,22 @@ def plot(results: dict, path: str | Path) -> Path:
     fig, (axA, axB) = plt.subplots(1, 2, figsize=(13.5, 4.8),
                                    gridspec_kw={"width_ratios": [1.6, 1.0]})
 
-    # Panel A: steady-state top-1 by generator, four methods.
-    w = 0.21
+    # Panel A: steady-state top-1 by generator, five methods.
+    w = 0.17
     proposed = [per[g]["proposed_steady"] for g in gens]
+    univ = [per[g].get("universal_steady", np.nan) for g in gens]
     idonly = [per[g]["id_only_steady"] for g in gens]
     markov = [per[g]["markov_top1"] for g in gens]
-    axA.bar(x - 1.5 * w, proposed, w, label="proposed (+ universal)",
+    axA.bar(x - 2 * w, proposed, w, label="proposed (full mixture)",
             color=style.PALETTE["blue"])
-    axA.bar(x - 0.5 * w, idonly, w, label="bank only", color=style.PALETTE["orange"])
-    axA.bar(x + 0.5 * w, markov, w, label="online Markov", color=style.PALETTE["green"])
-    axA.bar(x + 1.5 * w, [chance] * len(gens), w, label=f"uniform ({chance:.3f})",
+    axA.bar(x - w, univ, w, label="universal experts only", color=style.PALETTE["sky"])
+    axA.bar(x, idonly, w, label="bank only", color=style.PALETTE["orange"])
+    axA.bar(x + w, markov, w, label="online Markov", color=style.PALETTE["green"])
+    axA.bar(x + 2 * w, [chance] * len(gens), w, label=f"uniform ({chance:.3f})",
             color=style.PALETTE["grey"])
     axA.axhline(chance, color=style.PALETTE["grey"], ls=":", lw=1)
     # shade the new-algorithm block
-    new_idx = [i for i, g in enumerate(gens) if g in NEW_ALGORITHM_GENERATORS]
+    new_idx = [i for i, g in enumerate(gens) if g in NEW_ALGOS]
     if new_idx:
         axA.axvspan(min(new_idx) - 0.5, max(new_idx) + 0.5, color=style.PALETTE["yellow"],
                     alpha=0.12, zorder=0)
@@ -184,7 +222,7 @@ def plot(results: dict, path: str | Path) -> Path:
     # Panel B: detection-probability robustness for new algorithms.
     sw = results["pd_sweep"]
     pds = sw["p_d"]
-    for i, gen in enumerate(NEW_ALGORITHM_GENERATORS):
+    for i, gen in enumerate([g for g in NEW_ALGOS if g in sw["proposed"]]):
         col = style.SERIES_COLORS[i % len(style.SERIES_COLORS)]
         axB.plot(pds, sw["proposed"][gen], "-o", color=col, label=f"{gen} (proposed)")
         axB.plot(pds, sw["id_only"][gen], "--x", color=col, alpha=0.7,
@@ -213,12 +251,17 @@ def main(argv=None):
     fig = plot(results, C.FIG_DIR / f"{NAME}.png")
     print(f"[{NAME}] wrote {jpath} and {fig}")
     per = results["operating_point"]
-    print(f"  {'generator':14s} {'proposed':>9s} {'id_only':>8s} {'markov':>7s}  "
-          f"(chance={results['meta']['chance']:.3f})")
+    print(f"  {'generator':18s} {'proposed':>9s} {'universal':>9s} {'id_only':>8s} "
+          f"{'markov':>7s}  (chance={results['meta']['chance']:.3f})")
     for g, d in per.items():
         tag = "  <- NEW" if d["group"] == "new_algorithm" else ""
-        print(f"  {g:14s} {d['proposed_steady']:9.3f} {d['id_only_steady']:8.3f} "
-              f"{d['markov_top1']:7.3f}{tag}")
+        print(f"  {g:18s} {d['proposed_steady']:9.3f} {d.get('universal_steady', float('nan')):9.3f} "
+              f"{d['id_only_steady']:8.3f} {d['markov_top1']:7.3f}{tag}")
+    if "typical_sensor" in results:
+        print(f"  typical sensor {results['meta']['typical_sensor']}: proposed / universal / id_only")
+        for g, d in results["typical_sensor"].items():
+            print(f"    {g:18s} {d['proposed_steady']:.3f} / {d['universal_steady']:.3f} / "
+                  f"{d['id_only_steady']:.3f}")
 
 
 if __name__ == "__main__":

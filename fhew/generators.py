@@ -739,41 +739,98 @@ class LaggedFibonacciGenerator(Generator):
 
 @register("quadratic_cg")
 class QuadraticCongruentialGenerator(Generator):
-    """Nonlinear (quadratic) congruential generator ``x <- (a x^2 + b x + c) mod M``.
+    """Nonlinear (quadratic) congruential generator ``x <- (a x^2 + b x + c) mod m``.
 
-    Channel is the full state, so it is a deterministic order-1 map the bank has
-    no algebraic expert for. It is predictable (a strong predictor learns the
-    16-entry transition table), demonstrating that an unseen *nonlinear* scheme
-    is still handled by the universal predictor.
+    ``state_bits=None`` (default): ``m = M`` and the channel is the full state -- a
+    deterministic order-1 map (a period-``M`` permutation cycle) that a strong predictor
+    learns after one period. ``state_bits=s``: a hidden ``s``-bit state (``m = 2^s``)
+    whose top bits are the channel, ``floor(x M / 2^s)`` -- no longer a function of the
+    previous channel, with period ``2^s``: the harder, truncated variant.
+
+    The coefficients are drawn at random per instance (unless given) from the
+    full-period set -- for a power-of-two modulus ``a`` even, ``b = a + 1 (mod 4)``, ``c``
+    odd (Knuth, TAOCP 2, 3.2.2 ex. 8); otherwise by rejection on the period. (An earlier
+    version fixed ``a, b, c = 14, 15, 5``, so every instance was the *same* 16-cycle up
+    to phase -- a single period-16 lookup table, i.e. a member of the ``lookup_table``
+    family the neural expert is pretrained on, which made it no test of a held-out
+    family.)
     """
 
-    def __init__(self, n_channels: int, a: int, b: int, c: int, seed: int):
+    def __init__(self, n_channels: int, a: int, b: int, c: int, seed: int,
+                 state_bits: int | None = None):
         super().__init__(n_channels)
-        self.a = int(a); self.b = int(b); self.c = int(c)
-        self._seed = int(seed) % n_channels
+        self.state_bits = None if state_bits is None else int(state_bits)
+        self.m = n_channels if self.state_bits is None else 1 << self.state_bits
+        self.a = int(a) % self.m; self.b = int(b) % self.m; self.c = int(c) % self.m
+        self._seed = int(seed) % self.m
         self.x = self._seed
+
+    @staticmethod
+    def _period(a: int, b: int, c: int, m: int) -> int:
+        x0 = x = 0
+        for k in range(1, m + 1):
+            x = (a * x * x + b * x + c) % m
+            if x == x0:
+                return k
+        return m + 1                      # not a pure cycle through 0
+
+    @classmethod
+    def full_period_params(cls, m: int, rng: np.random.Generator) -> tuple[int, int, int]:
+        if m & (m - 1) == 0 and m >= 4:
+            a = 2 * int(rng.integers(0, m // 2))
+            b = (a + 1 + 4 * int(rng.integers(0, m // 4))) % m
+            c = 2 * int(rng.integers(0, m // 2)) + 1
+            return a, b, c
+        for _ in range(500):
+            a, b, c = (int(v) for v in rng.integers(0, m, size=3))
+            if a and cls._period(a, b, c, m) == m:
+                return a, b, c
+        return 14 % m, 15 % m, 5 % m
 
     @classmethod
     def create(cls, n_channels: int, rng: np.random.Generator | None = None,
-               a: int = 14, b: int = 15, c: int = 5, seed: int | None = None):
-        # Defaults give a full-period cycle at M=16 (every channel visited once),
-        # so the stream is a non-trivial deterministic permutation rather than a
-        # short attracting cycle.
+               a: int | None = None, b: int | None = None, c: int | None = None,
+               seed: int | None = None, state_bits: int | None = None):
         rng = rng or np.random.default_rng()
+        m = n_channels if state_bits is None else 1 << int(state_bits)
+        if a is None or b is None or c is None:
+            ra, rb, rc = cls.full_period_params(m, rng)
+            a = ra if a is None else a
+            b = rb if b is None else b
+            c = rc if c is None else c
         if seed is None:
-            seed = int(rng.integers(0, n_channels))
-        return cls(n_channels=n_channels, a=a, b=b, c=c, seed=seed)
+            seed = int(rng.integers(0, m))
+        return cls(n_channels=n_channels, a=a, b=b, c=c, seed=seed, state_bits=state_bits)
 
     def reset(self) -> None:
         self.x = self._seed
 
     def next_channel(self) -> int:
-        self.x = (self.a * self.x * self.x + self.b * self.x + self.c) % self.n_channels
-        return self.x
+        self.x = (self.a * self.x * self.x + self.b * self.x + self.c) % self.m
+        if self.state_bits is None:
+            return self.x
+        return (self.x * self.n_channels) >> self.state_bits
 
     def describe(self) -> dict:
         return {"name": self.name, "n_channels": self.n_channels,
-                "a": self.a, "b": self.b, "c": self.c}
+                "a": self.a, "b": self.b, "c": self.c, "state_bits": self.state_bits}
+
+
+@register("quadratic_cg_trunc")
+class TruncatedQuadraticCGGenerator(QuadraticCongruentialGenerator):
+    """Quadratic congruential generator with a hidden state; channel = its top bits.
+
+    The truncated variant (default 12-bit state at ``M = 16``, period 4096): the next
+    channel is not a function of the last one, so neither a lookup table nor an order-1
+    model captures it. The held-out "new algorithm" of the neural-expert ablation.
+    """
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               state_bits: int | None = None, **kw):
+        if state_bits is None:
+            state_bits = max(12, int(np.ceil(np.log2(max(n_channels, 2)))) + 8)
+        return super().create(n_channels, rng, state_bits=state_bits, **kw)
 
 
 @register("sine_map")

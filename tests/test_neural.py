@@ -118,3 +118,31 @@ def test_transformer_streams_past_its_window_on_trained_positions():
     with nn.no_grad():
         ref, _ = net.forward(nn.Tensor(x[:, 40 - (net.window - 1):]))
     assert np.allclose(ref.data[0, -1], lg, atol=1e-5)
+
+
+def test_held_out_families_are_not_contained_in_pretraining():
+    """No pretraining family may contain a held-out family as a parameter instance."""
+    from fhew import neural as N
+    held = set(N.HELD_OUT_FAMILIES)
+    assert not held & set(N.PRETRAIN_FAMILIES)
+    # the families whose parameter space includes the lag-2 Fibonacci rule are out
+    for fam in ("linear_rec", "nonlinear_rec", "hybrid_switch"):
+        assert fam not in N.PRETRAIN_FAMILIES
+    # the held-out quadratic generator is the truncated one, not a period-M table
+    assert "quadratic_cg_trunc" in held and "quadratic_cg" not in held
+
+
+def test_quadratic_cg_params_vary_and_truncated_variant_is_not_order_one():
+    import numpy as np
+    from fhew.generators import make_generator
+    rng = np.random.default_rng(0)
+    params = {tuple(make_generator("quadratic_cg", 16, rng=rng).describe()[k]
+                    for k in "abc") for _ in range(20)}
+    assert len(params) > 5                       # not one fixed 16-cycle any more
+    g = make_generator("quadratic_cg_trunc", 16, rng=rng)
+    seq = g.sequence(600)
+    # the same channel is followed by different next channels: no order-1 map
+    nxt = {}
+    for a, b in zip(seq[:-1], seq[1:]):
+        nxt.setdefault(int(a), set()).add(int(b))
+    assert max(len(v) for v in nxt.values()) > 3

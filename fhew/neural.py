@@ -55,15 +55,20 @@ from fhew.generators import make_generator
 ARCHS = ("gru", "transformer", "mamba2")
 
 #: the adversary library the network is pretrained on (truth-side families). The
-#: held-out "new algorithm" generators (lagged_fib, quadratic_cg, sine_map) are
-#: deliberately absent so the zero-shot claim is tested on unseen families.
+#: held-out "new algorithm" generators are absent, and so is every family that
+#: *contains* one of them as a parameter instance: ``linear_rec`` / ``nonlinear_rec`` /
+#: ``hybrid_switch`` all include the order-2 rule ``c_t = c_{t-1} + c_{t-2}`` (the lag-2
+#: ``lagged_fib``), so training on them would leak the held-out family. The held-out
+#: quadratic generator is the *truncated* one (hidden 12-bit state): the full-state
+#: ``quadratic_cg`` is a period-``M`` permutation cycle, i.e. a member of the
+#: ``lookup_table`` family, so it cannot test generalisation.
 PRETRAIN_FAMILIES = (
     "lfsr", "filtered_lfsr", "lcg", "lcg_full", "weak_seed", "markov",
-    "logistic", "tent", "henon", "arithmetic", "polynomial", "linear_rec",
-    "nonlinear_rec", "lookup_table", "hybrid_sum", "hybrid_switch", "noisy_rule",
+    "logistic", "tent", "henon", "arithmetic", "polynomial",
+    "lookup_table", "hybrid_sum", "noisy_rule",
     "entropy_max", "csprng",
 )
-HELD_OUT_FAMILIES = ("lagged_fib", "quadratic_cg", "sine_map")
+HELD_OUT_FAMILIES = ("lagged_fib", "quadratic_cg_trunc", "sine_map")
 
 N_EXTRA = 2     # per-slot features beyond the mask: empty flag, detection count / 4
 

@@ -8,7 +8,11 @@ as an ablation rather than with a straw man:
   Transformer, on next-hop log-loss and per-slot latency"). The three networks are
   pretrained with the same budget across the adversary library (sensor ``P_d`` /
   ``P_fa`` randomised), then scored on fresh sequences of the training families and of
-  the three held-out "new algorithm" families none of them saw.
+  the three held-out "new algorithm" families none of them saw. Families that contain
+  a held-out one as a parameter instance (the order-2 recurrences, which include the
+  lag-2 Fibonacci rule) are excluded from pretraining, and the held-out quadratic
+  generator is the truncated, hidden-state one (the full-state one is a period-16
+  lookup table, a pretraining family).
 * **B -- in the mixture.** Steady-state top-1 next-channel accuracy, through one lossy
   sensor, for: the training-free universal expert alone (``context_mixing``), the best
   network alone (``neural``), the light mixture the closed-loop duel and PSRO use
@@ -41,7 +45,7 @@ from fhew.sensor import SensorModel
 
 NAME = "exp30_neural_expert"
 TEST_GENERATORS = ("lfsr", "logistic", "markov", "arithmetic",
-                   "lagged_fib", "quadratic_cg", "sine_map", "csprng")
+                   "lagged_fib", "quadratic_cg_trunc", "sine_map", "csprng")
 HELD_OUT = set(N.HELD_OUT_FAMILIES)
 METHODS = ("context_mixing", "neural", "light", "light+neural", "proposed",
            "proposed+neural")
