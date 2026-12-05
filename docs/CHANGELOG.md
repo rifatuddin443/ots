@@ -62,14 +62,24 @@ three pretraining families contained the lag-2 Fibonacci rule. Coefficients are 
 drawn per instance; `quadratic_cg_trunc` (hidden state, top bits) is added; the neural
 expert's held-out set is `lagged_fib`, `quadratic_cg_trunc`, `sine_map`, with a test
 pinning "no pretraining family contains a held-out family". exp14 gains attribution
-arms (universal experts only; typical sensor).
+arms (universal experts only; typical sensor) and the rerun re-scopes the headline:
+`lagged_fib` 1.00 vs 0.35 for the identification-only bank, but the universal experts
+alone reach 0.84 (strong) / 0.34 (typical sensor) — rule search, whose affine family
+contains the lag-2 rule, carries it under loss — and the hidden-state
+`quadratic_cg_trunc` stays at chance for every method.
 
 **Spec baselines (`fhew/online_conformal.py`, exp41, `fhew/sorter.py`).** DtACI,
 a SAOCP-style strongly adaptive calibrator (simplified meta-learner, documented), split
 conformal and the plug-in APS set behind one interface; batch conformal risk control
 for `λ`; `OTSJammer(set_calibrator="dtaci"|"saocp")`. Look-through self-blanking in
 `run_duel(look_through=k, calibrate_on=...)` with a blanking-aware emission
-(`Observation.blanked`). `DBSCANSorter` joins exp34.
+(`Observation.blanked`). `DBSCANSorter` joins exp34. exp41 (10 seeds): after an LFSR → CSPRNG → LFSR switch the
+worst 50-slot coverage is 0.04 (split CP), 0.66 (ACI), 0.80 (DtACI), 0.83 (SAOCP-style);
+a frozen batch-CRC `λ̂` misses its target on every seed after an LFSR → Markov switch
+(0.74 vs α = 0.5) where CDT re-targets (0.52); naive calibration under self-blanking
+believes a 0.42 loss when the truth is 0.08 and doubles its tones, look-through-only
+calibration is unbiased. exp34: the classical MHT matches or beats the GAT sorter on the
+close-fingerprint decoy (0.99 vs 0.96); DBSCAN merges that decoy (purity 0.51).
 
 **Housekeeping.** `fhew.rl` lazy export of a non-existent `replicator_nash` fixed;
 `scripts/run_all.py` registers exp22–27 and exp41; exp35 panel A flags vacuous bounds;

@@ -181,6 +181,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp25_runtime` | paper §V-F | Per-slot compute time of the bank, predictor, conformal set and switch tracker (per-expert breakdown, `M` = 16 and 64) |
 | `exp26_evasion` | thesis §13 (new) | **Closed-loop jammer evasion**: fraction of hops denied, emitter oblivious vs reactive, per family and sensor; the evasion dividend and the game curve (denial & `kappa` vs aggressiveness) |
 | `exp27_deception` | thesis §13 (new) | **Counter-reconnaissance deception**: induced false-ID vs decoy persistence (`H_0` vs no-`H_0`), and tones/denial vs number of coherent decoys in the closed loop |
+| `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game and the CSPRNG value |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -742,6 +743,41 @@ python -m experiments.exp36_scaling             # M = 16 / 64 / 128
 python -m experiments.exp37_headline_statistics # paired tests + Holm on every headline
 python -m experiments.exp38_sensitivity         # alpha, gamma, Fixed-Share share, H_0 prior
 python -m scripts.grounding_table               # regenerate the provenance table
+```
+
+## Online calibrators, batch vs online risk control, and look-through (`exp41`)
+
+The spec names baselines for both online calibrators; `fhew/online_conformal.py`
+implements them behind one interface and `exp41` compares them (10 seeds, `M = 16`,
+strong sensor, every calibrator fed the *same* predictive trace and the same clean
+observed labels).
+
+- **Set calibrators under shift (target 90 %).** On a stationary Markov hopper every
+  calibrated rule lands near target (ACI 0.91, DtACI 0.92, SAOCP-style 0.89; split CP
+  0.95) with ~10 channels per set, and the uncalibrated plug-in set over-covers (0.96)
+  with ~13. Across a hard LFSR → CSPRNG → LFSR switch, **split conformal collapses**
+  (worst 50-slot coverage 0.04: it froze an LFSR-sized threshold), plain ACI dips to
+  0.66, and the strongly adaptive rules hold **0.80 (DtACI) / 0.83 (SAOCP-style)** at
+  the same mean set size. Selectable in the jammer via
+  `OTSJammer(plan="conformal", set_calibrator="dtaci"|"saocp")`.
+- **Online CDT vs batch CRC on `λ` (target `α = 0.5`).** Batch conformal risk control
+  freezes `λ̂` from the first 100 clean labels. On a stationary Markov hopper it is
+  valid but conservative (loss 0.33 with 3.8 tones, because its window includes the
+  predictor's learning phase) while CDT sits on target (0.50) with 2.1 tones. After an
+  LFSR → Markov switch the frozen `λ̂ = 0` misses on every seed (0.74) while CDT
+  re-targets (0.52); after Markov → LFSR both are fine on loss but CRC keeps 3.1 tones
+  where CDT drops to 1.1.
+- **Look-through (self-blanking).** A jammer cannot hear the channels it jams, so a
+  clean label is censored exactly when the jam was on target. Calibrating on every
+  clean slot (naive) makes CDT *believe* a loss of 0.42 on an LFSR whose true loss is
+  0.08, and it doubles its spend (2.1 tones vs 1.0 unblanked); calibrating only on
+  silent look-through slots (1 in 5) is unbiased (believed 0.10) and spends 1.2.
+  Telling the predictor which channels were blanked (`Observation.blanked`) matters
+  too: a blanking-unaware predictor spends 2.7. On a Markov hopper the budget binds
+  either way, but the naive belief is still badly biased (0.87 vs a true 0.57).
+
+```bash
+python -m experiments.exp41_online_conformal          # ~4 min
 ```
 
 ## Package layout
