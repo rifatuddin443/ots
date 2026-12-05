@@ -957,6 +957,52 @@ characterisation. A deterministic family would drive `D → ∞` and the bound t
 few hops, which is why the finite-KL Markov source is used to expose a non-trivial
 floor.
 
+### 5.21 Online calibrators, batch vs online risk control, look-through — `exp41_online_conformal.png`
+
+![exp41_online_conformal.png](figures/exp41_online_conformal.png)
+
+*M = 16, strong sensor (0.95, 0.01), 10 seeds; every calibrator is fed the same
+predictive trace and the same clean observed labels (information parity).*
+`fhew/online_conformal.py` puts five set calibrators behind one interface: the
+uncalibrated plug-in APS set, split conformal (threshold frozen from the first 50
+clean labels), ACI (Section 5.19), DtACI (Gibbs & Candès 2024: experts with
+`γ_k = 0.001 · 2^k` mixed by exponential weights on the pinball loss) and an
+SAOCP-style rule (SF-OGD experts on a geometric cover of lifetimes, mixed by a
+follow-the-leading-history meta-learner; a simplification of the published CBCE
+meta, stated as such). The APS score of a label is the predictive mass ranked
+strictly before it.
+
+**Panel A — set calibrators under shift (target 0.90, `T = 600`).** On a
+stationary Markov hopper every calibrated rule lands near target (ACI 0.91, DtACI
+0.92, SAOCP-style 0.89, split CP 0.95) and the plug-in set over-covers (0.96).
+Across a hard LFSR → CSPRNG → LFSR switch the **worst 50-slot coverage** separates
+them: split CP 0.04 (it froze an LFSR-sized threshold), ACI 0.66, DtACI 0.80,
+SAOCP-style 0.83, at comparable mean set size.
+
+**Panel B — online CDT vs frozen batch CRC on `λ` (target `α = 0.5`).** Batch
+conformal risk control picks `λ̂ = min{λ : n/(n+1)·R̂(λ) + B/(n+1) ≤ α}` from the
+first 100 clean labels and freezes it. Stationary Markov: CRC 0.33 loss with 3.8
+tones (conservative: its window includes the predictor's learning phase), CDT 0.50
+with 2.1. LFSR → Markov: the frozen `λ̂ = 0` misses (0.74) while CDT re-targets
+(0.52). Markov → LFSR: both meet the target, but CRC keeps 3.1 tones where CDT
+drops to 1.1.
+
+**Panel C — look-through self-blanking.** A jammer cannot hear the channels it
+jams (`blank_jammed`), so a clean label is censored exactly when the jam was on
+target. Calibrating on every clean slot makes CDT believe a loss of 0.42 on an LFSR
+whose true loss is 0.08, and it spends 2.1 tones; calibrating only on silent
+look-through slots (one in five) is unbiased (believed 0.10) and spends 1.2. The
+predictor must also be told which channels were blanked (`Observation.blanked`,
+which makes their emission term uninformative): a blanking-unaware predictor reads
+the gaps as misses and spends 2.7.
+
+**Why.** Split CP and batch CRC are exchangeability methods: valid on a stationary
+stream and wrong after a switch, by construction. ACI's single step size trades
+reaction speed for set stability; DtACI and SAOCP-style rules run many step sizes or
+lifetimes at once and weight them by recent loss, so they recover faster from a
+shift. Look-through is the information-parity point applied to the jammer's own
+action: the label it calibrates on must not be selected by whether it hit.
+
 ---
 
 ## 6. Discussion of observed behaviour

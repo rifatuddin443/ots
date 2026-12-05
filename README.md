@@ -760,6 +760,8 @@ implements them behind one interface and `exp41` compares them (10 seeds, `M = 1
 strong sensor, every calibrator fed the *same* predictive trace and the same clean
 observed labels).
 
+Figure and method details: `docs/methodology_and_results.md` §5.21.
+
 - **Set calibrators under shift (target 90 %).** On a stationary Markov hopper every
   calibrated rule lands near target (ACI 0.91, DtACI 0.92, SAOCP-style 0.89; split CP
   0.95) with ~10 channels per set, and the uncalibrated plug-in set over-covers (0.96)
