@@ -71,6 +71,22 @@ held-out set: alone, the networks score 0.19 on `lagged_fib` and 0.07 on
 `quadratic_cg_trunc` — the earlier "1.00 zero-shot on held-out quadratic-CG" measured
 memorisation of a pretraining `lookup_table` instance and is withdrawn.
 
+**LCG-degenerate quadratic instances (`fhew/generators.py`).** The per-instance draw
+allowed `a = 0` and `a = m/2`; since `x(x-1)` is always even, `2a = 0 (mod m)` makes
+`a x^2 = a x` for every `x`, so the "quadratic" generator was literally an LCG — a
+quarter of the `M = 16` instances. exp37 scored the bank's correct "lcg" answer on two of
+them as an out-of-bank false identification (0.017). `full_period_params` now excludes
+those `a` (`is_affine`, tested). Reruns: exp37 paper-setting out-of-bank hard false-ID
+0.000 vs 0.225 for the pairwise SPRT; exp22 bank 0.015 vs SPRT 0.25–0.28 (the residual
+bank errors are 4 of 100 genuine quadratic cycles whose first five hops fit an LFSR or
+LCG, so the MSPRT stops early — reported, not hidden); exp14 bank-only typical-sensor
+quadratic-CG 0.53; exp36 quadratic-CG at `M = 128` 0.85; exp38 Fixed-Share recovery
+0.34. exp20's conformal table was also stale (2026-11-10): the held-out `lagged_fib` /
+`quadratic_cg` sets are now ~1 channel at coverage 1.00 (were 7.8 / 12.6 tones), and the
+paper's denial paragraph (exp24) and identification-baselines table (exp22) are
+updated. The paper's `extra_*` data (2026-11-10, fixed 16-cycle quadratic generator)
+are regenerated.
+
 **Spec baselines (`fhew/online_conformal.py`, exp41, `fhew/sorter.py`).** DtACI,
 a SAOCP-style strongly adaptive calibrator (simplified meta-learner, documented), split
 conformal and the plug-in APS set behind one interface; batch conformal risk control
