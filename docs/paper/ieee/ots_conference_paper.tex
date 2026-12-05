@@ -573,12 +573,12 @@ $0.9$) and a hop counts as denied when its true channel is funded, scored on
 every slot and not only the clean ones. With the budget unconstrained the
 denied fraction is $0.90$--$1.00$ for every generator on all three sensors,
 so the guarantee transfers; what differs is the price. On the typical sensor
-an LFSR or LCG is denied at $1.00$ with one tone (the set asks for $1.2$), the
-held-out lagged-Fibonacci and sine map need $2.4$ and $5.6$, and the Markov
+an LFSR or LCG is denied at $1.00$ with one tone (the set asks for $1.6$), the
+held-out lagged-Fibonacci and sine map need $2.8$ and $6.5$, and the Markov
 hopper and CSPRNG need $14$ of $16$ channels: the system reporting that only
 barrage works. A fixed top-3 shortlist denies every LFSR hop but only $0.35$
-(Markov) and $0.18$ (CSPRNG). The price rises as the sensor degrades: on the
-contested sensor the lagged-Fibonacci set grows to $9.7$ tones, and four tones
+(Markov) and $0.19$ (CSPRNG). The price rises as the sensor degrades: on the
+contested sensor the lagged-Fibonacci set grows to $12.0$ tones, and four tones
 deny only $0.64$ of its hops.
 
 \begin{figure}[t]
