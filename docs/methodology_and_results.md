@@ -694,7 +694,7 @@ algorithms the *identification* bank has no family for (`lagged_fib`,
 | logistic | 0.56 | 0.52 | 0.56 | 0.05 | |
 | markov | 0.35 | 0.35 | 0.35 | 0.10 | 0.21 / 0.19 / 0.19 |
 | **`lagged_fib`** (new) | **1.00** | 0.84 | 0.35 | 0.20 | **0.90** / 0.34 / 0.37 |
-| **`quadratic_cg`** (new) | **1.00** | 0.94 | 1.00 | 0.02 | **1.00** / 0.53 / 0.64 |
+| **`quadratic_cg`** (new) | **1.00** | 0.94 | 1.00 | 0.02 | **1.00** / 0.54 / 0.53 |
 | **`sine_map`** (new) | 0.44 | 0.47 | 0.44 | 0.05 | 0.36 / 0.27 / 0.36 |
 | **`quadratic_cg_trunc`** (new, hidden state) | 0.08 | 0.06 | 0.07 | 0.07 | 0.07 / 0.05 / 0.06 |
 | csprng | 0.07 | 0.07 | 0.07 | 0.07 | 0.05 / 0.05 / 0.04 |
@@ -707,7 +707,7 @@ from: the universal experts alone reach 0.84 under the near-perfect sensor but o
 bank's **rule-search** expert, whose affine-recurrence family (order ≤ 3) contains
 the lag-2 Fibonacci rule as one instance. `quadratic_cg` is inside rule search's
 quadratic family too, and with coefficients drawn per instance it is a fixed
-permutation cycle the bank's Markov expert also learns (0.998). `sine_map` sits
+permutation cycle the bank's Markov expert also learns (0.996). `sine_map` sits
 near 0.44 for every method. The hidden-state `quadratic_cg_trunc` stays at chance
 for every method, exactly like the keyed CSPRNG. So "the system still predicts a
 new algorithm" holds for **a new rule inside a family the prediction bank searches,
@@ -719,7 +719,7 @@ fixed 16-cycle for every instance; both are corrected.)
 **Robustness to sensor loss (right panel).** Sweeping `P_d` from 1.0 to 0.7 with no
 false alarms, `proposed` holds 1.00 on `lagged_fib` and `quadratic_cg`, while the
 bank-only predictor stays at 0.34–0.40 on `lagged_fib` (its first-order Markov
-expert cannot represent an order-2 rule) and falls from 1.00 to 0.77 on
+expert cannot represent an order-2 rule) and falls from 1.00 to 0.67 on
 `quadratic_cg`.
 
 **Why.** Fixed-Share weights experts by *recent* predictive skill with a

@@ -207,7 +207,7 @@ the exp6/exp7 protocols with the same seeds.
   Attribution: the training-free universal experts alone give 0.84 / 0.34; the rest
   comes from the prediction bank's rule-search expert, whose affine-recurrence family
   contains the lag-2 Fibonacci rule. `quadratic_cg` is predicted by every bank
-  (1.00 / 0.998), `sine_map` sits near 0.44 for every method, and the hidden-state
+  (1.00 / 0.996), `sine_map` sits near 0.44 for every method, and the hidden-state
   `quadratic_cg_trunc` stays at chance for all of them — the "new algorithm" result
   holds for new rules inside a searched family, not for hidden-state generators.
 
@@ -553,7 +553,7 @@ numpy + scipy alone. All are opt-in experiments (`--only exp30 ... exp34`).
   test pins this). Ablation: Mamba-2 has the lowest in-library log-loss (1.77 nats vs
   2.77 uniform), the GRU the lowest held-out log-loss (2.32) and is 9–17x faster per
   slot (0.06 ms). **Zero-shot the networks do not crack the held-out generators**:
-  alone they score 0.19 on `lagged_fib`, 0.07 on `quadratic_cg_trunc` (chance) and
+  alone they score 0.19 on `lagged_fib`, 0.06 on `quadratic_cg_trunc` (chance) and
   0.39 on `sine_map`. In the light mixture the closed-loop duel and PSRO use, adding
   the network cuts log-loss by up to 1.3 nats/slot (arithmetic, logistic, sine map)
   and lifts top-1 modestly (logistic 0.39 -> 0.45, LFSR 0.80 -> 0.84); in the full
