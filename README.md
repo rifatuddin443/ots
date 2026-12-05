@@ -84,9 +84,11 @@ for obs in stream:                            # the lossy sensor stream, slot by
     kappa = predictor.predictability()        # 0 = unpredictable, 1 = pinned down
 ```
 
-This keeps predicting even for a generator no expert was built for (e.g.
-`lagged_fib`, `quadratic_cg`, `sine_map`); against a keyed CSPRNG it correctly
-falls back to chance. It never sees the true channel — only `Observation`s.
+This keeps predicting for generators the identification bank has no family for
+when their rule falls inside a family the prediction bank *searches* (e.g.
+`lagged_fib`, an affine order-2 recurrence; `quadratic_cg`) or is simple enough for
+in-context statistics; a hidden-state generator (`quadratic_cg_trunc`) and a keyed
+CSPRNG stay at chance. It never sees the true channel — only `Observation`s.
 
 ## Reproduce the paper figures
 
@@ -198,10 +200,15 @@ the exp6/exp7 protocols with the same seeds.
 
 - Known generators (LFSR/weak-seed/LCG) are predicted at **100% top-1**; a keyed
   CSPRNG collapses to chance (~1/16), the predictability boundary.
-- On **`lagged_fib`**, a new order-2 generator the bank has **no expert for**, the
-  universal predictor reaches **0.88 top-1** vs **0.42** for an identification-only
-  bank — more than double — and stays far above it across the whole `P_d` sweep.
-  This is the "if a new algorithm is used, still predict the next channel" result.
+- On **`lagged_fib`**, an order-2 generator the *identification* bank has no family
+  for, the predictor reaches **1.00 top-1** vs **0.35** for the identification-only
+  bank (30 seeds), and 0.90 vs 0.37 under a typical sensor (P_d 0.8, P_fa 0.02).
+  Attribution: the training-free universal experts alone give 0.84 / 0.34; the rest
+  comes from the prediction bank's rule-search expert, whose affine-recurrence family
+  contains the lag-2 Fibonacci rule. `quadratic_cg` is predicted by every bank
+  (1.00 / 0.998), `sine_map` sits near 0.44 for every method, and the hidden-state
+  `quadratic_cg_trunc` stays at chance for all of them — the "new algorithm" result
+  holds for new rules inside a searched family, not for hidden-state generators.
 
 ### Structured sequence types (`exp19`)
 
@@ -577,11 +584,16 @@ numpy + scipy alone. All are opt-in experiments (`--only exp30 ... exp34`).
   crossing and decoy emitters with bearing / power / RF-fingerprint detections, runs
   constant-velocity Kalman tracks, and associates detections with a graph-attention
   network over normalised innovations (baselines: tracker-only, hand-weighted
-  tracker, static clustering). It sorts interleaved, crossing and towed-decoy scenes
-  at purity / completeness **1.00 / 1.00** with ~0 identity swaps (0.98 / 0.97 for a
-  decoy with a 2-sigma fingerprint gap; breaks below ~1 sigma at 2 degrees), and closes
-  the `exp27` failure: hard false-ID of the real CSPRNG under an LFSR decoy drops from
-  0.75–1.00 (unsorted, persistence >= 0.7) to **0.00**.
+  tracker, Ward and DBSCAN clustering, and a classical track-oriented MHT). On
+  interleaved, crossing and towed-decoy scenes the GAT sorter and the MHT both reach
+  purity / completeness **1.00 / 1.00** with ~0 identity swaps. On the hard case — a
+  decoy with a 2-sigma fingerprint gap — the **MHT is at least as good as the GAT**
+  (0.99 / 0.99 vs 0.96 / 0.96, 2.6 vs 4.7 swaps) and degrades more gracefully as the
+  fingerprints converge, so the learned sorter is not where the gain comes from; DBSCAN
+  keeps completeness 1.00 but merges that decoy into the real emitter (purity 0.51).
+  Sorting closes the `exp27` failure: hard false-ID of the real CSPRNG under an LFSR
+  decoy drops from 0.77–1.00 (unsorted, persistence >= 0.7) to **0.00** with either
+  the MHT or the GAT sorter.
 
 ```bash
 python -m experiments.exp30_neural_expert      # pretrains 3 networks once (cached in results/models/)
@@ -689,9 +701,10 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
   table.
 - **Classical deinterleaver** (`MHTSorter` in `fhew/sorter.py`, `exp34`). A
   track-oriented multiple-hypothesis tracker over the same Kalman tracks, no learning:
-  it matches the GAT sorter (purity / completeness >= 0.99), degrades more gracefully
-  as decoy fingerprints converge, and on its own drives the exp27 decoy false-ID from
-  0.75–1.00 to 0.00.
+  it matches the GAT sorter on the easy scenes and beats it on the close-fingerprint
+  decoy (0.99 vs 0.96 purity / completeness), degrades more gracefully as decoy
+  fingerprints converge, and on its own drives the exp27 decoy false-ID from 0.77–1.00
+  to 0.00.
 - **Scaling to M = 64 / 128** (`exp36`, 30 seeds, load-matched false alarms). What holds:
   deterministic families are identified with accuracy 1.00 and *faster* as M grows
   (4.5 -> 2.6 hops: more bits per hop) and predicted at >= 0.99; held-out lagged-Fibonacci

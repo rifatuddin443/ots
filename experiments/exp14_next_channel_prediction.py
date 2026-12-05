@@ -5,20 +5,31 @@ not on identifying the generator. Its primary number is **top-1 next-channel
 accuracy**: the fraction of slots where the single most probable channel is the
 one the emitter actually hops to.
 
-It makes two points the identification experiments cannot:
+What it shows, with the attribution arms that keep the claim honest:
 
-1. The Fixed-Share predictor (`proposed`, carrying the zero-shot universal
-   expert) predicts the next channel for a **new algorithm the bank has no
-   expert for** — the additive `lagged_fib`, the nonlinear `quadratic_cg`, the
-   unseen chaotic `sine_map` — far above chance and far above an identification-
-   only bank, which collapses toward uniform when no hypothesis matches.
-2. On known generators it loses nothing (both reach ≈1.0), and on a keyed CSPRNG
-   both correctly fall to chance — the predictability boundary, reported.
+1. **New to the identification bank is not new to the predictor.** On the additive
+   `lagged_fib` the Fixed-Share predictor (`proposed`) reaches 1.00 top-1 vs 0.35 for
+   the identification-only bank. The arms say *why*: the training-free universal
+   experts alone (`universal`: context mixing + phase space + barrage) reach 0.84
+   under the near-perfect sensor but only 0.34 under a typical one (P_d 0.8,
+   P_fa 0.02), where `proposed` still gets 0.90 -- the gain there comes from the
+   prediction bank's generic **rule-search** expert, whose affine-recurrence family
+   contains the lag-2 Fibonacci rule as one instance. `quadratic_cg` (coefficients
+   drawn per instance) is likewise inside rule search's quadratic family, and is a
+   fixed permutation cycle the identification bank's Markov expert also learns
+   (0.998). `sine_map` sits near 0.44 for every method: no method-specific gain.
+2. **A genuinely hidden-state new generator is not predicted.**
+   `quadratic_cg_trunc` (a quadratic recurrence on a hidden register, top bits out)
+   stays at chance for every method (0.06-0.08), like the keyed CSPRNG. "Predicts a
+   new algorithm" means "a new rule inside a searched family, or one simple enough
+   for in-context statistics"; it does not extend to hidden-state generators.
+3. On known generators `proposed` loses nothing (LFSR / weak-seed / LCG at 1.00).
 
 Methods compared, all on the same lossy stream and the same sensor-aware
-likelihoods: `proposed` (Fixed-Share + universal), `id_only` (Fixed-Share over
-the identification bank, no universal fallback), online first-order `markov`,
-and the `uniform` floor (`1/M`).
+likelihoods: `proposed` (Fixed-Share over the prediction bank incl. rule search,
+seed beams and the universal experts), `universal` (the universal experts only),
+`id_only` (Fixed-Share over the identification bank, no universal fallback),
+online first-order `markov`, and the `uniform` floor (`1/M`).
 """
 
 from __future__ import annotations

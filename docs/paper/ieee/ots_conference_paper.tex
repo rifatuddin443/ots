@@ -302,7 +302,9 @@ patterns repeat within about 1--31 hops; detection rates are derived from an
 energy-detector ROC at RFUAV's time-bandwidth products, and the remaining
 reconnaissance ranges are marked as assumed. Table~\ref{tab:gens} lists the generator library.
 Three ``held-out'' families (lagged Fibonacci, quadratic congruential, sine map)
-have \emph{no} dedicated expert and test prediction generalisation; a keyed
+have \emph{no} dedicated identification expert and test prediction
+generalisation (the first two fall inside the prediction bank's generic
+rule-search families, so they test that search, not in-context learning alone); a keyed
 SHA-256 CSPRNG is the unpredictable control. We sweep four sensor operating
 points: Perfect $(1.0,0)$, Strong $(0.95,0.01)$, Typical $(0.8,0.02)$ and
 Contested $(0.6,0.05)$. Identification uses MSPRT with $\delta=0.05$. We report
@@ -477,9 +479,13 @@ mismatch band.}
 Fig.~\ref{fig:results} collects the headline prediction results.
 Panel~(b) is the central claim: on the held-out lagged-Fibonacci generator the
 proposed predictor reaches $1.00$ steady-state top-1 while an
-identification-only bank manages $0.38$, because the universal context-mixing
-expert recovers the order-2 rule that no bank expert can represent. On a keyed
-CSPRNG both correctly fall to chance. Table~\ref{tab:predict} gives the
+identification-only bank manages $0.38$. An attribution arm (the universal
+experts alone) reaches $0.84$ on the strong sensor but only $0.34$ on the typical
+one, where the proposed predictor keeps $0.90$: under realistic loss the gain comes
+from the prediction bank's generic rule-search expert, whose affine-recurrence
+family contains the lag-2 Fibonacci rule as one instance. A hidden-state quadratic
+generator (state on a larger register, top bits out) stays at chance for every
+method, as does a keyed CSPRNG. Table~\ref{tab:predict} gives the
 operating-point numbers; the advantage holds on the typical and contested
 sensors.
 
@@ -674,9 +680,11 @@ an explicit generative $H_0$ is this asymmetry, not raw accuracy.
 
 \emph{A limited bank does not limit prediction as much.} Any bank is finite, and
 an adversary can pick a generator outside it. Because the Fixed-Share mixture
-weights experts by recent skill, the training-free universal expert takes over
-within a few slots; the lagged-Fibonacci result ($1.00$ vs $0.38$) is the clear
-case. Where a source is only statistically structured (sine map, Markov), the
+weights experts by recent skill, whichever expert recovers the rule---generic
+rule search, or the training-free universal expert in-context---takes over within
+a few slots; the lagged-Fibonacci result ($1.00$ vs $0.38$) is the clear case, and
+it holds for new rules inside a searched family, not for generators with hidden
+state. Where a source is only statistically structured (sine map, Markov), the
 mixture does no better than its best statistical learner---the honest limit.
 
 \emph{Limitations.} All results are simulated with a slot-synchronous, i.i.d.\

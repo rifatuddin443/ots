@@ -673,51 +673,60 @@ Everything else is ≥ 0.92 with hard false-ID at the noise floor.
 
 ![exp14_next_channel_prediction.png](figures/exp14_next_channel_prediction.png)
 
-*12 seeds, `T = 120`, `P_d = 0.95`, `P_fa = 0.0`; steady-state top-1 = accuracy
-over the final 40 slots. Methods: `proposed` (Fixed-Share + universal predictor),
-`id_only` (Fixed-Share over the identification bank, no universal fallback),
-online first-order `markov`, and the `uniform` floor (`1/M = 0.062`).*
+*30 seeds, `T = 120`, `P_d = 0.95`, `P_fa = 0.0`; steady-state top-1 = accuracy
+over the final 40 slots. Methods: `proposed` (Fixed-Share over the prediction bank:
+identification experts + rule search + seed beams + the universal experts),
+`universal` (the training-free universal experts alone: context mixing, phase space,
+barrage — an attribution arm), `id_only` (Fixed-Share over the identification bank,
+no universal fallback), online first-order `markov`, and the `uniform` floor
+(`1/M = 0.062`). A second block repeats the new algorithms under a typical sensor
+(`P_d = 0.8`, `P_fa = 0.02`, 10 seeds).*
 
-This is the headline experiment: the metric is **top-1 next-channel accuracy**,
-and the generator set includes three **new algorithms the bank has no expert
-for** (`lagged_fib`, `quadratic_cg`, `sine_map`).
+The metric is **top-1 next-channel accuracy**, and the generator set includes four
+algorithms the *identification* bank has no family for (`lagged_fib`,
+`quadratic_cg`, `sine_map` and the hidden-state `quadratic_cg_trunc`).
 
-| generator | proposed | bank only | online Markov | uniform |
-| --- | --- | --- | --- | --- |
-| lfsr | **1.00** | 1.00 | 0.04 | 0.06 |
-| weak-seed | **1.00** | 1.00 | 0.07 | 0.06 |
-| lcg | **1.00** | 1.00 | 0.07 | 0.06 |
-| logistic | 0.54 | 0.54 | 0.06 | 0.06 |
-| markov | 0.38 | 0.37 | 0.10 | 0.06 |
-| **`lagged_fib`** (new) | **0.88** | 0.42 | 0.26 | 0.06 |
-| **`quadratic_cg`** (new) | **0.95** | 0.99 | 0.03 | 0.06 |
-| **`sine_map`** (new) | **0.43** | 0.44 | 0.05 | 0.06 |
-| csprng | 0.07 | 0.05 | 0.06 | 0.06 |
+| generator | proposed | universal only | bank only | online Markov | proposed / universal / bank, typical sensor |
+| --- | --- | --- | --- | --- | --- |
+| lfsr | **1.00** | 0.62 | 1.00 | 0.07 | 1.00 / 0.24 / 1.00 |
+| weak-seed | **1.00** | 0.07 | 1.00 | 0.06 | |
+| lcg | **1.00** | 0.07 | 1.00 | 0.07 | |
+| logistic | 0.56 | 0.52 | 0.56 | 0.05 | |
+| markov | 0.35 | 0.35 | 0.35 | 0.10 | 0.21 / 0.19 / 0.19 |
+| **`lagged_fib`** (new) | **1.00** | 0.84 | 0.35 | 0.20 | **0.90** / 0.34 / 0.37 |
+| **`quadratic_cg`** (new) | **1.00** | 0.94 | 1.00 | 0.02 | **1.00** / 0.53 / 0.64 |
+| **`sine_map`** (new) | 0.44 | 0.47 | 0.44 | 0.05 | 0.36 / 0.27 / 0.36 |
+| **`quadratic_cg_trunc`** (new, hidden state) | 0.08 | 0.06 | 0.07 | 0.07 | 0.07 / 0.05 / 0.06 |
+| csprng | 0.07 | 0.07 | 0.07 | 0.07 | 0.05 / 0.05 / 0.04 |
 
-**The central result.** On `lagged_fib` — a new generator whose next channel
-depends on the last *two* channels — the proposed predictor reaches **0.88**
-top-1 while the identification-only bank manages **0.42**: the universal
-variable-order predictor more than **doubles** next-channel accuracy on an
-algorithm nothing in the bank targets. On the known families prediction is
-essentially perfect (1.00), and on a keyed CSPRNG it correctly collapses to
-chance (0.07 ≈ 1/16) — the predictability boundary. `quadratic_cg` is predicted
-well by *both* (its order-1 full-cycle is caught by the bank's Markov expert too),
-and `sine_map` (chaotic) is predicted ~7× above chance by both.
+**What the result is — and is not.** On `lagged_fib` the proposed predictor reaches
+**1.00** top-1 where the identification-only bank manages **0.35**, and it holds
+0.90 vs 0.37 under the typical sensor. The attribution arm says where that comes
+from: the universal experts alone reach 0.84 under the near-perfect sensor but only
+0.34 under the typical one, so under realistic loss the gain is the prediction
+bank's **rule-search** expert, whose affine-recurrence family (order ≤ 3) contains
+the lag-2 Fibonacci rule as one instance. `quadratic_cg` is inside rule search's
+quadratic family too, and with coefficients drawn per instance it is a fixed
+permutation cycle the bank's Markov expert also learns (0.998). `sine_map` sits
+near 0.44 for every method. The hidden-state `quadratic_cg_trunc` stays at chance
+for every method, exactly like the keyed CSPRNG. So "the system still predicts a
+new algorithm" holds for **a new rule inside a family the prediction bank searches,
+or one simple enough for in-context statistics**; it does not extend to generators
+with hidden state. (An earlier version of this section credited the universal
+predictor alone with "more than doubling" accuracy, and its `quadratic_cg` was one
+fixed 16-cycle for every instance; both are corrected.)
 
-**Robustness to sensor loss (right panel).** Sweeping `P_d` from 1.0 to 0.7, the
-proposed predictor degrades gracefully on `lagged_fib` (0.96 → 0.40) and stays
-far above the bank-only predictor at every operating point, which is flat at
-~0.34–0.40 because its first-order Markov expert structurally *cannot* represent
-an order-2 rule. The gap is the measured value of the universal predictor.
+**Robustness to sensor loss (right panel).** Sweeping `P_d` from 1.0 to 0.7 with no
+false alarms, `proposed` holds 1.00 on `lagged_fib` and `quadratic_cg`, while the
+bank-only predictor stays at 0.34–0.40 on `lagged_fib` (its first-order Markov
+expert cannot represent an order-2 rule) and falls from 1.00 to 0.77 on
+`quadratic_cg`.
 
 **Why.** Fixed-Share weights experts by *recent* predictive skill with a
-share-floor, so the universal context-mixing expert — which recovers an order-`k`
-rule in-context — takes over within a few slots once it starts predicting better
-than the (wrong) identification experts and the uniform floor. The bank-only
-predictor has no expert that can model a higher-order or unseen rule, so its best
-available model is the first-order Markov expert (or `H_0`), capping it well below
-the universal predictor. This is the concrete content of "the bank is limited, but
-the system still predicts the next channel."
+share-floor, so whichever expert recovers the rule — rule search once it has a few
+clean hops, the context-mixing expert in-context — takes over within a few slots.
+The bank-only predictor has no expert that can model a higher-order rule, so its
+best available model is the first-order Markov expert (or `H_0`).
 
 ### 5.15 Regime-switch recovery — `exp15_regime_switch.png`
 

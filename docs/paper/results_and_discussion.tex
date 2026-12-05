@@ -227,9 +227,11 @@ CSPRNG both predictors fall to chance (0.07), which is the correct answer.
 
 The held-out families test whether prediction outlives a limited bank. On
 lagged-Fibonacci, whose next channel depends on the previous two, the Fixed-Share
-predictor with the training-free universal expert reaches 0.88 top-1, against
-0.42 for the identification-only mixture. The bank's best available model is
-first-order and cannot represent the rule. Across a $P_d$ sweep from 1.0 to 0.7
+predictor reaches 0.88 top-1, against 0.42 for the identification-only mixture.
+The bank's best available model is first-order and cannot represent the rule; the
+gain under lossy sensing comes mostly from the generic rule-search expert, whose
+affine-recurrence family contains the lag-2 rule (the universal experts alone reach
+0.34 on the typical sensor). Across a $P_d$ sweep from 1.0 to 0.7
 the proposed predictor falls from 0.96 to 0.40. The bank-only predictor is
 flat at 0.34--0.40, so the gap is large at high $P_d$ and closes by
 $P_d=0.7$.\stale{} The quadratic congruential generator is
@@ -405,9 +407,10 @@ or barrage tactics (Sec.~\ref{sec:res-alloc}).
 \emph{A limited bank does not limit prediction as much.} Any bank of experts
 is finite, and an adversary can always choose a generator outside it. The
 Fixed-Share mixture weights experts by recent predictive skill, so when no
-identification expert fits, the training-free universal expert takes the
-weight within a few slots. The lagged-Fibonacci result (0.88 against 0.42) is
-the clearest case. The sine-map and Markov rows show the limit: if a source's
+identification expert fits, whichever expert recovers the rule---generic rule
+search or the training-free universal expert---takes the weight within a few
+slots. The lagged-Fibonacci result (0.88 against 0.42) is the clearest case; a
+generator with hidden state stays at chance for every method. The sine-map and Markov rows show the limit: if a source's
 structure is only statistical, the mixture can do no better than its best
 statistical learner. Program search over structured rules narrows the gap
 further (Table~\ref{tab:structured}), at a cost: a period-$P$ table cannot be

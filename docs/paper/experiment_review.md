@@ -49,7 +49,7 @@ detection-level sensor (`P_d`, `P_fa`), fixed seeds, and figures re-rendered fro
 | Exp | Question | Protocol | Key result |
 | --- | --- | --- | --- |
 | **exp8** bank next-hop | How good is the identification bank's own next-hop distribution? | Full window, `P_d=0.85`, `P_fa=0.02`, 30 seeds | Log-loss 0.07–0.09 / top-1 0.97–0.98 on deterministic families; CSPRNG 0.06 |
-| **exp14** prediction incl. new algorithms | Can it predict generators it has no expert for? | Proposed (Fixed-Share + universal) vs bank-only vs Markov vs uniform, `P_d=0.95`, `P_fa=0`, 12 seeds, + `P_d` sweep | `lagged_fib` 0.88 vs 0.42; known families 1.00; CSPRNG 0.07 — **stale**, near-perfect sensor only |
+| **exp14** prediction incl. new algorithms | Can it predict generators it has no expert for? | Proposed vs universal-experts-only (attribution) vs bank-only vs Markov vs uniform, `P_d=0.95`, `P_fa=0`, 30 seeds, + typical-sensor block + `P_d` sweep | `lagged_fib` 1.00 vs 0.35 (typical sensor 0.90 vs 0.37; universal alone 0.84 / 0.34, so rule search carries it under loss); hidden-state `quadratic_cg_trunc` at chance for every method; known families 1.00; CSPRNG 0.07 (2026-12-05 rerun) |
 | **exp19** sequence coverage | Every structured sequence type, and secrets far outside recce | Before/after structured experts, two sensors, 8 seeds | All structured types 0.84–1.00 clean, 0.71–1.00 lossy; LFSR-16 lossy 0.12; CSPRNG at chance. Only committed JSON |
 
 ### F. Non-stationary adversary
