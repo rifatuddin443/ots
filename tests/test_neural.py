@@ -146,3 +146,21 @@ def test_quadratic_cg_params_vary_and_truncated_variant_is_not_order_one():
     for a, b in zip(seq[:-1], seq[1:]):
         nxt.setdefault(int(a), set()).add(int(b))
     assert max(len(v) for v in nxt.values()) > 3
+
+
+def test_quadratic_cg_never_draws_an_affine_lcg_instance():
+    # a with 2a = 0 (mod m) makes a x^2 = a x (mod m): the "quadratic" map is an LCG
+    # (a = 0, or a = m/2 since x(x-1) is even), so it is excluded from random draws.
+    import numpy as np
+    from fhew.generators import QuadraticCongruentialGenerator as Q
+    for m in (8, 16, 64, 128, 4096):
+        rng = np.random.default_rng(1)
+        for _ in range(200):
+            a, b, c = Q.full_period_params(m, rng)
+            assert not Q.is_affine(a, m)
+            assert Q._period(a, b, c, m) == m
+    # the excluded case really is affine: x^2 * m/2 = x * m/2 (mod m) for every x
+    m = 16
+    assert Q.is_affine(0, m) and Q.is_affine(m // 2, m)
+    assert all((m // 2) * x * x % m == (m // 2) * x % m for x in range(m))
+    assert not Q.is_affine(2, m)

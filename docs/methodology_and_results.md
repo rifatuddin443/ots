@@ -869,10 +869,15 @@ guess and a fixed `top-k` shortlist, neither of which carries a guarantee. This
 experiment replaces the shortlist with a **conformal prediction set** `S_t`: the
 smallest top-ranked set whose predictive mass reaches an online-calibrated level
 `1 − α_t`, with `α_t` updated by Adaptive Conformal Inference
-`α_{t+1} = clip(α_t + γ(α − err_t), 0, 1)`. The calibration signal `err_t` is the
-*erasure feedback* a passive node actually receives — it is applied only on clean
-slots — so coverage is guaranteed over the clean sub-stream without assuming the
-exchangeability a frequency-hopping stream violates.
+`α_{t+1} = min(α_t + γ(α − err_t), 1)` — clipped from above only; at `α_t ≤ 0` the
+set is the whole plan, which cannot miss, so `α_t` stays in `[−γ, 1]` and
+Proposition 1's bound holds exactly (clipping at 0 as well, as an earlier version
+did, under-penalises a miss at small `α_t`). The calibration signal `err_t` is the
+*erasure feedback* a passive node actually receives: it is applied only on clean
+slots, and scored against the **observed** next-hop label (the single detection),
+not the true hop the node never sees — so coverage is guaranteed over the clean
+sub-stream without assuming the exchangeability a frequency-hopping stream
+violates, and without any information-parity leak.
 
 | generator | conformal coverage | mean set size (tones) | κ | fixed top-3 coverage |
 | --- | --- | --- | --- | --- |

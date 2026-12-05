@@ -749,7 +749,11 @@ class QuadraticCongruentialGenerator(Generator):
 
     The coefficients are drawn at random per instance (unless given) from the
     full-period set -- for a power-of-two modulus ``a`` even, ``b = a + 1 (mod 4)``, ``c``
-    odd (Knuth, TAOCP 2, 3.2.2 ex. 8); otherwise by rejection on the period. (An earlier
+    odd (Knuth, TAOCP 2, 3.2.2 ex. 8); otherwise by rejection on the period -- minus the
+    ``a`` with ``2 a = 0 (mod m)``, for which the map is an LCG (:meth:`is_affine`). (An
+    earlier version also drew ``a = 0`` and ``a = m / 2``, so about one instance in eight
+    at ``M = 16`` was literally an LCG and the bank's "lcg" answer on it was scored as a
+    false identification. An earlier
     version fixed ``a, b, c = 14, 15, 5``, so every instance was the *same* 16-cycle up
     to phase -- a single period-16 lookup table, i.e. a member of the ``lookup_table``
     family the neural expert is pretrained on, which made it no test of a held-out
@@ -774,16 +778,35 @@ class QuadraticCongruentialGenerator(Generator):
                 return k
         return m + 1                      # not a pure cycle through 0
 
+    @staticmethod
+    def is_affine(a: int, m: int) -> bool:
+        """Whether ``a x^2 (mod m)`` is affine in ``x``, i.e. the map is really an LCG.
+
+        ``a x^2 - a x = a x (x - 1)`` and the values of ``x (x - 1)`` have gcd 2, so
+        ``a x^2 = a x (mod m)`` for every ``x`` exactly when ``2 a = 0 (mod m)``; the
+        recurrence is then the LCG ``x <- (a + b) x + c``. (Any affine identity
+        ``a x^2 = alpha x + beta`` forces ``beta = 0`` at ``x = 0`` and ``alpha = a`` at
+        ``x = 1``, so this is the only case.)
+        """
+        return (2 * int(a)) % int(m) == 0
+
     @classmethod
     def full_period_params(cls, m: int, rng: np.random.Generator) -> tuple[int, int, int]:
-        if m & (m - 1) == 0 and m >= 4:
-            a = 2 * int(rng.integers(0, m // 2))
+        """Random full-period ``(a, b, c)`` with a genuinely quadratic term.
+
+        ``a`` with ``2 a = 0 (mod m)`` is excluded: there the generator collapses to an
+        LCG (``a = 0``; or ``a = m / 2``, since ``x (x - 1)`` is always even), so such an
+        instance is a member of the ``lcg`` family, not a held-out new algorithm.
+        """
+        if m & (m - 1) == 0 and m >= 8:
+            a_set = [a for a in range(2, m, 2) if not cls.is_affine(a, m)]
+            a = a_set[int(rng.integers(0, len(a_set)))]
             b = (a + 1 + 4 * int(rng.integers(0, m // 4))) % m
             c = 2 * int(rng.integers(0, m // 2)) + 1
             return a, b, c
         for _ in range(500):
             a, b, c = (int(v) for v in rng.integers(0, m, size=3))
-            if a and cls._period(a, b, c, m) == m:
+            if not cls.is_affine(a, m) and cls._period(a, b, c, m) == m:
                 return a, b, c
         return 14 % m, 15 % m, 5 % m
 
