@@ -545,19 +545,24 @@ numpy + scipy alone. All are opt-in experiments (`--only exp30 ... exp34`).
 - **Neural next-hop expert (§3.3 / §4.2, `exp30`).** `fhew.neural` gives a GRU
   (fallback), a causal Transformer and a Mamba-2-style selective state-space model one
   stateful interface, pretrains them across the adversary library with the sensor's
-  `P_d` / `P_fa` randomised (the three "new algorithm" families held out), and enters
-  the result into the Fixed-Share mixture as **one more expert**
-  (`NeuralPredictorHypothesis`, spec kind `"neural"`; the mixture is untouched).
-  Opt in with `prediction_expert_specs(M, neural="mamba2")`. Ablation: Mamba-2 has
-  the lowest in-library log-loss (1.88 nats vs 2.77 uniform; the only one that learns
-  LFSR structure), the Transformer generalises best to the held-out families (1.56),
-  the GRU is 13x faster per slot (0.06 ms). Zero-shot, the network predicts the
-  held-out quadratic-CG at **1.00** top-1 (training-free context mixing: 0.64). In the
-  light mixture the closed-loop duel and PSRO use, adding it lifts quadratic-CG 0.80 ->
-  1.00 and arithmetic 0.87 -> 1.00 and cuts log-loss by up to 1.9 nats/slot; in the full
-  proposed mixture it changes nothing (+-0.002 nats), because rule search and the
-  seed beam already cover those families. It cannot crack an LFSR on its own (0.13
-  vs 0.99 for the algebraic expert) -- the answer to "why not just train a net?".
+  `P_d` / `P_fa` randomised, and enters the result into the Fixed-Share mixture as
+  **one more expert** (`NeuralPredictorHypothesis`, spec kind `"neural"`; the mixture
+  is untouched). Opt in with `prediction_expert_specs(M, neural="mamba2")`. The
+  held-out set is `lagged_fib`, the hidden-state `quadratic_cg_trunc` and `sine_map`,
+  and no pretraining family may contain a held-out one as a parameter instance (a
+  test pins this). Ablation: Mamba-2 has the lowest in-library log-loss (1.77 nats vs
+  2.77 uniform), the GRU the lowest held-out log-loss (2.32) and is 9–17x faster per
+  slot (0.06 ms). **Zero-shot the networks do not crack the held-out generators**:
+  alone they score 0.19 on `lagged_fib`, 0.07 on `quadratic_cg_trunc` (chance) and
+  0.39 on `sine_map`. In the light mixture the closed-loop duel and PSRO use, adding
+  the network cuts log-loss by up to 1.3 nats/slot (arithmetic, logistic, sine map)
+  and lifts top-1 modestly (logistic 0.39 -> 0.45, LFSR 0.80 -> 0.84); in the full
+  proposed mixture it changes nothing beyond 0.03 nats, because rule search and the
+  seed beam already cover those families. It cannot crack an LFSR on its own (0.18
+  vs 1.00 for the algebraic expert) -- the answer to "why not just train a net?".
+  (An earlier run reported the network predicting a held-out quadratic generator at
+  1.00; that generator was one fixed 16-cycle, i.e. a pretraining `lookup_table`
+  instance, so the number measured memorisation, not generalisation.)
 - **Exact and learned allocators (§7.3, `exp31`).** `exact_dp` solves the
   threshold-aware allocation exactly on a power grid (multiple-choice knapsack with the
   tone cap); `MLPAllocator` is the small learned head (DP imitation, then trained

@@ -66,7 +66,10 @@ arms (universal experts only; typical sensor) and the rerun re-scopes the headli
 `lagged_fib` 1.00 vs 0.35 for the identification-only bank, but the universal experts
 alone reach 0.84 (strong) / 0.34 (typical sensor) — rule search, whose affine family
 contains the lag-2 rule, carries it under loss — and the hidden-state
-`quadratic_cg_trunc` stays at chance for every method.
+`quadratic_cg_trunc` stays at chance for every method. exp30 rerun on the clean
+held-out set: alone, the networks score 0.19 on `lagged_fib` and 0.07 on
+`quadratic_cg_trunc` — the earlier "1.00 zero-shot on held-out quadratic-CG" measured
+memorisation of a pretraining `lookup_table` instance and is withdrawn.
 
 **Spec baselines (`fhew/online_conformal.py`, exp41, `fhew/sorter.py`).** DtACI,
 a SAOCP-style strongly adaptive calibrator (simplified meta-learner, documented), split
