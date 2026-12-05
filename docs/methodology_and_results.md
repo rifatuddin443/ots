@@ -762,8 +762,8 @@ flush never hurts.
 
 | predictability (nominal) | greedy knapsack | water-filling |
 | --- | --- | --- |
-| 0.0 (CSPRNG) | **0.11** | 0.00 |
-| 0.5 (Markov) | **0.21** | 0.03 |
+| 0.0 (CSPRNG) | **0.12** | 0.00 |
+| 0.5 (Markov) | **0.41** | 0.03 |
 | 1.0 (LFSR) | 0.94 | 0.96 |
 
 Spot and barrage emerge from the predictive plus the one knob `λ`: the knapsack
@@ -772,11 +772,23 @@ concentrates when the prediction is sharp and spreads when it is flat, and
 to zero effect** (it spreads every channel below `τ`). The knapsack and
 water-filling tie at the sharp end (both deny the one confident channel).
 Panel B is the second weapon: against an *uncrackable* CSPRNG the reactive /
-follower mode raises reward from 0.11 at dwell 1 (the barrage floor) to 0.75–0.82
+follower mode raises reward from 0.12 at dwell 1 (the barrage floor) to 0.76–0.82
 at dwell 5–8, **whenever the dwell exceeds the reaction latency — independent of
 κ**. "Unpredictable" is not "un-jammable." The entropy-maximising hopper at
 dwell 1 defeats both prediction and reactive jamming: that corner is the true
 predictability boundary.
+
+**Panel C — the `λ` frontier and where CDT lands on it** (budget `6`, `η = 0.15`,
+240 slots). Sweeping a *fixed* coverage target traces the loss-vs-tones frontier: on
+a peaky Markov hopper the effect forgone falls from 0.67 (`λ = 0`, one tone) to 0.38
+(`λ ≥ 0.8`, five tones). CDT lands on that frontier at its target where the target
+is feasible — `α = 0.55` realises 0.51 with 2.9 tones, `α = 0.45` realises 0.46 with
+3.6 — and where it is not (`α = 0.3`, below the 0.38 floor) it saturates (19 % of
+steps) and *reports* it, at the frontier's best point (0.39, 4.8 tones). On the
+cracked LFSR and weak-seed hoppers the loss is 0.05 at any `λ`; CDT keeps 1.1 tones,
+whereas the spend-the-budget plan (`λ = 1`) lights five tones for the same denial.
+The uncalibrated confidence-to-tones rule (`tone_rule="kappa"`) sits at one point of
+the frontier with no target attached.
 
 ### 5.17 The feasibility map — `exp17_feasibility.png`
 

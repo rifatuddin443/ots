@@ -276,7 +276,7 @@ existing `Expert` interface.
 | Fixed-Share mixture | `fhew/mixture.py` | Weights experts (bank + universal + Markov + barrage) by *recent* log-loss with a share floor `α>0`, so a dead expert recovers after a switch |
 | Regime monitor | `fhew/regime.py` | CUSUM / BOCPD / conformal-e change detector on the loss stream; on an alarm **resets the weights AND flushes the universal predictor's context** (exponential forgetting) — closing the gap where a weights-only reset left stale context mispredicting |
 | Dwell feature | `fhew/dwell.py` | Online dwell estimate; a predictability contribution and the reactive-jamming trigger |
-| Multi-tone allocator | `fhew/allocator.py` | Threshold-aware greedy knapsack over the predictive (spot↔barrage from one knob `λ`, CDT-calibrated), reactive/follower mode, water-filling baselines. A **confidence-capped tone count** (`tones_from_confidence` + `max_tones`) lights one transmit frequency when the prediction is sharp and spreads to an operator-set maximum when it is not — the "multiple transmit frequency" control surfaced in the Control room |
+| Multi-tone allocator | `fhew/allocator.py` | Threshold-aware greedy knapsack over the predictive; one knob `λ` is the **coverage-mass target** (fund by `p/c` until the funded mass reaches `λ`: spot at 0, barrage at 1), calibrated online by CDT on the effect forgone against the observed label (Proposition 7, with a saturation report when the target is infeasible); reactive/follower mode; water-filling baselines. The older **confidence-capped tone count** (`tones_from_confidence` + `max_tones`, `tone_rule="kappa"`) remains as an ablation and as the operator's `max_tones` cap in the Control room |
 | Feasibility map | `fhew/feasibility.py` | Adds the reactive-follower region (dwell > reaction latency, regardless of κ) |
 | Scenarios | `fhew/scenarios.py` | Regime-switch and long-dwell episode builders + the entropy-max adversary |
 
@@ -304,10 +304,13 @@ for o in ep.observations:
   cumulative bank is slowest. The CUSUM monitor fires on ≈ 78 % of switches with
   ≈ 0.12 false alarms per episode.
 - **Allocation (exp16).** The knapsack tracks the best allocation across the
-  predictability range and degrades to a barrage floor (reward ≈ 0.11) where
+  predictability range and degrades to a barrage floor (reward ≈ 0.12) where
   water-filling collapses to 0. Against an *uncrackable* CSPRNG, reactive/follower
-  jamming lifts reward from 0.11 (dwell 1) to 0.82 (dwell 8) — unpredictable is
-  not un-jammable.
+  jamming lifts reward from 0.12 (dwell 1) to 0.82 (dwell 8) — unpredictable is
+  not un-jammable. Panel C traces the fixed-`λ` loss-vs-tones frontier (Markov: 0.67
+  at one tone → 0.38 at five) and shows CDT landing on it at its target where feasible
+  (`α = 0.55` → 0.51 with 2.9 tones) and reporting saturation where not (`α = 0.3`);
+  on a cracked LFSR it keeps 1.1 tones where the spend-the-budget plan lights five.
 - **Feasibility (exp17).** Against a `κ=0` hopper, ≈ 71 % of the dwell/latency
   plane is still jammable by detect-and-follow.
 

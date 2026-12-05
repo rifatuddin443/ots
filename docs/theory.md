@@ -415,9 +415,10 @@ and Markov and the logistic map at this budget. On the cracked LFSR (strong sens
 `α = 0.1`) to 1.32 at the same loss (0.198). Under the typical sensor the light bank
 these duels use does not crack the LFSR (loss ≈0.67), so that target saturates too —
 the bound still holds, and the saturation term reports why the target is missed. *(exp16, panel C)* traces the full loss-vs-tones frontier
-of fixed `λ`. CDT lands on it at its target where the target is feasible. For example,
-a Markov hopper at `α = 0.55` realises 0.54–0.55. CDT saturates where the target is not
-feasible.
+of fixed `λ` (Markov: 0.67 at one tone down to 0.38 at five). CDT lands on it at its
+target where the target is feasible — `α = 0.55` realises 0.51 with 2.9 tones,
+`α = 0.45` realises 0.46 with 3.6 — and saturates where it is not (`α = 0.3` is below
+the 0.38 floor).
 
 ---
 
