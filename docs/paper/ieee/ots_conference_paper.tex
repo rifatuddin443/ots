@@ -62,7 +62,7 @@ whose period is too short at $M{=}16$) are identified at $\geq 0.99$ accuracy
 in 4--13 hops down to a typical sensor ($P_d{=}0.8$) and at $\geq 0.96$ on a
 contested one ($P_d{=}0.6$), the dangerous error of falsely naming an
 algebraic generator stays at or below $0.05$ everywhere, whereas a closed-set
-sequential test on the same likelihoods makes it on $0.24$ of out-of-bank
+sequential test on the same likelihoods makes it on $0.25$ of out-of-bank
 emitters, next-channel prediction reaches
 $1.00$ steady-state top-1 on held-out generators where an identification-only
 bank collapses to $0.38$ and an LSTM trained on the bank's families to $0.09$, and conformal sets hold $\geq 0.90$
@@ -377,8 +377,10 @@ and three baselines on identical episodes: the seven generators of
 Table~\ref{tab:ident} plus the three held-out families. In-bank, the
 closed-set tests are nearly as accurate as the bank, since they share its
 likelihood. Out of bank they must name something: the pairwise SPRT names an
-algebraic generator on $0.88$ of CSPRNG episodes and $0.24$ of all out-of-bank
-episodes, against $0.005$ for the bank. The learned classifier has an
+algebraic generator on $0.88$ of CSPRNG episodes and $0.25$ of all out-of-bank
+episodes, against $0.015$ for the bank (its residual errors are a few held-out
+quadratic-CG cycles whose first five hops happen to fit an LFSR or LCG, so the
+fast MSPRT stops on them before $H_0$ can win). The learned classifier has an
 \emph{unknown} class but works from summary statistics, under which
 congruential, weak-seed and keyed streams look alike, so it is less accurate
 and less safe.
@@ -430,15 +432,15 @@ out-of-bank episodes; mean hops to a correct declaration.}
 \toprule
 Sensor & Method & Acc. & Unk. & Hard false-ID & Hops \\
 \midrule
-Typical   & bank $+H_0$ (ours) & \textbf{0.99} & \textbf{0.89} & \textbf{.004} / \textbf{.005} & 18.8 \\
-          & pairwise SPRT      & 0.98 & 0.00 & .103 / .235 & 16.9 \\
-          & fixed-length LRT   & 0.94 & 0.00 & .128 / .230 & 30 \\
-          & learned classifier & 0.61 & 0.24 & .318 / .482 & 140 \\
+Typical   & bank $+H_0$ (ours) & \textbf{0.99} & \textbf{0.89} & \textbf{.008} / \textbf{.015} & 18.8 \\
+          & pairwise SPRT      & 0.98 & 0.00 & .108 / .247 & 16.9 \\
+          & fixed-length LRT   & 0.94 & 0.00 & .127 / .228 & 30 \\
+          & learned classifier & 0.61 & 0.24 & .315 / .475 & 140 \\
 \midrule
-Contested & bank $+H_0$ (ours) & \textbf{0.93} & \textbf{0.82} & \textbf{.009} / \textbf{.018} & 14.5 \\
-          & pairwise SPRT      & 0.91 & 0.00 & .154 / .268 & 12.4 \\
-          & fixed-length LRT   & 0.90 & 0.00 & .222 / .417 & 30 \\
-          & learned classifier & 0.47 & 0.26 & .303 / .412 & 140 \\
+Contested & bank $+H_0$ (ours) & \textbf{0.93} & \textbf{0.82} & \textbf{.008} / \textbf{.015} & 14.5 \\
+          & pairwise SPRT      & 0.91 & 0.00 & .158 / .278 & 12.4 \\
+          & fixed-length LRT   & 0.90 & 0.00 & .219 / .410 & 30 \\
+          & learned classifier & 0.47 & 0.26 & .299 / .403 & 140 \\
 \bottomrule
 \end{tabular}
 \end{table}
