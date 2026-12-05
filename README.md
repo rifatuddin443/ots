@@ -727,13 +727,13 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
 - **Full statistics** (`exp37`, `fhew/stats.py`). Every headline comparison is
   recomputed paired on identical episodes (>= 30 seeds), with bootstrap CIs, Wilcoxon
   p-values and Holm correction across the family. In the paper's settings the claims
-  reproduce and survive correction: out-of-bank hard false-ID 0.000 vs 0.208 for the
+  reproduce and survive correction: out-of-bank hard false-ID 0.000 vs 0.225 for the
   pairwise SPRT (CSPRNG: 0.000 vs 0.800), sensor-aware vs naive accuracy 0.978 vs 0.600
   at P_d = 0.5, held-out top-1 +0.22 over the identification-only bank, ACI coverage
   +0.23 over a fixed top-3, MHT sorting -1.00 on the decoy attack, reactive-refit DQN
   -0.08 denial, MLP head +0.028 optimality over greedy. Not significant after
   correction: in-bank accuracy vs the SPRT (tied), proposed vs PPM-C on held-out families
-  (+0.014), and -- on the smaller four-family conference bank -- the bank-vs-SPRT safety
+  (+0.015), and -- on the smaller four-family conference bank -- the bank-vs-SPRT safety
   gap (0.000 vs 0.033): its size depends on how many algebraic families the closed-set
   test can wrongly name.
 - **Sensitivity** (`exp38`). ACI coverage tracks 1 - alpha for every gamma in
