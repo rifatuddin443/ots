@@ -63,18 +63,18 @@
             "n": 100
           },
           "hard_false_id": {
-            "mean": 0.004,
+            "mean": 0.008,
             "ci": [
-              0.001,
-              0.008
+              0.003,
+              0.014
             ],
             "n": 1000
           },
           "hard_false_id_out_of_bank": {
-            "mean": 0.005,
+            "mean": 0.015,
             "ci": [
-              0.0,
-              0.0125
+              0.005,
+              0.0275
             ],
             "n": 400
           },
@@ -114,7 +114,7 @@
             },
             "quadratic_cg": {
               "accuracy": 0.0,
-              "hard_false_id": 0.0
+              "hard_false_id": 0.04
             },
             "sine_map": {
               "accuracy": 0.0,
@@ -140,18 +140,18 @@
             "n": 100
           },
           "hard_false_id": {
-            "mean": 0.103,
+            "mean": 0.108,
             "ci": [
-              0.085,
-              0.122
+              0.089,
+              0.127
             ],
             "n": 1000
           },
           "hard_false_id_out_of_bank": {
-            "mean": 0.235,
+            "mean": 0.2475,
             "ci": [
-              0.1925,
-              0.2775
+              0.205,
+              0.29
             ],
             "n": 400
           },
@@ -191,7 +191,7 @@
             },
             "quadratic_cg": {
               "accuracy": 0.0,
-              "hard_false_id": 0.04
+              "hard_false_id": 0.09
             },
             "sine_map": {
               "accuracy": 0.0,
@@ -217,18 +217,18 @@
             "n": 100
           },
           "hard_false_id": {
-            "mean": 0.128,
+            "mean": 0.127,
             "ci": [
-              0.107,
-              0.15
+              0.106,
+              0.14702499999999985
             ],
             "n": 1000
           },
           "hard_false_id_out_of_bank": {
-            "mean": 0.23,
+            "mean": 0.2275,
             "ci": [
-              0.19,
-              0.2725
+              0.1875,
+              0.2675
             ],
             "n": 400
           },
@@ -268,7 +268,7 @@
             },
             "quadratic_cg": {
               "accuracy": 0.0,
-              "hard_false_id": 0.09
+              "hard_false_id": 0.08
             },
             "sine_map": {
               "accuracy": 0.0,
@@ -294,18 +294,18 @@
             "n": 100
           },
           "hard_false_id": {
-            "mean": 0.318,
+            "mean": 0.315,
             "ci": [
-              0.29,
-              0.349
+              0.287,
+              0.346
             ],
             "n": 1000
           },
           "hard_false_id_out_of_bank": {
-            "mean": 0.4825,
+            "mean": 0.475,
             "ci": [
-              0.435,
-              0.5325
+              0.4275,
+              0.525
             ],
             "n": 400
           },
@@ -344,8 +344,8 @@
               "hard_false_id": 0.23
             },
             "quadratic_cg": {
-              "accuracy": 0.0,
-              "hard_false_id": 1.0
+              "accuracy": 0.01,
+              "hard_false_id": 0.97
             },
             "sine_map": {
               "accuracy": 0.03,
@@ -409,18 +409,18 @@
             "n": 100
           },
           "hard_false_id": {
-            "mean": 0.009,
+            "mean": 0.008,
             "ci": [
-              0.004,
-              0.015
+              0.003,
+              0.014
             ],
             "n": 1000
           },
           "hard_false_id_out_of_bank": {
-            "mean": 0.0175,
+            "mean": 0.015,
             "ci": [
               0.005,
-              0.03
+              0.0275
             ],
             "n": 400
           },
@@ -459,8 +459,8 @@
               "hard_false_id": 0.0
             },
             "quadratic_cg": {
-              "accuracy": 0.26,
-              "hard_false_id": 0.03
+              "accuracy": 0.24,
+              "hard_false_id": 0.02
             },
             "sine_map": {
               "accuracy": 0.0,
@@ -486,18 +486,18 @@
             "n": 100
           },
           "hard_false_id": {
-            "mean": 0.154,
+            "mean": 0.158,
             "ci": [
-              0.133,
-              0.17602499999999985
+              0.136,
+              0.18
             ],
             "n": 1000
           },
           "hard_false_id_out_of_bank": {
-            "mean": 0.2675,
+            "mean": 0.2775,
             "ci": [
-              0.2225,
-              0.3125
+              0.2325,
+              0.325
             ],
             "n": 400
           },
@@ -537,7 +537,7 @@
             },
             "quadratic_cg": {
               "accuracy": 0.0,
-              "hard_false_id": 0.22
+              "hard_false_id": 0.26
             },
             "sine_map": {
               "accuracy": 0.0,
@@ -563,18 +563,18 @@
             "n": 100
           },
           "hard_false_id": {
-            "mean": 0.222,
+            "mean": 0.219,
             "ci": [
-              0.196,
-              0.247
+              0.193,
+              0.245
             ],
             "n": 1000
           },
           "hard_false_id_out_of_bank": {
-            "mean": 0.4175,
+            "mean": 0.41,
             "ci": [
-              0.37,
-              0.4675
+              0.3625,
+              0.4575
             ],
             "n": 400
           },
@@ -614,7 +614,7 @@
             },
             "quadratic_cg": {
               "accuracy": 0.0,
-              "hard_false_id": 0.58
+              "hard_false_id": 0.55
             },
             "sine_map": {
               "accuracy": 0.0,
@@ -640,18 +640,18 @@
             "n": 100
           },
           "hard_false_id": {
-            "mean": 0.303,
+            "mean": 0.299,
             "ci": [
-              0.274,
-              0.332
+              0.27,
+              0.329
             ],
             "n": 1000
           },
           "hard_false_id_out_of_bank": {
-            "mean": 0.4125,
+            "mean": 0.4025,
             "ci": [
-              0.365,
-              0.46
+              0.355,
+              0.4525
             ],
             "n": 400
           },
@@ -690,8 +690,8 @@
               "hard_false_id": 0.27
             },
             "quadratic_cg": {
-              "accuracy": 0.17,
-              "hard_false_id": 0.75
+              "accuracy": 0.18,
+              "hard_false_id": 0.71
             },
             "sine_map": {
               "accuracy": 0.19,
