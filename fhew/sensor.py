@@ -57,6 +57,9 @@ class Observation:
     slot: int
     detections: tuple[Detection, ...]
     n_channels: int
+    # Channels the receiver could not see this slot (e.g. self-blanked by our own
+    # jamming). The emission carries no information about them: ratio 1.
+    blanked: frozenset = frozenset()
 
     @property
     def detected_channels(self) -> frozenset[int]:
@@ -185,6 +188,8 @@ class SensorModel:
         # detected channels: log(P_d / P_fa); undetected: log((1-P_d)/(1-P_fa))
         log_ratio[detected] = np.log(p_d) - np.log(p_fa)
         log_ratio[~detected] = np.log(1.0 - p_d) - np.log(1.0 - p_fa)
+        if obs.blanked:
+            log_ratio[list(obs.blanked)] = 0.0   # unobserved: no evidence either way
         return log_ratio
 
     def _emission_log_pfa_zero(self, obs: Observation) -> np.ndarray:
@@ -209,6 +214,10 @@ class SensorModel:
             very_small = np.log(self.clip_eps)
             log_e[:] = very_small
             log_e[detected] = np.log(p_d)
+        if obs.blanked:
+            # an unseen true channel explains an empty slot fully, and cannot
+            # explain a detection elsewhere (no false alarms)
+            log_e[list(obs.blanked)] = 0.0 if n_det == 0 else np.log(self.clip_eps)
         return log_e
 
     def emission_vector(self, obs: Observation) -> np.ndarray:

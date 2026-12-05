@@ -570,6 +570,82 @@ class ClusteringSorter:
                           observations[0].n_channels)
 
 
+def dbscan(X: np.ndarray, eps: float, min_samples: int) -> np.ndarray:
+    """Plain DBSCAN (Ester et al. 1996) in numpy: labels ``0..k-1``, ``-1`` for noise.
+
+    A point with at least ``min_samples`` neighbours within ``eps`` (itself
+    included) is a core point; clusters are the connected components of core
+    points plus the border points they reach. ``O(N^2)`` memory, which is fine for
+    the few hundred detections of one sorting window.
+    """
+    X = np.asarray(X, dtype=np.float64)
+    n = X.shape[0]
+    labels = np.full(n, -1, dtype=np.int64)
+    if n == 0:
+        return labels
+    d2 = ((X[:, None, :] - X[None, :, :]) ** 2).sum(-1)
+    nbrs = [np.flatnonzero(row <= eps * eps) for row in d2]
+    core = np.array([len(nb) >= min_samples for nb in nbrs])
+    k = 0
+    for i in range(n):
+        if labels[i] != -1 or not core[i]:
+            continue
+        labels[i] = k
+        stack = [i]
+        while stack:
+            j = stack.pop()
+            if not core[j]:
+                continue
+            for q in nbrs[j]:
+                if labels[q] == -1:
+                    labels[q] = k
+                    stack.append(int(q))
+        k += 1
+    return labels
+
+
+class DBSCANSorter:
+    """Density-based clustering of detection features over the whole window.
+
+    The other classical static de-interleaver (density rather than Ward variance):
+    the same standardised (bearing, power, cfo, rise) features as
+    :class:`ClusteringSorter`, clustered with DBSCAN; noise points go to the clutter
+    track. No motion model, so like Ward clustering it suits static emitters and
+    smears a drifting or crossing one into several clusters. ``eps = 2.2`` was
+    picked on scenes from seeds disjoint from exp34's evaluation seeds.
+    """
+
+    label = "DBSCAN"
+
+    def __init__(self, cfg: SceneConfig | None = None, *, eps: float = 2.2,
+                 min_samples: int = 5, min_size: int = 5):
+        self.cfg = cfg or SceneConfig()
+        self.eps = float(eps)
+        self.min_samples = int(min_samples)
+        self.min_size = int(min_size)
+
+    def sort(self, observations: Sequence[Observation]) -> SortResult:
+        feats, where = [], []
+        for t, o in enumerate(observations):
+            for i, d in enumerate(o.detections):
+                feats.append([d.bearing / self.cfg.bearing_sigma / 4.0,
+                              d.power / self.cfg.power_sigma / 4.0,
+                              d.cfo / self.cfg.cfo_sigma, d.rise / self.cfg.rise_sigma])
+                where.append((t, i))
+        assignments = [[0] * len(o.detections) for o in observations]
+        if len(feats) < 2:
+            return SortResult(assignments, [], list(observations),
+                              observations[0].n_channels if observations else 0)
+        lab = dbscan(np.asarray(feats), self.eps, self.min_samples) + 1   # 0 = clutter
+        sizes = np.bincount(lab)
+        confirmed = sorted({int(l) for l in lab if l > 0 and sizes[l] >= self.min_size})
+        conf = set(confirmed)
+        for (t, i), l in zip(where, lab):
+            assignments[t][i] = int(l) if int(l) in conf else 0
+        return SortResult(assignments, confirmed, list(observations),
+                          observations[0].n_channels)
+
+
 class _MHTTrack:
     """A lightweight, cloneable Kalman track for the MHT (copy-on-write per hypothesis)."""
 

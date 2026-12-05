@@ -11,7 +11,8 @@ this experiment measures it.
   bearings cross (the identity-swap case); a towed decoy 4 degrees off the real
   emitter; and the same decoy with a near-identical fingerprint (2 sigma). Methods:
   tracker-only (Kalman + gating on bearing / power), a hand-weighted tracker that also
-  gates on the fingerprint, static hierarchical clustering, the classical
+  gates on the fingerprint, static hierarchical (Ward) clustering, static density
+  clustering (DBSCAN, ``eps`` tuned on disjoint seeds), the classical
   multiple-hypothesis tracker (track-oriented MHT with N-scan pruning -- the non-learned
   deinterleaver) and the GAT sorter.
 * **B -- where sorting breaks.** Association F1 of the GAT sorter and of the classical
@@ -37,7 +38,7 @@ from fhew.generators import make_generator
 from fhew.logging_utils import load_json, save_json
 from fhew.sensor import SensorModel
 from fhew.sim import Episode, run_bank
-from fhew.sorter import (ClusteringSorter, MHTSorter, NoSorter, SceneConfig,
+from fhew.sorter import (ClusteringSorter, DBSCANSorter, MHTSorter, NoSorter, SceneConfig,
                          TrackerOnlySorter,
                          association_metrics, decoy_of, pretrained_gat_sorter,
                          random_emitter, simulate_scene, track_of)
@@ -46,7 +47,7 @@ NAME = "exp34_emitter_sorting"
 SCENARIOS = ("three_emitters", "crossing_pair", "towed_decoy", "close_fp_decoy")
 SCEN_LABELS = {"three_emitters": "3 moving\nemitters", "crossing_pair": "crossing\npair",
                "towed_decoy": "towed decoy\n(4 deg)", "close_fp_decoy": "decoy, close\nfingerprint (2s)"}
-METHODS = ("tracker-only", "tracker+fingerprint", "clustering", "MHT (classical)",
+METHODS = ("tracker-only", "tracker+fingerprint", "clustering", "DBSCAN", "MHT (classical)",
            "GAT sorter")
 
 
@@ -98,7 +99,8 @@ def compute(*, M=C.DEFAULT_M, window=120, n_seeds=30, quick=False, **_) -> dict:
     gat = pretrained_gat_sorter(cfg, n_channels=M)
     sorters = {"tracker-only": TrackerOnlySorter(cfg),
                "tracker+fingerprint": TrackerOnlySorter(cfg, use_fingerprint=True, gate=13.28),
-               "clustering": ClusteringSorter(cfg), "MHT (classical)": MHTSorter(cfg),
+               "clustering": ClusteringSorter(cfg), "DBSCAN": DBSCANSorter(cfg),
+               "MHT (classical)": MHTSorter(cfg),
                "GAT sorter": gat}
 
     panelA = {}
@@ -148,7 +150,8 @@ def plot(results: dict, path: str | Path) -> Path:
     import matplotlib.pyplot as plt
 
     col = {"tracker-only": style.PALETTE["grey"], "tracker+fingerprint": style.PALETTE["sky"],
-           "clustering": style.PALETTE["orange"], "GAT sorter": style.PALETTE["vermillion"],
+           "clustering": style.PALETTE["orange"], "DBSCAN": style.PALETTE["yellow"],
+           "GAT sorter": style.PALETTE["vermillion"],
            "MHT (classical)": style.PALETTE["green"],
            "no sorting": style.PALETTE["black"]}
     fig, (axA, axB, axC) = plt.subplots(1, 3, figsize=(17, 4.7),

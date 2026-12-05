@@ -125,14 +125,16 @@ class OTSJammer:
         self._pending_power = None
         self._pending_set = None
 
-    def observe(self, obs: Observation) -> None:
+    def observe(self, obs: Observation, *, calibrate: bool = True) -> None:
         """Ingest one slot's observation; on a clean slot, calibrate on its label.
 
         The power / set committed last slot were *for* this slot, so a clean label
         ``c_hat`` here is exactly the erasure-feedback signal both calibrators need.
+        ``calibrate=False`` ingests the slot without calibrating (used by
+        :func:`run_duel`'s look-through mode on self-blanked slots).
         """
         c_hat = self._clean(obs)
-        if c_hat is not None and self._pending_power is not None:
+        if calibrate and c_hat is not None and self._pending_power is not None:
             self.alloc.book(self._pending_power, c_hat)
             if self.cpred is not None and self._pending_set is not None:
                 self.cpred.calibrate(c_hat in self._pending_set)
@@ -199,6 +201,9 @@ class DuelSlot:
     n_decoys: int
     lam: float = float("nan")      # CDT knob used to plan the NEXT slot
     clean_label: int = -1          # the single detection if the slot was clean, else -1
+    funded_hit: bool = False       # was the realised next hop in the planned (funded) set?
+    look_through: bool = False     # a silent look-through slot (run_duel look_through mode)
+    plan_effect: float = float("nan")  # effect the committed plan WOULD have had (even if silent)
 
 
 @dataclass
@@ -224,22 +229,55 @@ class DuelResult:
             "kappa_mean": float(kap.mean()),
             "mean_tones": float(ton.mean()),
             "lam_mean": float(np.nanmean(lam)) if np.isfinite(lam).any() else float("nan"),
+            "funded_coverage": float(np.mean([r.funded_hit for r in s[:-1]])) if len(s) > 1
+            else float("nan"),
             "rekeys": int(self.slots[-1].rekeys),
             "pressure_final": float(self.slots[-1].pressure),
             "n_slots": len(s),
         }
 
 
+def blank_jammed(obs: Observation, power: np.ndarray, *, aware: bool = True) -> Observation:
+    """Remove detections on the channels the jammer is transmitting on (self-blanking).
+
+    With ``aware=True`` the observation also records those channels as ``blanked``,
+    so the sensor-aware emission treats them as unobserved rather than as misses
+    (the jammer knows where it transmitted). ``aware=False`` hides that too.
+    """
+    on = np.asarray(power) > 1e-12
+    if not on.any():
+        return obs
+    return Observation(slot=obs.slot, n_channels=obs.n_channels,
+                       detections=tuple(d for d in obs.detections if not on[d.channel]),
+                       blanked=frozenset(int(c) for c in np.flatnonzero(on)) if aware
+                       else frozenset())
+
+
 def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
              sensor: SensorModel, channels: ChannelSet, rng: np.random.Generator, *,
              window: int = 160, deception: DeceptionEmitter | None = None,
-             deny_threshold: float = 0.5) -> DuelResult:
+             deny_threshold: float = 0.5, look_through: int | None = None,
+             calibrate_on: str = "clean") -> DuelResult:
     """Run one closed-loop engagement and return the per-slot record + metadata.
 
     ``emitter`` evades; ``jammer`` predicts and jams; optional ``deception`` overlays
     decoy detections on what the jammer senses. Both sides are resolved from history
     only (see the module docstring), so the result is a fair game, not a replay.
+
+    **Look-through (self-blanking).** A jammer's own transmission desensitises its
+    receiver on the channels it is jamming. With ``look_through = k`` every ``k``-th
+    slot is a *look-through* slot -- the jammer stays silent and senses the whole
+    band -- and on every other slot detections on the channels it is transmitting on
+    are removed from what it senses. The label a calibrator then sees is censored
+    exactly when the jam was on target (a hop inside the funded set is invisible), so
+    ``calibrate_on="clean"`` (calibrate on any clean slot, the naive rule) reads
+    almost every booked label as a miss and drives both ACI and CDT to over-spend.
+    ``calibrate_on="look_through"`` calibrates only on look-through slots, where
+    nothing is blanked, which restores an unbiased label at the cost of the silent
+    slots. Without ``look_through`` nothing is blanked and ``calibrate_on`` is moot.
     """
+    if calibrate_on not in ("clean", "look_through"):
+        raise ValueError("calibrate_on must be 'clean' or 'look_through'")
     emitter.reset()
     jammer.reset()
     if deception is not None:
@@ -251,9 +289,14 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
     result = DuelResult(meta={"window": window, "plan": jammer.plan,
                               "deception": deception is not None,
                               "feedback_mode": emitter.cfg.feedback_mode})
+    result.meta["look_through"] = look_through
+    result.meta["calibrate_on"] = calibrate_on
     for t in range(window):
-        # 1. realised jamming on the current slot (power committed last slot)
-        eff = jammer.effect.effect_on(power_cur, c_cur)
+        # 1. realised jamming on the current slot (power committed last slot); a
+        #    look-through slot transmits nothing
+        lt_slot = look_through is not None and t % int(look_through) == 0
+        power_tx = np.zeros(M, dtype=np.float64) if lt_slot else power_cur
+        eff = jammer.effect.effect_on(power_tx, c_cur)
         denied = bool(eff >= deny_threshold)
 
         # 2. sense the true channel, then let deception corrupt what the OTS sees
@@ -262,16 +305,19 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
             o, decoys = deception.corrupt(o_real, rng)
         else:
             o, decoys = o_real, ()
+        if look_through is not None and not lt_slot:
+            o = blank_jammed(o, power_tx)
 
         # 3. OTS ingests the (corrupted) observation and plans next slot's jam
-        jammer.observe(o)
+        calibrate = look_through is None or calibrate_on == "clean" or lt_slot
+        jammer.observe(o, calibrate=calibrate)
         p_next = jammer.predict_next()
         power_next, n_tones, kappa, _set = jammer.plan_power(
             p_next, observed_channel=jammer._clean(o))
         pred_top1 = int(np.argmax(p_next))
 
         # 4. adversary gets THIS slot's feedback and picks the next channel
-        jammed_mask = (power_cur > 1e-12) if emitter.cfg.feedback_mode == "spectrum" else None
+        jammed_mask = (power_tx > 1e-12) if emitter.cfg.feedback_mode == "spectrum" else None
         fb = JammingFeedback(slot=t, effect_on_self=float(eff), denied=denied,
                              jammed_mask=jammed_mask)
         c_next = emitter.next_channel(fb) if t < window - 1 else None
@@ -284,7 +330,10 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
             pred_hit=bool(c_next is not None and pred_top1 == c_next),
             kappa=float(kappa), n_tones=int(n_tones), pressure=float(emitter.pressure),
             rekeys=int(emitter.rekeys), n_decoys=len(decoys), lam=jammer.lam,
-            clean_label=-1 if jammer._clean(o) is None else int(jammer._clean(o))))
+            clean_label=-1 if jammer._clean(o) is None else int(jammer._clean(o)),
+            funded_hit=bool(c_next is not None and power_next[int(c_next)] > 1e-12),
+            look_through=bool(lt_slot),
+            plan_effect=float(jammer.effect.effect_on(power_cur, c_cur))))
 
         power_cur = power_next
         c_cur = c_next if c_next is not None else c_cur

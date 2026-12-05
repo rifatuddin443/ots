@@ -38,6 +38,12 @@ from experiments import (
     exp19_sequence_coverage,
     exp20_conformal_sets,
     exp21_identification_converse,
+    exp22_id_baselines,
+    exp23_prediction_baselines,
+    exp24_denial,
+    exp25_runtime,
+    exp26_evasion,
+    exp27_deception,
     exp28_psro_exploitability,
     exp29_rl_jammer,
     exp30_neural_expert,
@@ -51,6 +57,7 @@ from experiments import (
     exp38_sensitivity,
     exp39_learner_identification,
     exp40_inverse_game,
+    exp41_online_conformal,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -79,6 +86,12 @@ EXPERIMENTS = {
     "exp19": exp19_sequence_coverage,
     "exp20": exp20_conformal_sets,
     "exp21": exp21_identification_converse,
+    "exp22": exp22_id_baselines,
+    "exp23": exp23_prediction_baselines,
+    "exp24": exp24_denial,
+    "exp25": exp25_runtime,
+    "exp26": exp26_evasion,
+    "exp27": exp27_deception,
     "exp28": exp28_psro_exploitability,
     "exp29": exp29_rl_jammer,
     "exp30": exp30_neural_expert,
@@ -92,13 +105,15 @@ EXPERIMENTS = {
     "exp38": exp38_sensitivity,
     "exp39": exp39_learner_identification,
     "exp40": exp40_inverse_game,
+    "exp41": exp41_online_conformal,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
 # slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
-# standalone). Pretrained next-hop networks are cached in results/models/.
-_RL_EXPERIMENTS = {"exp28", "exp29", "exp30", "exp31", "exp32", "exp33", "exp34",
-                   "exp36", "exp39", "exp40"}
+# standalone). Pretrained next-hop networks are cached in results/models/. exp23's
+# LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
+_RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
+                   "exp34", "exp36", "exp39", "exp40"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -273,6 +288,15 @@ def _headline(name: str, r: dict) -> dict:
             return {"h0_prior": {k: v["oob_unknown"]["mean"] for k, v in r["C"].items()},
                     "fixed_share_post_switch": {k: v["post_switch_top1"]["mean"]
                                                 for k, v in r["B"].items()}}
+        if name == "exp41":
+            A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
+            return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)
+                                                  for m, v in d.items()} for k, d in A.items()},
+                    "crc_vs_cdt_loss": {k: {"crc": round(d["crc_loss"], 3),
+                                            "cdt": round(d["cdt_loss"], 3)}
+                                        for k, d in B.items()},
+                    "look_through_tones": {g: {a: round(v["mean_tones"], 2)
+                                               for a, v in d.items()} for g, d in Cc.items()}}
         if name == "exp34":
             return {"false_id": {m: [x["hard_false_id"] for x in rows]
                                  for m, rows in r["panelC"].items()},

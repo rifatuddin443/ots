@@ -126,3 +126,21 @@ def test_mht_resolves_crossing_tracks_and_rejects_clutter():
     clutter = [tid for lab, ass in zip(sc.labels(), res.assignments)
                for e, tid in zip(lab, ass) if e == CLUTTER_ID]
     assert clutter and np.mean([t == 0 for t in clutter]) > 0.9   # false alarms dropped
+
+
+def test_dbscan_finds_separated_blobs_and_marks_noise():
+    from fhew.sorter import dbscan
+    rng = np.random.default_rng(0)
+    a = rng.normal(0, 0.1, size=(30, 2))
+    b = rng.normal(5, 0.1, size=(30, 2))
+    X = np.vstack([a, b, [[20.0, 20.0]]])
+    lab = dbscan(X, eps=0.6, min_samples=4)
+    assert len(set(lab[:30])) == 1 and len(set(lab[30:60])) == 1
+    assert lab[0] != lab[30] and lab[-1] == -1
+
+
+def test_dbscan_sorter_separates_a_towed_decoy():
+    from fhew.sorter import DBSCANSorter, association_metrics
+    far = [association_metrics(sc, DBSCANSorter(CFG).sort(sc.observations))
+           for sc in (_decoy_scene(s) for s in range(3))]
+    assert np.mean([m["purity"] for m in far]) > 0.9
