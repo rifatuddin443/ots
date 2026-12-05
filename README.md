@@ -737,9 +737,10 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
   gap (0.000 vs 0.033): its size depends on how many algebraic families the closed-set
   test can wrongly name.
 - **Sensitivity** (`exp38`). ACI coverage tracks 1 - alpha for every gamma in
-  [0.005, 0.1] (Proposition 1's bound holds in every cell; small gamma is slightly
-  conservative, as its 1/(gamma n) term predicts). Any nonzero Fixed-Share share
-  recovers after a switch equally (0.33 top-1 post-switch for shares 0.005-0.2; 0.07
+  [0.005, 0.1] (Proposition 1's bound holds in every cell; within 0.05 of target
+  everywhere, and small gamma over-covers at alpha <= 0.1 -- slow adaptation away from
+  the initial level -- as its 1/(gamma n) term allows). Any nonzero Fixed-Share share
+  recovers after a switch equally (0.34 top-1 post-switch for shares 0.005-0.2; 0.06
   with none). An H_0 prior mass at or above the default 0.2 keeps out-of-bank hard
   false-ID at 0.000; below it the rate rises to 0.02-0.03; raising it trades hops
   (22 -> 27) for more "unknown" answers.
