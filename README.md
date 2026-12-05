@@ -712,7 +712,7 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
 - **Scaling to M = 64 / 128** (`exp36`, 30 seeds, load-matched false alarms). What holds:
   deterministic families are identified with accuracy 1.00 and *faster* as M grows
   (4.5 -> 2.6 hops: more bits per hop) and predicted at >= 0.99; held-out lagged-Fibonacci
-  stays at 1.00 and quadratic-CG at 0.83-0.99; ACI coverage stays at ~0.90; LFSR denial
+  stays at 0.98-1.00 and quadratic-CG (coefficients drawn per instance) at 0.90-1.00; ACI coverage stays at ~0.90; LFSR denial
   stays at 0.66-0.81; CSPRNG denial tracks Theorem 3's ceiling (0.181 / 0.047 / 0.019 vs
   0.188 / 0.047 / 0.023). What does not: first-order Markov hoppers, whose M x M law cannot
   be learned in 120 slots (identification 1.00 -> 0.63, prediction 0.28 -> 0.01 at M = 128),
