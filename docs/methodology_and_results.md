@@ -881,21 +881,28 @@ violates, and without any information-parity leak.
 
 | generator | conformal coverage | mean set size (tones) | κ | fixed top-3 coverage |
 | --- | --- | --- | --- | --- |
-| LFSR / weak-seed / LCG | 1.00 | 1.0 | 0.95 | 1.00 |
-| logistic | 0.94 | 2.5 | 0.60 | 0.95 |
-| markov | 0.93 | 13.1 | 0.05 | **0.51** |
-| **`lagged_fib`** (new) | 0.97 | 7.8 | 0.22 | 0.79 |
-| **`quadratic_cg`** (new) | 0.97 | 12.6 | 0.07 | 0.81 |
-| **`sine_map`** (new) | 0.89 | 4.4 | 0.52 | 0.84 |
+| LFSR / weak-seed / LCG | 1.00 | 1.1 | 0.94 | 1.00 |
+| logistic | 0.95 | 2.5 | 0.61 | 0.96 |
+| markov | 0.92 | 13.3 | 0.05 | **0.49** |
+| **`lagged_fib`** (new) | 1.00 | 1.3 | 0.92 | 1.00 |
+| **`quadratic_cg`** (new) | 1.00 | 1.2 | 0.93 | 1.00 |
+| **`sine_map`** (new) | 0.90 | 4.5 | 0.52 | 0.83 |
 | csprng | 0.91 | 14.4 | 0.01 | **0.19** |
+
+(2026-12-05 rerun: observed-label calibration, ACI clipped from above only,
+`quadratic_cg` coefficients drawn per instance. The 2026-11-10 version of this table
+had `lagged_fib` and `quadratic_cg` at 7.8 and 12.6 tones with coverage 0.97; in the
+rerun the predictor pins both down, so their sets collapse to about one channel like
+the in-bank deterministic families. This matches exp14, where the proposed
+predictor reaches 1.00 top-1 on both.)
 
 **Coverage is guaranteed and adaptive (Panels A–B).** Across a mixed generator
 pool the conformal set's realised coverage tracks the nominal `1 − α` diagonal,
-while a fixed shortlist sits off it — a fixed `top-3` covers 0.51 on a Markov
+while a fixed shortlist sits off it — a fixed `top-3` covers 0.49 on a Markov
 hopper and only 0.19 on a keyed CSPRNG. The set *size* reports predictability
 honestly: it collapses to a single channel on a pinned-down deterministic family
-(κ ≈ 0.95) and opens toward the whole plan on the CSPRNG (κ ≈ 0.01), so the number
-of tones is set by the data rather than by a hand-tuned `max_tones`.
+(κ ≈ 0.93–0.94) and opens toward the whole plan on the CSPRNG (κ ≈ 0.01), so the
+number of tones is set by the data rather than by a hand-tuned `max_tones`.
 
 **Coverage becomes a jamming guarantee (Panel C, the action coupling).** The set
 *is* the multi-tone jam plan: funding every channel in `S_t`
