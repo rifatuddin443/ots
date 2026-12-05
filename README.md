@@ -442,7 +442,7 @@ print(result.aggregate())   # {'denied_frac': ..., 'nexthop_top1': ..., 'rekeys'
 - **Evasion (`exp26`).** Closed-loop evasion collapses the fraction of hops denied
   from **~1.00 → ~0.17** on an LFSR (`kappa` 0.95 → 0.02, several forced re-keys)
   and **~0.99 → ~0.14** on the held-out lagged-Fibonacci source; the keyed CSPRNG
-  control is unmoved (0.13 → 0.13 — already at the barrage floor, nothing to evade).
+  control is unmoved (0.13 → 0.12 — already at the barrage floor, nothing to evade).
   *Predictable is not un-evadable.*
 - **Deception, counter-ID (`exp27`).** Against a keyed CSPRNG (truth = unknown) with
   an LFSR decoy, a pairwise SPRT with **no `H_0`** is false-identified **100 %** at

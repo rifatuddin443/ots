@@ -1041,10 +1041,10 @@ almost completely:
 
 | Base family | Denied, oblivious | Denied, evading | `κ` oblivious → evading |
 | --- | --- | --- | --- |
-| LFSR (in-bank) | ≈ 1.00 | ≈ 0.17 | 0.95 → 0.02 |
+| LFSR (in-bank) | ≈ 1.00 | ≈ 0.17 | 0.94 → 0.02 |
 | lagged-Fib. (held out) | ≈ 0.99 | ≈ 0.14 | 0.93 → 0.01 |
 | Markov | ≈ 0.41 | ≈ 0.12 | 0.06 → 0.01 |
-| CSPRNG (control) | ≈ 0.13 | ≈ 0.13 | 0.01 → 0.01 |
+| CSPRNG (control) | ≈ 0.13 | ≈ 0.12 | 0.01 → 0.01 |
 
 The dividend is largest exactly where the open-loop OTS is strongest — the
 *predictable* sources — and vanishes on the CSPRNG, which is already at the barrage
