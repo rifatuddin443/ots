@@ -234,9 +234,11 @@ affine-recurrence family contains the lag-2 rule (the universal experts alone re
 0.34 on the typical sensor). Across a $P_d$ sweep from 1.0 to 0.7
 the proposed predictor falls from 0.96 to 0.40. The bank-only predictor is
 flat at 0.34--0.40, so the gap is large at high $P_d$ and closes by
-$P_d=0.7$.\stale{} The quadratic congruential generator is
-predicted well by both (0.95/0.99), because its full-period order-1 cycle is
-also captured by the Markov expert. The chaotic sine map is predicted at about
+$P_d=0.7$.\stale{} The quadratic congruential generator (coefficients
+drawn per instance, LCG-degenerate ones excluded) is predicted well by both
+(1.00/1.00), because its full-period order-1 cycle is also captured by the Markov
+expert; under the typical sensor the bank-only predictor falls to 0.53 while the
+proposed one holds 1.00. The chaotic sine map is predicted at about
 seven times chance by both (0.43/0.44).
 
 \begin{table}[t]
