@@ -1019,6 +1019,63 @@ lifetimes at once and weight them by recent loss, so they recover faster from a
 shift. Look-through is the information-parity point applied to the jammer's own
 action: the label it calibrates on must not be selected by whether it hit.
 
+### 5.22 A differentially private hopper, and why it backfires — `exp42_private_hopper.png`
+
+![exp42_private_hopper.png](figures/exp42_private_hopper.png)
+
+*M = 16, strong sensor (0.95, 0.01), 20 seeds, 200-slot engagements, Hedge
+`eta = 0.15`, jammer budget 9 (3 tones).* The hopper is private Hedge
+(`fhew/private_learners.py`): each slot it adds `Laplace(1/eps)` to every entry of the
+sensed jammed band before its update, so its channel sequence is `eps`-DP in any single
+loss entry (Proposition 8). The privacy-aware hypothesis
+`PrivateHedgeGaussianHypothesis` tracks the hopper's cumulative noise `Y` as a Gaussian
+`N(m, P)`. Its time update adds `2/eps^2` to the diagonal of `P`. Its measurement update
+is one Newton step on `log sum_c softmax(-eta(L + y))_c e_c`, where `e` is the slot's
+detection-level emission, so missed and false-alarm slots enter as soft evidence. Its
+predictive is a Monte Carlo average of the softmax over fixed draws `y = m + R xi`,
+where `R` is the Cholesky factor of `P`. The Cholesky factor is unique and scales
+exactly, so the `eta / eps` ridge holds exactly under common draws; an
+eigendecomposition does not, because near-isotropic eigenvectors are not unique.
+A particle filter over the 16-dimensional noise could not identify private Hedge even
+with 4096 particles, which is why the Gaussian filter is the default. The privacy-aware
+bank adds `{0.05, 0.08, 0.15, 0.3} x {0.3, 1, 3, 10, inf}` to the exp39 bank.
+
+**Panel A / A' — identification and forecastability vs `eps` (reactive follower, no
+interference).** The exp39 bank recovers the rule on 1.00 / 1.00 / 0.70 / 0 / 0 of
+engagements at `eps = inf / 10 / 3 / 1 / 0.3`. The privacy-aware bank recovers it on
+1.00 / 1.00 / 0.95 / 1.00 / 1.00, recovers `eps` on 0.75 / 0.95 / 1.00 at
+`eps = 3 / 1 / 0.3`, and recovers the exact rate on 0.80 at `eps = 1` and never at
+`eps = 0.3`. Its forecast gain over uniform rises from 0.09 to 1.10 nats/slot, and the
+top-3 hit rate from 0.32 to 0.77.
+
+**Panel B — throughput vs privacy (static interference on channels 2, 5, 9, 13).**
+Success rate against the follower (and against a jammer that funds the privacy-aware
+bank's top-3 forecast):
+
+| arm | `eps` | follower | forecast |
+|---|---|---|---|
+| uniform | — | 0.63 | 0.58 |
+| Hedge, `eta = 0.02 / 0.05 / 0.15` (sampling) | ≈ 3 / 9 / 41 | 0.70 / 0.74 / 0.74 | 0.67 / 0.71 / 0.72 |
+| DP-Hedge (input perturbation) | 10 / 3 / 1 / 0.3 | 0.74 / 0.72 / 0.63 / 0.22 | 0.72 / 0.71 / 0.61 / 0.19 |
+
+**Panel C — the ridge.** On a 3 x 3 grid with three pairs on the truth's
+`eta / eps = 0.15` and 400 slots without jamming, the true pair gets 0.315 and the other
+two ridge pairs 0.629 together, exactly half and half. The six off-ridge pairs get
+0.056. Under the reactive jammer the true pair gets 0.85.
+
+**Panel D / D' — cap and stickiness (`evasion_check`, 20 000 paths, oblivious
+3-tone jamming).** The `ln` escape ratio at slot 200 is 0.012–0.060 across `eps`, far
+under the `eps` cap; the non-private value is 0.011. `P(stay | no jam)` at slot 200 is
+0.09 / 0.16 / 0.49 / 0.82 at `eps = 10 / 3 / 1 / 0.3`, against 0.08 for non-private
+Hedge.
+
+**Why.** DP protects the losses, and the jammer already knows them (its own power plus
+the interference it senses). What it needs is the learner's response, and privacy does
+not hide that. Input-perturbation noise is never re-drawn: it integrates into a random
+walk with spread `eta sqrt(2t) / eps`, so the private hopper becomes a perturbed leader
+pinned to one channel, and a follower exploits that. The cap on how far one jam can push
+the hopper is not what does the damage; the vanishing spontaneous switching rate is.
+
 ---
 
 ## 6. Discussion of observed behaviour

@@ -1,12 +1,13 @@
 # Theoretical guarantees
 
-Seven results that turn demonstrated behaviour into stated, checkable guarantees. Each is
+Eight results that turn demonstrated behaviour into stated, checkable guarantees. Each is
 stated for the system **as implemented** (the code paths are named), each has a
 computable counterpart in `fhew/theory.py` (or the module it names), and each is checked
 episode by episode: `experiments/exp35_theory_checks.py` (Propositions 1–3 and 7),
 `experiments/exp21_identification_converse.py` (Proposition 4),
-`experiments/exp39_learner_identification.py` (Proposition 5) and
-`experiments/exp40_inverse_game.py` (Proposition 6).
+`experiments/exp39_learner_identification.py` (Proposition 5),
+`experiments/exp40_inverse_game.py` (Proposition 6) and
+`experiments/exp42_private_hopper.py` (Proposition 8).
 
 Notation. Channels `C`, `|C| = M`; slots `t = 1..T`; true hop `c_t`; detection set
 `D_t ⊆ C`; detection-level sensor with detection probability `P_d` and independent
@@ -450,6 +451,122 @@ the 0.38 floor).
 
 ---
 
+## Proposition 8 (a differentially private hopper: what privacy bounds, and why it backfires)
+
+**Setting** (`fhew/private_learners.py`). The natural defence against Proposition 5 is
+to make the adaptive hopper differentially private in the feedback it learns from. The
+*private Hedge* hopper releases every sensed loss entry through the Laplace mechanism
+before learning from it,
+`logw_t = -eta (L_t + Y_t)`, `Y_t = s sum_{u<t} Z_u`, `Z_u ~ Laplace(0, 1)^M` i.i.d.,
+`s = Delta / eps`, `p_t = softmax(logw_t)`, where `L_t` is the cumulative sensed jammed
+band of Proposition 5 and `Delta = 1` the sensitivity of one entry. (Private EXP3 /
+Exp3-IX perturb the scalar reward instead, then clip: post-processing.) The jammer knows
+the mechanism (Kerckhoffs) and its own jam log, so it knows `L_t`; it does not know `Y_t`.
+It tracks `Y_t` with a Gaussian filter, `PrivateHedgeGaussianHypothesis`, in the same
+bank and under the same detection-level likelihood.
+
+**Proposition 8.**
+
+(a) *Privacy.* For any jamming strategy, adaptive ones included, held fixed, the hopper's
+channel sequence `(c_1, ..., c_T)` is `eps`-differentially private with respect to any
+single loss entry `loss_u(a)`, and `k eps`-DP for a probe that changes `k` entries.
+Hence any test the jammer runs on the hopper's channels, to decide whether a `k`-entry
+probe happened, has total-variation advantage `<= tanh(k eps / 2)` and gains
+`KL <= (k eps)^2 / 2` nats.
+
+(b) *Scale confounding.* If the loss is flat across the effective arms at every slot (no
+excitation, Proposition 5), the hop law of private Hedge depends on `(eta, eps)` only
+through `eta / eps`: the pairs `(eta, eps)` and `(c eta, c eps)` induce the same law for
+every `c > 0`, and the same *paths* under common noise draws. Excitation (`L_t`
+non-flat) separates them.
+
+(c) *Evasion cap.* Condition on the hopper's state at slot `t` and on its current channel
+`c_t`. Jamming `c_t` at slot `t` raises the hopper's chance of leaving it by at most
+`e^eps`:
+`P(c_{t+1} != c_t | jam) <= e^eps P(c_{t+1} != c_t | no jam)`.
+
+(d) *Stickiness.* With no excitation, `P(c_{t+1} = c_t) -> 1` as
+`kappa_t = eta Delta sqrt(2t) / eps -> infinity`. Together with (c), the private
+hopper's escape probability under jamming is at most `e^eps` times a spontaneous
+switching rate that vanishes with `kappa_t`.
+
+*Proof.* (a) Fix the jamming strategy, a deterministic function of the transcript so
+far (randomised strategies mix). In two worlds that differ only in entry `(u, a)`, every
+other entry is the same function of the past transcript. The joint density of the
+released noisy losses therefore differs by one Laplace factor
+`exp(-eps |x - l| / Delta) / exp(-eps |x - l'| / Delta) <= e^eps`. The channels are
+post-processing of the releases and of independent sampling randomness, so they are
+`eps`-DP; `k` entries give `k eps` (group privacy). The TV bound is the
+hypothesis-testing form of DP: `alpha + e^eps beta >= 1` and `beta + e^eps alpha >= 1`
+give `1 - alpha - beta <= tanh(eps / 2)`. Pure `eps`-DP implies `eps^2 / 2`-zCDP
+(Bun & Steinke 2016, Prop. 3.3), whose Rényi divergences satisfy
+`D_alpha <= alpha eps^2 / 2`; letting `alpha -> 1` gives the KL bound.
+(b) If `L_t = l_t 1` on the effective arms, softmax drops the constant, so
+`p_t = softmax(-eta Y_t) = softmax(-(eta Delta / eps) sum_{u<t} Z_u)`. This is a
+function of `eta / eps` and the unit draws alone, so the two pairs give the same paths
+under common draws and the same law in general. With `L_t` non-flat, `eta L_t` enters
+separately, and the score in `eta` at fixed `eta / eps` is the Proposition 5 score,
+positive exactly on the excited slots.
+(c) Apply (a) to the single entry `(t, c_t)` and the event `{c_{t+1} != c_t}`. The
+slot-`t` noise is fresh, so the bound holds conditionally on the state and the history,
+and hence also marginally.
+(d) With `L_t` flat, `Y_t / (s sqrt t)` converges in distribution to `N(0, 2 I)` by the
+CLT, so `eta Y_t` has the law of `kappa_t G` with `G ~ N(0, I)` up to `o(1)`. For a
+continuous `G`, `max_a softmax(-kappa G)_a -> 1` as `kappa -> infinity`. One more step
+moves `eta Y` by `O(eta s)`, which is `o(kappa_t)`, so `p_{t+1}` concentrates on the
+same arm, and `P(c_{t+1} = c_t) = E sum_a p_t(a) p_{t+1}(a) -> 1`. ∎
+
+**Why this is a negative result for the defence.** Item (a) is the guarantee the
+defence was built for, but it protects the *losses*, and the jammer already knows them:
+they are its own power plus the interference it senses. What the jammer needs is the
+learner's response to them, and (b) shows privacy does not hide it. Without excitation
+the ratio `eta / eps` is readable from the noise-driven wander alone (the noise makes
+Hedge self-exciting, like EXP3's importance weights); with excitation, `eta` and `eps`
+are each readable. Item (d), not (c), explains the throughput loss. The cap in (c)
+holds but is far from binding: one jam moves a Hedge hopper at `eta = 0.15` very little,
+private or not, so the measured escape ratio is about `1.01–1.06` at every `eps`. What
+privacy changes is the *denominator*, the spontaneous switching rate. Input-perturbation
+noise is *integrated*: it is never re-drawn, so it accumulates into a random walk whose
+spread `kappa_t` grows like `sqrt t`. The hopper becomes a perturbed leader with a
+*fixed* perturbation, settled on one channel. A follower that keeps jamming the
+last-seen channel is the right attack on such a hopper. The privacy that plain Hedge
+already gets from re-drawing its channel every slot is the alternative: each draw is the
+exponential mechanism, so it is `2 eta Delta`-DP, composing to
+`hedge_sampling_epsilon(eta, T)`. It does not accumulate noise, but at useful rates over
+a 200-slot window it is weak: `eps ~ 3` at `eta = 0.02` and `~ 41` at `eta = 0.15`.
+
+*Check (exp42; `fhew.private_learners.evasion_check`; 20 seeds, `M = 16`, strong
+sensor, Hedge `eta = 0.15`, 200 slots).*
+
+- (a, b) *Identification.* The exp39 bank, which has no private hypotheses, loses the
+  rule as `eps` falls (recovered on 1.00 / 0.70 / 0.00 / 0.00 of engagements at
+  `eps = 10 / 3 / 1 / 0.3`). The privacy-aware bank recovers the rule at every `eps`
+  (0.95–1.00). It recovers `eps` itself on 0.75 / 0.95 / 1.00 of engagements at
+  `eps = 3 / 1 / 0.3`, and the exact rate on 0.80 at `eps = 1`. At `eps = 0.3` the
+  noise swamps the loss signal: `eps` is recovered every time but the rate never is.
+- *Forecastability.* The privacy-aware bank's one-step forecast beats uniform by
+  0.09 nats/slot against the non-private hopper and by **1.10** against `eps = 0.3`;
+  the top-3 hit rate rises from 0.32 to 0.77.
+- (b) *Ridge.* On a grid built so that three `(eta, eps)` pairs share the truth's
+  `eta / eps`, and with no jamming over 400 slots, the true pair gets exactly half the
+  mass of the other two together (0.315 vs 0.629; the six off-ridge pairs get 0.056).
+  With the reactive jammer the true pair gets 0.85.
+- (c) *Cap.* The measured `ln` escape ratio at slot 200 is 0.012 / 0.020 / 0.045 /
+  0.060 at `eps = 10 / 3 / 1 / 0.3`. Every value is far below `eps`; the non-private
+  value is 0.011.
+- (d) *Stickiness.* `P(stay | no jam)` at slot 200 is 0.09 / 0.16 / 0.49 / 0.82 at
+  `eps = 10 / 3 / 1 / 0.3`, against 0.08 for non-private Hedge; at slot 20 it is
+  0.07 / 0.08 / 0.13 / 0.49.
+- *Throughput, with 4 of 16 channels carrying static interference.* Success rates
+  against the follower jammer: uniform hopping 0.63; plain Hedge 0.70 / 0.74 / 0.74 at
+  `eta = 0.02 / 0.05 / 0.15` (window `eps` from sampling ≈ 3 / 9 / 41); private Hedge
+  0.74 / 0.72 / 0.63 / **0.22** at `eps = 10 / 3 / 1 / 0.3`. At `eps = 0.3` the
+  follower denies 76 % of slots. The forecast jammer gives the same ordering.
+  Input perturbation strong enough to give a meaningful guarantee (`eps <= 1`) is no
+  better than not learning, and at `eps = 0.3` it is much worse.
+
+---
+
 ## References
 
 - I. Gibbs and E. Candès, "Adaptive conformal inference under distribution shift," NeurIPS 2021.
@@ -464,3 +581,8 @@ the 0.38 floor).
 - P. Mertikopoulos and Z. Zhou, "Learning in games with continuous action sets and unknown payoff functions," Math. Programming 2019 (monotone games / VIs).
 - M. Mohri, A. Rostamizadeh and A. Talwalkar, *Foundations of Machine Learning*, 2nd ed. 2018 (Rademacher complexity, contraction).
 - J. Bertsekas and others on Tikhonov-regularised variational inequalities; receding-horizon estimation.
+- M. Bun and T. Steinke, "Concentrated differential privacy: simplifications, extensions, and lower bounds," TCC 2016 (pure DP ⇒ zCDP).
+- C. Dwork, A. Roth, *The Algorithmic Foundations of Differential Privacy*, FnT-TCS 2014 (Laplace mechanism, post-processing, group privacy).
+- C. Dwork, G. N. Rothblum and S. Vadhan, "Boosting and differential privacy," FOCS 2010 (advanced composition).
+- P. Kairouz, S. Oh and P. Viswanath, "The composition theorem for differential privacy," ICML 2015 (hypothesis-testing form of DP).
+- A. C. Y. Tossou and C. Dimitrakakis, "Achieving privacy in the adversarial multi-armed bandit," AAAI 2017 (private EXP3).

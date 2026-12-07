@@ -58,6 +58,7 @@ from experiments import (
     exp39_learner_identification,
     exp40_inverse_game,
     exp41_online_conformal,
+    exp42_private_hopper,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -106,6 +107,7 @@ EXPERIMENTS = {
     "exp39": exp39_learner_identification,
     "exp40": exp40_inverse_game,
     "exp41": exp41_online_conformal,
+    "exp42": exp42_private_hopper,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -113,7 +115,7 @@ EXPERIMENTS = {
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
-                   "exp34", "exp36", "exp39", "exp40"}
+                   "exp34", "exp36", "exp39", "exp40", "exp42"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -284,6 +286,12 @@ def _headline(name: str, r: dict) -> dict:
                         e: {"reactive": r["B"]["hedge"]["reactive"][e]["exact"]["mean"],
                             "null": r["B"]["hedge"]["null"][e]["exact"]["mean"]}
                         for e in r["B"]["hedge"]["reactive"]}}
+        if name == "exp42":
+            return {"rule_recovered": {e: {b: v["rule"]["mean"] for b, v in d.items()}
+                                       for e, d in r["A"].items()},
+                    "success_vs_follower": {a: v["reactive"]["success"]["mean"]
+                                            for a, v in r["B"]["arms"].items()},
+                    "stickiness_t200": {e: v["stickiness"] for e, v in r["D"]["200"].items()}}
         if name == "exp38":
             return {"h0_prior": {k: v["oob_unknown"]["mean"] for k, v in r["C"].items()},
                     "fixed_share_post_switch": {k: v["post_switch_top1"]["mean"]

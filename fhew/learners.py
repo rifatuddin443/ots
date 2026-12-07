@@ -286,7 +286,15 @@ _LEARNERS = {c.name: c for c in (Exp3Learner, Exp3IXLearner, QLearner, HedgeLear
                                  FollowerAvoidLearner)}
 
 
+def register_learner(cls: type[LearnerModel]) -> type[LearnerModel]:
+    """Add a learner class to the registry :func:`make_learner` draws from."""
+    _LEARNERS[cls.name] = cls
+    return cls
+
+
 def make_learner(rule: str, M: int, eff_mask: np.ndarray, **params) -> LearnerModel:
+    if rule not in _LEARNERS and rule.startswith("dp_"):
+        import fhew.private_learners  # noqa: F401  (registers the private rules on import)
     if rule not in _LEARNERS:
         raise ValueError(f"unknown learner '{rule}'; have {sorted(_LEARNERS)}")
     return _LEARNERS[rule](M, eff_mask, **params)
@@ -652,13 +660,17 @@ def build_identification_bank(channels: ChannelSet, horizon: int, sensor: Sensor
                               jam_log: JamLog, effect: EffectModel, *,
                               generator_specs=None, feedback_mode: str = "spectrum",
                               learner_kwargs: dict | None = None,
-                              stopping: dict | None = None, h0_prior_floor: float = 0.2):
+                              stopping: dict | None = None, h0_prior_floor: float = 0.2,
+                              extra_learners=None):
     """A :class:`fhew.experts.HypothesisBank` over generator *and* learner hypotheses.
 
     ``generator_specs`` (default: the conference bank + context-mixing) describe the
     oblivious families; the learner hypotheses are added over their parameter grids
     (:func:`learner_specs`). H_0 stays active, so an emitter that is neither an in-grid
-    learner nor an in-bank generator routes to *unknown*.
+    learner nor an in-bank generator routes to *unknown*. ``extra_learners`` is an
+    optional list of further ``(label, hypothesis)`` pairs (e.g. the privacy-aware
+    hypotheses of :mod:`fhew.private_learners`), appended after the learner grid; their
+    labels are returned with the learner labels.
     """
     from fhew.config import default_bank_specs
     from fhew.experts import (H0Hypothesis, HypothesisBank, HypothesisSpec,
@@ -675,6 +687,7 @@ def build_identification_bank(channels: ChannelSet, horizon: int, sensor: Sensor
     gen_labels = [sp.label for sp in generator_specs]
     learners = learner_specs(channels, jam_log, effect, feedback_mode=feedback_mode,
                              **(learner_kwargs or {}))
+    learners = list(learners) + list(extra_learners or [])
     learner_labels = [lab for lab, _ in learners]
     learner_hyps = [h for _, h in learners]
     h0 = H0Hypothesis(channels, mode="uniform")

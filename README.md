@@ -182,6 +182,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp26_evasion` | thesis §13 (new) | **Closed-loop jammer evasion**: fraction of hops denied, emitter oblivious vs reactive, per family and sensor; the evasion dividend and the game curve (denial & `kappa` vs aggressiveness) |
 | `exp27_deception` | thesis §13 (new) | **Counter-reconnaissance deception**: induced false-ID vs decoy persistence (`H_0` vs no-`H_0`), and tones/denial vs number of coherent decoys in the closed loop |
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
+| `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game and the CSPRNG value |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -801,6 +802,45 @@ Figure and method details: `docs/methodology_and_results.md` §5.21.
 python -m experiments.exp41_online_conformal          # ~4 min
 ```
 
+## Does differential privacy protect an adaptive hopper? (`exp42`, a negative result)
+
+`exp39` shows that an adaptive hopper is identifiable once the jammer excites it. The
+obvious defence is to make the hopper differentially private in the feedback it learns
+from. `fhew/private_learners.py` adds private Hedge, EXP3 and Exp3-IX: every sensed loss
+entry passes through the Laplace mechanism before the learner sees it, so the hopper's
+whole channel sequence is `eps`-DP in any single jam (Proposition 8 (a) in
+[`docs/theory.md`](docs/theory.md)). The jammer is the strongest we can build. It knows
+the mechanism (Kerckhoffs) and tracks the hopper's unknown noise with a Gaussian filter,
+inside the same bank and under the same likelihood. `exp42` uses 20 seeds, `M = 16`, a
+strong sensor and Hedge at `eta = 0.15`.
+
+Figure and method details: `docs/methodology_and_results.md` §5.22.
+
+- **Privacy does not hide the learner.** The exp39 bank has no private hypotheses, and
+  it loses the rule as `eps` falls (1.00 → 0.70 → 0 → 0 at `eps = 10 / 3 / 1 / 0.3`).
+  The privacy-aware bank recovers the rule at every `eps` (0.95–1.00) and recovers `eps`
+  itself (0.95 at `eps = 1`, 1.00 at `eps = 0.3`). Its forecast gets *better* as the
+  hopper gets more private: 0.09 nats/slot over uniform against the non-private hopper,
+  1.10 against `eps = 0.3` (top-3 hit rate 0.32 → 0.77).
+- **Strong privacy is worse than not learning.** With 4 of 16 channels interfered, the
+  success rate against the follower jammer is 0.63 for uniform hopping and 0.74 for plain
+  Hedge. Private Hedge gets 0.74 / 0.72 / 0.63 / 0.22 at `eps = 10 / 3 / 1 / 0.3`; at
+  `eps = 0.3` the follower denies 76 % of slots. Plain Hedge already has some privacy
+  from re-drawing its channel every slot, but over 200 slots it is weak (`eps ≈ 3` at
+  `eta = 0.02`).
+- **Why.** DP protects the *losses*, and the jammer already knows them: they are its own
+  power plus the interference it senses. Without jamming the rate is confounded with
+  `eps` (the law depends only on `eta / eps`, exactly, Prop. 8 (b)), and excitation
+  breaks the tie. A jam can raise the chance of leaving the current channel by at most
+  `e^eps`; that cap holds but is loose. The real damage is that input-perturbation noise
+  is never re-drawn, so it accumulates into a random walk. The private hopper becomes a
+  *sticky* perturbed leader: it stays put on 82 % of slots at `eps = 0.3`, against 8 %
+  for non-private Hedge. That is exactly what a follower jammer exploits.
+
+```bash
+python -m experiments.exp42_private_hopper            # ~10 min; --quick for 8 seeds
+```
+
 ## Package layout
 
 Each concern is a single flat module in `fhew/` (the former subpackages were
@@ -861,11 +901,14 @@ fhew/
   stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
   learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
                      replayed from the jam log, in the same bank — thesis headline
+  private_learners.py  differentially private hoppers (Laplace input perturbation on
+                     Hedge/EXP3/Exp3-IX), DP accounting, and the privacy-aware jammer
+                     hypotheses (Gaussian filter / particle filter) — exp42
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp41 + shared style/harness
-scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, the torch
+experiments/         exp1..exp42 + shared style/harness
+scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, the torch
                      baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
@@ -878,6 +921,7 @@ tests/test_sequences.py           23 tests for the structured-sequence experts
 tests/test_conformal.py           13 tests for the conformal sets (+ label-noise debiasing) + identification converse
 tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
+tests/test_private_learners.py    16 tests for the DP hoppers, accounting, exact-replay and ridge invariance
 tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
 tests/test_rl.py                  19 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
@@ -967,5 +1011,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 363 tests
+python -m pytest        # 379 tests
 ```
