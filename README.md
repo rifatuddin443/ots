@@ -182,6 +182,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp26_evasion` | thesis §13 (new) | **Closed-loop jammer evasion**: fraction of hops denied, emitter oblivious vs reactive, per family and sensor; the evasion dividend and the game curve (denial & `kappa` vs aggressiveness) |
 | `exp27_deception` | thesis §13 (new) | **Counter-reconnaissance deception**: induced false-ID vs decoy persistence (`H_0` vs no-`H_0`), and tones/denial vs number of coherent decoys in the closed loop |
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
+| `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game and the CSPRNG value |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -801,6 +802,47 @@ Figure and method details: `docs/methodology_and_results.md` §5.21.
 python -m experiments.exp41_online_conformal          # ~4 min
 ```
 
+## Propose → Verify → Mix: a neural program synthesiser for the hopper (`exp43`)
+
+The enumeration / Berlekamp-Massey / rule-search experts crack *small* program spaces. An
+`L`-bit LFSR is one of `2^L` programs (`L = 32` → 4.3×10⁹), far beyond the ~1.4×10⁵ rules
+`RuleSearchHypothesis` enumerates. `fhew/pvm/` adds the learned route the journal asks for:
+
+1. **Propose** — a seq2seq Transformer (`fhew/pvm/propose.py`, needs `torch`) reads the
+   per-slot detection masks and writes a candidate program in a small grammar
+   (`fhew/pvm/dsl.py`): recurrence coefficients, LFSR taps, or LCG parameters.
+2. **Verify** — the exact sensor-aware likelihood (`fhew/pvm/verify.py`) seeds the
+   candidate from the longest clean run, rolls it forward across gaps, and admits it only
+   if it beats uniform by a margin and predicts the post-seed clean channels. This is the
+   guarantee (Proposition 8, `docs/theory.md`): a checked program predicts its generator at
+   top-1 = 1, and the false-accept rate on a structure-free stream is ~0.
+3. **Mix** — survivors become point-mass `ProgramHypothesis` experts in Fixed-Share, so a
+   discovered program competes under the same `log N` regret bound as the hand-built bank.
+
+The proposer is trained the way the checker demands: **supervised** first, then
+**REINFORCE** on the checked log-likelihood. RL is genuinely needed — the grammar is
+redundant (distinct token sequences roll out the same channels) and the checker is
+non-differentiable — so the reward is defined on *behaviour*, not tokens.
+
+- **Why RL, not teacher forcing.** On held-out streams greedy *exact-token* match is **0%**
+  while the *behavioural* accept rate (the checker accepts a sampled program) is **30%**:
+  the model writes correct-but-differently-spelled programs. REINFORCE on the checked
+  reward lifts the sampled reward over its run and the held-out behavioural accept to 32 %.
+- **The checker is a free precision guarantee.** 0 false-accepts across 800 checks on
+  CSPRNG streams (trained *and* random proposer); a verified program mixed in lifts
+  next-hop top-1 to **1.00** from the universal predictor's 0.55–0.90 on arithmetic,
+  lagged-Fibonacci, order-3 linear and bilinear recurrences, and leaves CSPRNG untouched.
+- **Honest scaling caveat.** At `M = 16` the recurrence space is small enough that random
+  proposal + the exact checker matches the CPU-trained proposer, and the universal
+  predictor already covers these families. The learned proposer's advantage is for the
+  large spaces above; reaching it needs larger-scale training (run it yourself — the
+  implementation is complete and `exp43` trains a small model end-to-end in ~10 min CPU).
+
+```bash
+pip install torch
+python -m experiments.exp43_propose_verify_mix          # ~10 min CPU; --quick for a smoke run
+```
+
 ## Package layout
 
 Each concern is a single flat module in `fhew/` (the former subpackages were
@@ -861,10 +903,13 @@ fhew/
   stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
   learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
                      replayed from the jam log, in the same bank — thesis headline
+  pvm/               Propose→Verify→Mix: program DSL, the exact-likelihood checker,
+                     the Fixed-Share ProgramHypothesis, and the torch Transformer
+                     proposer (supervised + REINFORCE) — exp43
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp41 + shared style/harness
+experiments/         exp1..exp43 + shared style/harness
 scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, the torch
                      baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
@@ -878,6 +923,7 @@ tests/test_sequences.py           23 tests for the structured-sequence experts
 tests/test_conformal.py           13 tests for the conformal sets (+ label-noise debiasing) + identification converse
 tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
+tests/test_pvm.py                 12 tests for Propose→Verify→Mix (1 torch test skips if absent)
 tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
 tests/test_rl.py                  19 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
@@ -967,5 +1013,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 363 tests
+python -m pytest        # 375 tests (1 skips without torch)
 ```

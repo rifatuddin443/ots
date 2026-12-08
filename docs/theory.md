@@ -1,12 +1,13 @@
 # Theoretical guarantees
 
-Seven results that turn demonstrated behaviour into stated, checkable guarantees. Each is
+Eight results that turn demonstrated behaviour into stated, checkable guarantees. Each is
 stated for the system **as implemented** (the code paths are named), each has a
 computable counterpart in `fhew/theory.py` (or the module it names), and each is checked
 episode by episode: `experiments/exp35_theory_checks.py` (Propositions 1–3 and 7),
 `experiments/exp21_identification_converse.py` (Proposition 4),
 `experiments/exp39_learner_identification.py` (Proposition 5) and
-`experiments/exp40_inverse_game.py` (Proposition 6).
+`experiments/exp40_inverse_game.py` (Proposition 6) and
+`experiments/exp43_propose_verify_mix.py` (Proposition 8).
 
 Notation. Channels `C`, `|C| = M`; slots `t = 1..T`; true hop `c_t`; detection set
 `D_t ⊆ C`; detection-level sensor with detection probability `P_d` and independent
@@ -450,6 +451,86 @@ the 0.38 floor).
 
 ---
 
+## Proposition 8 (the Verify guarantee: a checked program is a sound expert)
+
+**Setting** (`fhew/pvm/`). A proposer (a Transformer, `fhew/pvm/propose.py`) writes
+candidate deterministic programs `P` -- recurrence coefficients, LFSR taps, LCG
+parameters (`fhew/pvm/dsl.py`). The **checker** (`fhew/pvm/verify.py`) seeds a candidate
+from the longest run of consecutive clean detections, rolls it forward deterministically,
+and scores the whole lossy stream with the exact sensor emission (Proposition 1's
+`e_t`). It admits `P` iff the mean per-slot log-likelihood ratio over uniform exceeds a
+margin `delta` and `P` predicts at least a fraction `rho` of the post-seed clean slots.
+Admitted programs become point-mass experts in the Fixed-Share mixture.
+
+**Proposition 8.**
+
+(a) *Soundness / no harm.* Admitting a program cannot cost the predictor more than
+Fixed-Share's regret allows: a `ProgramHypothesis` is one more expert, so the mixture's
+cumulative log-loss stays within `log N / eta` of the best expert in the pool (Theorem 2),
+`N` the expert count. A program that stops matching the stream loses mixture weight in a
+logarithmic number of slots.
+
+(b) *Completeness on a clean lock.* If `P` is the true generator and the seed run is at
+least `warmup(P)` long with a perfect sensor, the checker scores every post-seed slot at
+`log(P_d/P_fa) - log(1/M) = log(M P_d / P_fa) > 0` per detected hop, so its mean LLR is
+bounded away from zero and it is admitted for any `delta < log(M P_d/P_fa)`; once admitted
+it predicts the next channel exactly, so its top-1 accuracy is 1.
+
+(c) *Precision against structure-free streams.* On a stream with no exploitable structure
+(an ideal CSPRNG), any fixed deterministic program's rolled-out channel is independent of
+the truth, so its expected per-slot LLR is `E[log ratio] = -D_KL(uniform || emission) <= 0`;
+the admission probability of each candidate is therefore at most the one-sided
+large-deviation tail `exp(-n I(delta))` in the scored length `n`, which the margin makes
+negligible. A proposer that offers `K` candidates has false-accept probability at most
+`K exp(-n I(delta))`.
+
+*Proof sketch.* (a) is the Fixed-Share bound applied to the augmented pool; a
+`ProgramHypothesis` satisfies the expert interface (`step` reports the predictive the
+mixture scores it by). (b) the reduced emission at a detected true channel is
+`log(P_d/P_fa)` and the uniform baseline is `log(1/M)` after the common all-false-alarm
+factor cancels; a deterministic correct program rolls forward without error across gaps,
+so every post-seed slot contributes that gap. (c) under uniform truth the program's
+channel and the detections are independent, the per-slot score has non-positive mean by
+Gibbs' inequality, and Cramer's theorem bounds the probability that the empirical mean
+exceeds `delta > 0`; a union bound over `K` candidates gives the stated rate. ∎
+
+**Why the proposer is learned, and why with RL.** Soundness (a, c) makes the proposer's
+*precision* a free lunch -- a wrong program is caught -- so the proposer only has to raise
+*recall* in a space too large to enumerate (an `L`-bit LFSR is one of `2^L` programs;
+`L = 32` is `4 x 10^9`, versus the ~`1.4 x 10^5` rules the enumeration expert
+(`RuleSearchHypothesis`) scores). The grammar is redundant: distinct token sequences roll
+out the same channels, so teacher forcing penalises correct-but-differently-written
+programs, and the reward that matters -- the checker's verdict -- is non-differentiable.
+Both force a policy-gradient (REINFORCE) stage on the checked reward rather than
+supervision alone (the d'Ascoli et al. 2022 symbolic-regression setting is the clean-data,
+single-canonical-form special case).
+
+*Check (exp43; `fhew.pvm`; 20 seeds, `M = 16`, strong sensor, recurrence grammar).*
+
+- *(a) no harm.* Adding the discovered experts never lowers next-hop top-1 accuracy; on a
+  CSPRNG stream nothing is admitted, so the predictor is identical to the universal
+  predictor alone (0.06 either way).
+- *(b) a clean lock predicts perfectly.* The exact program for each structured family is
+  admitted on every seed and, mixed in, lifts top-1 to **1.00** from the universal
+  predictor's 0.90 (arithmetic), 0.70 (lagged-Fibonacci), 0.55 (order-3 linear
+  recurrence) and 0.82 (bilinear recurrence) -- the headroom the proposer is trained to
+  reach.
+- *(c) precision.* Across 20 CSPRNG streams and 40 candidate programs each (800 checks),
+  the false-accept rate is **0** for both the trained and a random proposer.
+- *Why RL.* Greedy exact-token match on held-out streams is **0%** while the behavioural
+  accept rate (the checker accepts a sampled program) is **30%** -- distinct token
+  sequences roll out the same channels, so teacher forcing optimises the wrong target.
+  REINFORCE on the checked reward raises the sampled reward over its 160 steps and the
+  held-out behavioural accept to 32%.
+- *Scaling caveat (honest).* At `M = 16` the recurrence space is small enough that random
+  proposal plus the exact checker matches the CPU-trained proposer, and the universal
+  predictor already covers these families. The proposer's advantage is reserved for the
+  large spaces panel D quantifies -- a length-32 LFSR is one of `4.3 x 10^9` programs,
+  versus the `1.4 x 10^5` rules the enumeration expert scores -- which need the
+  larger-scale training this repo leaves to the user.
+
+---
+
 ## References
 
 - I. Gibbs and E. Candès, "Adaptive conformal inference under distribution shift," NeurIPS 2021.
@@ -464,3 +545,5 @@ the 0.38 floor).
 - P. Mertikopoulos and Z. Zhou, "Learning in games with continuous action sets and unknown payoff functions," Math. Programming 2019 (monotone games / VIs).
 - M. Mohri, A. Rostamizadeh and A. Talwalkar, *Foundations of Machine Learning*, 2nd ed. 2018 (Rademacher complexity, contraction).
 - J. Bertsekas and others on Tikhonov-regularised variational inequalities; receding-horizon estimation.
+- S. d'Ascoli, P.-A. Kamienny, G. Lample and F. Charton, "Deep symbolic regression for recurrent sequences," ICML 2022 (Transformer sequence-to-program; the clean-integer precedent).
+- R. J. Williams, "Simple statistical gradient-following algorithms for connectionist reinforcement learning," Machine Learning 8, 1992 (REINFORCE).

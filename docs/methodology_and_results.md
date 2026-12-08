@@ -1021,6 +1021,55 @@ action: the label it calibrates on must not be selected by whether it hit.
 
 ---
 
+### 5.22 Propose → Verify → Mix: a neural program synthesiser — `exp43_propose_verify_mix.png`
+
+![exp43_propose_verify_mix.png](figures/exp43_propose_verify_mix.png)
+
+*M = 16, strong sensor (0.98, 0.005), 20 seeds; a seq2seq Transformer (d = 128, 3 layers)
+trained supervised then with REINFORCE on the checked reward. Needs `torch`; the DSL,
+checker and mixing are numpy-only.* The proposer reads the per-slot detection masks and
+emits a program token sequence (`fhew/pvm/dsl.py`): recurrence coefficients in the basis
+`(c1, c2, c3, c1², c1·c2)` + constant, an LFSR length and tap mask, or an LCG `(a, c)`.
+The checker (`fhew/pvm/verify.py`) seeds the candidate from the longest consecutive clean
+run, rolls it forward across gaps, and scores every slot with the exact reduced emission;
+it admits a program only if its mean per-slot log-likelihood ratio over uniform exceeds a
+margin and it predicts the post-seed clean channels. Survivors become point-mass
+`ProgramHypothesis` experts in Fixed-Share.
+
+**Panel A / A′ — why RL, not teacher forcing.** On held-out streams greedy *exact-token*
+match is **0 %** while the *behavioural* accept rate (the checker accepts a sampled
+program) is **30 %**: the grammar is redundant, so distinct token sequences roll out the
+same channels and cross-entropy penalises correct-but-differently-written programs.
+REINFORCE on the checked reward (the checker is the non-differentiable environment) raises
+the smoothed per-step reward over its 160 steps and the held-out behavioural accept to
+32 %.
+
+**Panel B — the checker is an exact precision guarantee.** Across 20 CSPRNG streams × 40
+candidate programs (800 checks) the false-accept rate is **0** for both the trained and a
+random proposer (Proposition 8 (c)). Accept rate on the structured families is comparable
+for the neural and random proposers at this `M` (see the caveat below).
+
+**Panel C — a verified program is a perfect expert, and mixing never hurts.** The exact
+program for each family, mixed into the predictor, lifts next-hop top-1 accuracy to
+**1.00** from the universal context-mixer's 0.90 (arithmetic), 0.70 (lagged-Fibonacci),
+0.55 (order-3 linear recurrence) and 0.82 (bilinear recurrence); on CSPRNG nothing is
+admitted and the predictor is unchanged (0.06). The neural proposer realises a fraction of
+that ceiling at CPU-training scale (admitted on 8–17 % of seeds); the gap is the
+proposer's training headroom.
+
+**Why a learned proposer at all, and the honest caveat.** The value is for program spaces
+too large to enumerate: a length-32 LFSR is one of `4.3 × 10⁹` programs and an order-`k`
+recurrence one of `M^(k+1)`, versus the `1.4 × 10⁵` rules `RuleSearchHypothesis` scores.
+At `M = 16` on CPU the recurrence space is small enough that random proposal plus the exact
+checker matches the trained proposer, and the universal predictor already covers these
+families — so the headline here is the *architecture and its guarantee*, not a win over
+the existing bank. Reaching the large-space regime needs the larger-scale training the
+implementation is built for and this repo leaves to the user (d'Ascoli et al. 2022 is the
+clean-integer-sequence precedent; the lossy sensor and the behavioural reward are what is
+new).
+
+---
+
 ## 6. Discussion of observed behaviour
 
 **Prediction, not identification, is the deliverable.** Identification is fast and

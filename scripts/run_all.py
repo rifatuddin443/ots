@@ -58,6 +58,7 @@ from experiments import (
     exp39_learner_identification,
     exp40_inverse_game,
     exp41_online_conformal,
+    exp43_propose_verify_mix,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -106,6 +107,7 @@ EXPERIMENTS = {
     "exp39": exp39_learner_identification,
     "exp40": exp40_inverse_game,
     "exp41": exp41_online_conformal,
+    "exp43": exp43_propose_verify_mix,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -113,7 +115,7 @@ EXPERIMENTS = {
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
-                   "exp34", "exp36", "exp39", "exp40"}
+                   "exp34", "exp36", "exp39", "exp40", "exp43"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -288,6 +290,18 @@ def _headline(name: str, r: dict) -> dict:
             return {"h0_prior": {k: v["oob_unknown"]["mean"] for k, v in r["C"].items()},
                     "fixed_share_post_switch": {k: v["post_switch_top1"]["mean"]
                                                 for k, v in r["B"].items()}}
+        if name == "exp43":
+            if "error" in r.get("meta", {}):
+                return {"note": r["meta"]["error"]}
+            A = r["A"]
+            return {"why_rl": {"exact_match": A["rl"]["exact_match"],
+                               "behavioural_accept": A["rl"]["behavioural"]},
+                    "rl_reward": {"start": A["curve"][0]["reward"],
+                                  "end": A["curve"][-1]["reward"]},
+                    "csprng_false_accept": r["B"]["csprng"]["neural"]["mean"],
+                    "mix_lift": {k: {"base": v["base_top1"]["mean"],
+                                     "oracle": v["oracle_top1"]["mean"]}
+                                 for k, v in r["C"].items()}}
         if name == "exp41":
             A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
             return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)
