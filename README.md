@@ -182,7 +182,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp26_evasion` | thesis §13 (new) | **Closed-loop jammer evasion**: fraction of hops denied, emitter oblivious vs reactive, per family and sensor; the evasion dividend and the game curve (denial & `kappa` vs aggressiveness) |
 | `exp27_deception` | thesis §13 (new) | **Counter-reconnaissance deception**: induced false-ID vs decoy persistence (`H_0` vs no-`H_0`), and tones/denial vs number of coherent decoys in the closed loop |
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
-| `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game and the CSPRNG value |
+| `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
 ### Headline findings (30 seeds, `M=16`, `T=100`)
@@ -497,18 +497,29 @@ tested against adversaries you wrote?**
   an **exact LP meta-Nash** (`lp_nash`; fictitious play as fallback), and a
   best-response oracle that trains a fresh PPO policy *and* scores a library of
   hand-built strong strategies (reactive evasion radios, the EXP3 bandit, the
-  pretrained DQN hopper; the conformal / reactive / kappa-rule OTS jammers) against
-  the meta. Scripted hoppers draw a fresh key every episode (common random numbers
-  across strategies). **Exploitability** — the most any oracle candidate gains over
-  the meta — is therefore a **lower bound** on the true exploitability, re-measured on
-  held-out seeds to remove the best-of-noisy-candidates selection bias. In `exp28`
-  (8 seeds, 6 iterations) it falls from **≥ 0.326** (held-out 0.37) at the oblivious
-  seed populations to **0.001** (held-out 0.000), with the meta-Nash denial settling
-  at **0.074**. That value is *below* the 0.131 the pipeline gets on an oblivious
-  CSPRNG because the meta hopper mixes reactive evaders that steer away from funded
-  channels — adaptive evasion, outside Theorem 3's oblivious-hopper ceiling. (The
-  earlier certificate used one noisy RL best response from a uniform start and called
-  its gain "exploitability"; it was neither a bound nor reproducible.)
+  pretrained DQN hopper; the conformal / reactive / kappa-rule OTS jammers, and a
+  **history-independent random barrage**) against the meta. The random barrage
+  (`RandomBarrageJammer`) plays the uniform-optimal tone plan on channels drawn afresh
+  every slot, so no hopper can steer around it: it holds *every* hopper to the uniform
+  rate (~2/16 here), the jammer-side mirror of Theorem 3. Scripted hoppers and the
+  random barrage draw a fresh key every episode (common random numbers across
+  strategies). **Exploitability** — the most any oracle candidate gains over the meta —
+  is therefore a **lower bound** on the true exploitability, re-measured on held-out
+  seeds to remove the best-of-noisy-candidates selection bias. In `exp28` (8 seeds,
+  6 iterations, converged) it falls from **≥ 0.326** (held-out 0.37) at the oblivious
+  seed populations to **0.000** (held-out 0.009), with the meta-Nash denial settling at
+  **0.114** (held-out 0.126). The game value is pinned at the uniform rate from both
+  sides: the random barrage gets **0.113** against the final meta hopper and an
+  oblivious CSPRNG holds the final meta jammer to **0.128** (uniform ceiling
+  `G* = 0.123`). The equilibrium jammer is **95% random barrage, 5% OTS knapsack**:
+  every deterministic jammer, the pipeline included, is steerable by a reactive evader,
+  so against a worst-case learned hopper the safe play is to give up on prediction.
+  (Two earlier versions are retracted. The first used one noisy RL best response from a
+  uniform start and called its gain "exploitability"; it was neither a bound nor
+  reproducible. The second had no randomised jammer in its oracle and reported a
+  meta-Nash denial of 0.074 with exploitability 0.001, *below* the barrage floor: that
+  was an oracle gap — PSRO now finds the random barrage as the jammer best response at
+  iteration 1 — not adaptive evasion beating Theorem 3.)
 
 ```bash
 python -m experiments.exp28_psro_exploitability --n-iters 5   # exploitability certificate
@@ -879,7 +890,7 @@ tests/test_conformal.py           13 tests for the conformal sets (+ label-noise
 tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
 tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
-tests/test_rl.py                  19 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay)
+tests/test_rl.py                  22 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay, random-barrage floor)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
 tests/test_nn.py                  13 finite-difference checks for the numpy autograd
 tests/test_neural.py              16 tests for the neural expert (streaming = training, mixture, held-out hygiene)
@@ -967,5 +978,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 363 tests
+python -m pytest        # 366 tests
 ```

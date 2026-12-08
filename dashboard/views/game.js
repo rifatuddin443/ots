@@ -205,7 +205,10 @@
         "trained best response or a library strategy) still beats the current meta — falls from ",
         "an exploitable start toward the equilibrium. It is a ", el("b", {}, "lower bound"),
         " (a stronger best response could find more), re-measured on held-out seeds: ",
-        "evidence the system is not just winning against adversaries we wrote."));
+        "evidence the system is not just winning against adversaries we wrote. ",
+        "The jammer side can also play a ", el("b", {}, "random barrage"),
+        " (tones on channels drawn afresh each hop), which no radio can steer around, ",
+        "so the equilibrium cannot fall below the barrage floor."));
 
     const psro = (G && G.psro) || null;
     const curveWrap = el("div", { class: "gcurve" });

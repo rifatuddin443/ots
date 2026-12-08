@@ -11,6 +11,48 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
+
+The exp28 certificate reported a meta-Nash denial of **0.074** with exploitability
+**0.001**, and explained the low value as reactive evaders beating Theorem 3's
+oblivious-hopper ceiling. That was wrong. A jammer that plays the uniform-optimal
+tone plan (`exact_dp` on the barrage floor: 2 tones at power 1.5 for M = 16,
+budget 3) on channels drawn afresh every slot gets ~2/16 against *any* hopper,
+because nothing the hopper sees tells it where the next tones go. Checked by hand at
+0.122 ± 0.002 over 39,000 slots. So the meta jammer at 0.074 was beatable, and the
+0.001 was an oracle gap: the best-response library had no randomised jammer.
+
+**Change (`fhew/rl/env.py`, `fhew/rl/psro.py`).** New `RandomBarrageJammer`, added
+to `jammer_library` as `lib_random_barrage` (oracle library only, so PSRO has to
+discover it). It takes a fresh per-episode key through `reseed`, like keyed hoppers.
+`run_engagement` spawns the hopper key first and the jammer key second whenever
+either side reseeds, so a hopper's key is the same whatever jammer it meets (common
+random numbers hold).
+
+**Re-measured (`exp28`, 8 seeds, 6 iterations, converged).** Exploitability ≥ 0.326 →
+0.000 (held-out 0.37 → 0.009). Meta-Nash denial 0.114 (held-out 0.126). The random
+barrage gets 0.113 against the final meta hopper. An oblivious CSPRNG holds the
+final meta jammer to 0.128. Uniform ceiling `G* = 0.123`. PSRO picks the random
+barrage as the jammer best response at iteration 1. The final meta jammer is 95%
+random barrage, 5% OTS knapsack; the meta hopper is 80% PPO hopper, 20% DQN.
+
+**Reading.** The game value is pinned at the uniform rate from both sides: Theorem 3
+from the hopper side, the random barrage from the jammer side. Every deterministic
+jammer, the pipeline included, can be steered by a reactive evader, so in the
+worst case over learned hoppers the jammer's safe play is to stop predicting. The
+pipeline's value is against hoppers that are *not* worst case (the identified,
+oblivious ones); that gap is what safe exploitation would have to measure. Not done
+here.
+
+**Docs.** README §9/§13 paragraph and exp28 table row, exp28 and exp33 docstrings,
+`psro.py` docstrings, the dashboard game caption (`dashboard/views/game.js`, with the
+game block re-recorded) and the C15 row of the 2026-12-07 literature survey now carry
+the new numbers. `docs/figures/exp28_psro_exploitability.png` was refreshed. Three new
+tests in `tests/test_rl.py`: the random barrage holds lfsr, the evader and the EXP3
+bandit to the uniform rate while a deterministic barrage loses to the evader; its key
+is fresh per episode and common across opponents; the jammer key leaves the hopper's
+key unchanged.
+
 ## 2026-12-05 — Audit fixes: a live CDT knob, honest certificates, clean held-out sets, spec baselines
 
 An end-to-end review (code vs the Revision 3.1 spec vs the experiment outputs) found

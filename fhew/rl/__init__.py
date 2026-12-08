@@ -47,6 +47,7 @@ from fhew.rl.env import (
     JammerPolicy,
     OTSJammerPolicy,
     PhaseShiftedGenerator,
+    RandomBarrageJammer,
     ScriptedJammer,
     episode_key_rng,
     family_factory,
@@ -69,6 +70,7 @@ __all__ = [
     "family_factory",
     "fixed_key_factory",
     "OTSJammerPolicy",
+    "RandomBarrageJammer",
     "ScriptedJammer",
 ]
 

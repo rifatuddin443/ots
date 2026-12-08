@@ -17,12 +17,14 @@ with jammers it never trained against.
   the floor; the stochastic PPO policy sits near the floor throughout.
 
 **Reading "below the CSPRNG floor".** Several learned hoppers are denied *less* than
-the keyed CSPRNG. That does not contradict Theorem 3 (``docs/theory.md``): its
-ceiling is for an *oblivious* keyed hopper, whose hops are independent of the
-jammer. A learned hopper reads its own denial and the sensed jammed band and steers
-away from what the jammer funds -- adaptive evasion, a different threat model with
-its own (lower) value, which PSRO (exp28) measures as the game value rather than as
-a predictability floor.
+the keyed CSPRNG by the OTS pipeline. That does not contradict Theorem 3
+(``docs/theory.md``), whose ceiling bounds what any jammer gets *against* a keyed
+hopper. It says the pipeline is exploitable: its funding is a deterministic function
+of the sensor history, and a learned hopper that reads the sensed jammed band steers
+away from what is funded. It is not a lower game value. A jammer that draws its
+channels at random each slot (:class:`fhew.rl.env.RandomBarrageJammer`) holds every
+hopper, learned ones included, at the uniform-ceiling rate, and PSRO (exp28) ends up
+mixing exactly that jammer.
 """
 
 from __future__ import annotations

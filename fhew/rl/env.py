@@ -166,11 +166,18 @@ def run_engagement(hopper: HopperPolicy, jammer: JammerPolicy, env: EngagementEn
     A hopper with a ``reseed`` hook (a :class:`GeneratorHopper` in factory mode) is
     rebuilt first from a key rng *spawned* from ``rng`` -- a fresh key per episode that
     does not disturb ``rng``'s own stream, and is the same for every opponent played on
-    the same episode seed (common random numbers).
+    the same episode seed (common random numbers). A jammer with a ``reseed`` hook (a
+    :class:`RandomBarrageJammer`) then gets its own private key the same way. The
+    hopper's key slot is always spawned first, whether or not the hopper uses it, so
+    neither side's key depends on which opponent it faces.
     """
     if reset:
-        if hasattr(hopper, "reseed"):
-            hopper.reseed(episode_key_rng(rng))
+        if hasattr(hopper, "reseed") or hasattr(jammer, "reseed"):
+            hopper_key = episode_key_rng(rng)
+            if hasattr(hopper, "reseed"):
+                hopper.reseed(hopper_key)
+            if hasattr(jammer, "reseed"):
+                jammer.reseed(episode_key_rng(rng))
         hopper.reset()
         jammer.reset()
     M = env.M
@@ -445,4 +452,62 @@ class ScriptedJammer(JammerPolicy):
                 break
             power[c] = pay
             remaining -= pay
+        return power
+
+
+class RandomBarrageJammer(JammerPolicy):
+    """The jammer's safe strategy: the uniform-optimal plan on freshly random channels.
+
+    Every slot it plays the plan that is optimal against a uniform next channel (the
+    exact multiple-choice-knapsack solution :func:`fhew.allocator.exact_dp` returns for
+    the barrage floor, i.e. the ``kappa = 0`` plan and Theorem 3's ceiling plan) and
+    lands it on a uniformly random permutation of the effective channels. The
+    permutation comes from the jammer's *own* randomness, never from the sensor stream,
+    so it is independent of everything the hopper can see.
+
+    That independence is the point. The hopper commits to its next channel before the
+    jammer's draw for that slot is revealed (:func:`run_engagement`, step 4), so
+    whatever the hopper does -- oblivious, reactive, learned -- its channel is
+    independent of where the tones land, and its expected denial equals the denial the
+    plan achieves against a uniform channel. It is the jammer-side guarantee that
+    mirrors Theorem 3: a keyed CSPRNG holds every jammer to the uniform ceiling, and
+    this jammer holds every hopper to (at least) the same value, so the zero-sum game's
+    value is pinned there whatever adaptive strategies either side adds.
+
+    A deterministic plan cannot do this: the OTS pipeline at ``kappa = 0`` funds the
+    same plan on channels chosen from its predictive, which an adaptive hopper that
+    senses the jammed band reads and avoids.
+
+    Randomness: a fresh key per episode through the :meth:`reseed` hook that
+    :func:`run_engagement` calls (common across opponents on the same episode seed, so
+    the payoff matrix keeps common random numbers); a learning hopper trained across
+    episodes therefore never faces a replayed jamming tape. Without ``reseed`` the
+    stream simply continues across episodes.
+    """
+
+    def __init__(self, channels: ChannelSet, effect: EffectModel, budget: float, *,
+                 max_tones: int | None = None, seed: int = 0, label: str = "random_barrage"):
+        from fhew.allocator import exact_dp
+
+        self.channels = channels
+        self.M = channels.size
+        self.effect = effect
+        self.budget = float(budget)
+        self.max_tones = max_tones
+        self.label = label
+        self.eff = np.asarray(channels.effective_indices(), dtype=np.int64)
+        self.plan = np.asarray(exact_dp(channels.barrage_floor(), effect, self.budget,
+                                        max_tones=max_tones), dtype=np.float64)
+        self._rng = np.random.default_rng(seed)
+
+    def reseed(self, key_rng: np.random.Generator) -> None:
+        """Take this episode's private key (see :func:`episode_key_rng`)."""
+        self._rng = key_rng
+
+    def reset(self) -> None:
+        pass
+
+    def act(self, obs: Observation) -> np.ndarray:
+        power = np.zeros(self.M, dtype=np.float64)
+        power[self.eff[self._rng.permutation(len(self.eff))]] = self.plan[self.eff]
         return power

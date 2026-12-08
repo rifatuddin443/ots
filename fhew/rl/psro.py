@@ -19,8 +19,9 @@ The pieces:
 * :func:`best_response` -- the **best-response oracle**: a freshly trained RL policy
   *and* a library of hand-built strong strategies (reactive evasion hoppers, the EXP3
   bandit hopper, the pretrained DQN hopper; the OTS conformal / reactive / kappa-rule
-  jammers), each scored against the opponent's meta-mixture with the game's own payoff
-  oracle; the best one is the response.
+  jammers and the history-independent random barrage), each scored against the
+  opponent's meta-mixture with the game's own payoff oracle; the best one is the
+  response.
 * :func:`exploitability` -- the residual gain of those best responses over the meta,
   ``(jammer-side gain) + (hopper-side gain)``, re-measured on held-out seeds.
 * :func:`run_psro` -- the double-oracle loop: certify the current meta, add the
@@ -34,7 +35,13 @@ against everything the oracle can construct -- here, PPO-trained linear policies
 every hand-built adversary in the library -- not against all strategies. (An earlier
 version used only a PPO best response from a zero, i.e. uniform, initialisation; it
 barely moved from uniform and missed hand-built hoppers that beat the meta by ~0.05,
-so its near-zero curve overstated the certificate.)
+so its near-zero curve overstated the certificate. The next version missed the same
+thing on the jammer side: every jammer the oracle could build was a deterministic
+function of the sensor history, so reactive hoppers steered around all of them and
+the meta-Nash denial settled at 0.074 -- *below* the ~0.125 that a jammer drawing its
+channels at random guarantees against every hopper. The oracle now includes that
+random barrage, so the game value is bounded below by the uniform-ceiling rate as
+Theorem 3's jammer-side mirror says it must be.)
 
 The populations are seeded with the scripted and pipeline strategies the rest of the
 codebase already defines (:class:`fhew.duel.OTSJammer`, the scripted jammers), and
@@ -58,6 +65,7 @@ from fhew.rl.env import (
     GeneratorHopper,
     JammerPolicy,
     OTSJammerPolicy,
+    RandomBarrageJammer,
     ScriptedJammer,
     HopperPolicy,
     run_engagement,
@@ -308,7 +316,17 @@ def hopper_library(channels: ChannelSet, *, include_unpredictable: bool = True,
 def jammer_library(channels: ChannelSet, sensor, effect: EffectModel, budget: float, *,
                    max_tones: int = 4, ots_specs: list | None = None) -> list[Strategy]:
     """Hand-built jammers the best-response oracle also searches: the other OTS plans
-    (conformal set, reactive follower, the uncalibrated kappa tone rule)."""
+    (conformal set, reactive follower, the uncalibrated kappa tone rule) and the
+    history-independent random barrage.
+
+    The random barrage (:class:`~fhew.rl.env.RandomBarrageJammer`) is the jammer's
+    safe strategy: no hopper can steer away from tones drawn after it commits, so it
+    denies every hopper at the uniform-ceiling rate and bounds the game value from
+    below. Every other jammer here is a deterministic function of the sensor history,
+    which an adaptive hopper that senses the jammed band can learn to avoid; without
+    the random barrage the oracle could not find that floor, and the meta-Nash value
+    (and with it the certificate) sat below it.
+    """
     from fhew.duel import OTSJammer
 
     specs = ots_specs or fast_ots_specs()
@@ -320,7 +338,10 @@ def jammer_library(channels: ChannelSet, sensor, effect: EffectModel, budget: fl
                         "jammer")
     return [ots("lib_ots_conformal", plan="conformal"),
             ots("lib_ots_reactive", plan="reactive"),
-            ots("lib_ots_kappa_rule", tone_rule="kappa")]
+            ots("lib_ots_kappa_rule", tone_rule="kappa"),
+            Strategy("lib_random_barrage",
+                     RandomBarrageJammer(channels, effect, budget, max_tones=max_tones,
+                                         label="lib_random_barrage"), "jammer")]
 
 
 def _value_vs_mix(policy, strats: list[Strategy], sigma: np.ndarray,

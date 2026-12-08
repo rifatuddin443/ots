@@ -269,3 +269,77 @@ def test_generator_hopper_factory_never_replays_a_tape():
     plain.reset(); a = [plain.act(None) for _ in range(16)]
     plain.reset(); b = [plain.act(None) for _ in range(16)]
     assert a == b
+
+# ------------------------------------------------- the jammer's safe (random) strategy
+def _mean_denial(hopper, jammer, env, n_seeds):
+    return float(np.mean([run_engagement(hopper, jammer, env, np.random.default_rng(s))
+                          .jammer_payoff(env.warmup) for s in range(n_seeds)]))
+
+
+def test_random_barrage_holds_every_hopper_to_the_uniform_rate():
+    """The history-independent barrage denies adaptive hoppers at the uniform rate,
+    including the reactive evader and the EXP3 bandit that steer around every
+    deterministic jammer -- the floor the PSRO oracle was missing."""
+    from fhew.rl.env import RandomBarrageJammer
+    from fhew.rl.psro import hopper_library, jammer_library
+
+    ch = ChannelSet.of_size(16)
+    sensor = SensorModel(0.95, 0.01)
+    effect = EffectModel(ch, tau=1.0)
+    env = EngagementEnv(ch, sensor, effect, window=200)
+    rb = RandomBarrageJammer(ch, effect, 3.0, max_tones=4)
+    funded = rb.plan > 0
+    assert rb.plan.sum() <= 3.0 + 1e-9 and 1 <= funded.sum() <= 4
+    assert np.all(effect.effect_on(rb.plan, int(np.argmax(rb.plan))) >= env.deny_threshold)
+    rate = funded.sum() / len(ch.effective_indices())         # 2 / 16
+
+    lib = {s.label: s.policy for s in hopper_library(ch, include_unpredictable=False,
+                                                     include_dqn=False)}
+    hoppers = {"lfsr": GeneratorHopper(factory=__import__("fhew.rl.env", fromlist=["x"])
+                                       .family_factory("lfsr", 16, length=7)),
+               "evasion_lfsr": lib["lib_evasion_lfsr"],
+               "exp3": lib["lib_exp3_bandit"]}
+    for name, h in hoppers.items():
+        assert _mean_denial(h, rb, env, 20) == pytest.approx(rate, abs=0.025), name
+
+    # a deterministic barrage (same budget) is steered around by the reactive evader
+    det = ScriptedJammer(ch, effect, 3.0, mode="barrage", n_tones=4)
+    assert _mean_denial(lib["lib_evasion_lfsr"], det, env, 20) < rate - 0.02
+    assert "lib_random_barrage" in [s.label for s in jammer_library(ch, sensor, effect, 3.0)]
+
+
+def test_random_barrage_fresh_per_episode_common_across_opponents(setup):
+    from fhew.rl.env import RandomBarrageJammer, family_factory
+
+    ch, sensor, effect, env = setup
+
+    class Recording(RandomBarrageJammer):
+        def act(self, obs):
+            p = super().act(obs)
+            self.log.append(tuple(np.flatnonzero(p)))
+            return p
+
+    def plans(hopper, seed):
+        j = Recording(ch, effect, 3.0, max_tones=4)
+        j.log = []
+        run_engagement(hopper, j, env, np.random.default_rng(seed))
+        return j.log
+
+    lfsr = GeneratorHopper(factory=family_factory("lfsr", 16, length=7))
+    bandit = OnlineBanditHopper(ch, rng=np.random.default_rng(3))
+    assert plans(lfsr, 5) == plans(bandit, 5)          # common random numbers per seed
+    assert plans(lfsr, 5) != plans(lfsr, 6)            # fresh draws per episode
+
+
+def test_jammer_reseed_leaves_the_hopper_key_unchanged(setup):
+    """The hopper's per-episode key is spawned before the jammer's, so it does not
+    depend on which jammer it faces (the payoff matrix keeps common random numbers)."""
+    from fhew.rl.env import RandomBarrageJammer, family_factory
+
+    ch, sensor, effect, env = setup
+    hop = GeneratorHopper(factory=family_factory("csprng", 16))   # open loop
+    a = run_engagement(hop, ScriptedJammer(ch, effect, 3.0, mode="spot"), env,
+                       np.random.default_rng(11))
+    b = run_engagement(hop, RandomBarrageJammer(ch, effect, 3.0, max_tones=4), env,
+                       np.random.default_rng(11))
+    assert np.array_equal(a.true_channel, b.true_channel)
