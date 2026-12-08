@@ -1,0 +1,298 @@
+{
+ "date": "2026-12-07",
+ "date_range": "all time (no lower bound), per the user's follow-up request; recent work checked explicitly for 2025-2026 pre-emption",
+ "note": "Skill script paper_search.py: arXiv reachable, Semantic Scholar rate-limited (429 x3), DBLP returned non-JSON. arXiv was therefore queried directly with field-filtered (abs:) queries via the arxiv package; Consensus (Semantic Scholar + OpenAlex index) used for semantic search; web search used only to verify specific papers. bibtex_utils.py failed (installed pybtex lacks pybtex.latexenc), so references.bib was written by hand from verified metadata; unconfirmed fields were omitted.",
+ "prior_work_in_repo": [
+  "output/literature-survey/2026-11-21-165917 (19 planned components)",
+  "reports/OTS novelty claims audit.md (2026-11-04 code snapshot)"
+ ],
+ "searches": [
+  {
+   "source": "paper_search.py (skill)",
+   "query": "identifying the learning algorithm of an agent from its actions",
+   "status": "arXiv ok (off-topic ranking); S2 rate-limited; DBLP error"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "fh_hop_prediction",
+   "query": "abs:\"frequency hopping\" AND (abs:prediction OR abs:predict) AND (abs:sequence OR abs:pattern)",
+   "results": 2,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "fh_generator_identification",
+   "query": "abs:\"frequency hopping\" AND (abs:identification OR abs:reverse) AND (abs:generator OR abs:LFSR OR abs:pseudo-random)",
+   "results": 0,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "prng_prediction_transformer",
+   "query": "abs:pseudo-random AND abs:transformer AND (abs:predict OR abs:\"in-context\")",
+   "results": 15,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "learner_identification",
+   "query": "(abs:\"inverse reinforcement learning\" OR abs:\"inverse bandit\") AND (abs:\"learning agent\" OR abs:learner OR abs:\"no-regret\")",
+   "results": 15,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "identify_learning_algorithm",
+   "query": "abs:identify AND abs:\"learning algorithm\" AND (abs:opponent OR abs:adversary OR abs:bandit)",
+   "results": 15,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "inverse_game",
+   "query": "(abs:\"inverse game\" OR abs:\"inverse equilibrium\") AND (abs:utility OR abs:payoff) AND (abs:quantal OR abs:entropy OR abs:logit)",
+   "results": 2,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "conformal_noisy_labels_online",
+   "query": "abs:conformal AND (abs:\"noisy labels\" OR abs:\"label noise\") AND (abs:online OR abs:adaptive)",
+   "results": 3,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "conformal_censored_feedback",
+   "query": "abs:conformal AND (abs:\"partial feedback\" OR abs:\"bandit feedback\" OR abs:censored OR abs:\"one-sided feedback\") AND abs:online",
+   "results": 6,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "conformal_jamming",
+   "query": "abs:conformal AND (abs:jamming OR abs:jammer OR abs:\"electronic warfare\" OR abs:\"frequency hopping\")",
+   "results": 15,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "conformal_set_decision",
+   "query": "abs:conformal AND (abs:\"prediction sets\" OR abs:\"prediction set\") AND (abs:\"decision making\" OR abs:\"robust optimization\" OR abs:\"risk-averse\")",
+   "results": 15,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "psro_jamming",
+   "query": "(abs:PSRO OR abs:\"double oracle\" OR abs:\"policy space response\") AND (abs:jamming OR abs:radar OR abs:\"electronic warfare\" OR abs:\"anti-jamming\")",
+   "results": 0,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "expert_advice_noisy_feedback",
+   "query": "(abs:\"expert advice\" OR abs:\"fixed share\" OR abs:\"tracking the best expert\") AND (abs:noisy OR abs:corrupted OR abs:missing OR abs:erasure)",
+   "results": 14,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "radar_learner_identification",
+   "query": "(abs:radar OR abs:jammer) AND (abs:\"inverse reinforcement learning\" OR abs:\"revealed preference\" OR abs:\"inverse game\") AND (abs:identify OR abs:detect)",
+   "results": 11,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "jammer_strategy_inference",
+   "query": "abs:jammer AND (abs:\"opponent modeling\" OR abs:\"opponent modelling\" OR abs:\"behavior inference\" OR abs:\"strategy inference\" OR abs:\"intention\")",
+   "results": 12,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "sdpi_sequential_testing",
+   "query": "(abs:\"strong data processing\" OR abs:\"Dobrushin\") AND (abs:\"sequential\" OR abs:\"stopping time\") AND (abs:testing OR abs:identification)",
+   "results": 0,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "persistent_excitation_learner",
+   "query": "abs:\"persistent excitation\" AND (abs:\"no-regret\" OR abs:bandit OR abs:\"learning rate\" OR abs:Hedge)",
+   "results": 12,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "anytime_valid_multiclass",
+   "query": "(abs:\"e-process\" OR abs:\"e-value\" OR abs:\"anytime-valid\") AND (abs:\"multiple hypothesis\" OR abs:classification OR abs:identification) AND abs:sequential",
+   "results": 12,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "bocpd_model_bank",
+   "query": "abs:\"changepoint\" AND (abs:\"model selection\" OR abs:\"multiple models\" OR abs:\"model universe\") AND abs:Bayesian AND abs:online",
+   "results": 0,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "program_induction_noisy_sequence",
+   "query": "(abs:\"program synthesis\" OR abs:\"program induction\" OR abs:\"symbolic regression\") AND abs:\"integer sequence\"",
+   "results": 0,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "amortized_model_selection_sbi",
+   "query": "(abs:\"simulation-based inference\" OR abs:\"amortized\") AND (abs:\"model comparison\" OR abs:\"model selection\" OR abs:\"model misspecification\") AND abs:neural",
+   "results": 12,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "belief_state_rl_jamming",
+   "query": "(abs:\"belief state\" OR abs:POMDP OR abs:\"Bayes-adaptive\") AND (abs:jamming OR abs:\"anti-jamming\" OR abs:\"frequency hopping\")",
+   "results": 5,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "fh_deep_learning_2026",
+   "query": "abs:\"frequency hopping\" AND (abs:transformer OR abs:LSTM OR abs:\"deep learning\") AND (abs:sequence OR abs:pattern OR abs:prediction)",
+   "results": 6,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "spectrum_prediction_conformal",
+   "query": "abs:conformal AND (abs:spectrum OR abs:\"channel prediction\" OR abs:\"cognitive radio\")",
+   "results": 12,
+   "status": "ok"
+  },
+  {
+   "source": "arXiv API (field-filtered)",
+   "name": "exploit_no_regret_learner",
+   "query": "(abs:\"no-regret learner\" OR abs:\"no-regret learners\") AND (abs:strategizing OR abs:exploit OR abs:steering OR abs:manipulat)",
+   "results": 7,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "learning_rule_inference",
+   "query": "inferring the learning rule of an adaptive agent from its sequence of choices (identifying which bandit or no-regret algorithm generated behavior)",
+   "retained": 5,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "fh_prediction_dl",
+   "query": "frequency hopping sequence prediction or pattern recognition of non-cooperative emitters using deep learning, 2025-2026",
+   "retained": 8,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "inverse_game",
+   "query": "inverse game theory recovering payoff parameters from observed equilibrium or quantal response play",
+   "retained": 8,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "jammer_strategy_identification",
+   "query": "recognition or identification of intelligent jammer decision strategy or learning algorithm from observed behavior in cognitive electronic warfare",
+   "retained": 5,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "psro_antijamming",
+   "query": "policy space response oracles or double oracle exploitability for anti-jamming frequency hopping communication game",
+   "retained": 5,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "dl_sprt",
+   "query": "deep neural network sequential probability ratio test learning log-likelihood ratio for early sequential classification",
+   "retained": 5,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "prng_identification",
+   "query": "identifying which pseudorandom number generator algorithm produced an output sequence using machine learning classification",
+   "retained": 5,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "pri_modulation",
+   "query": "PRI modulation type recognition of radar pulse trains with missing and spurious pulses using hidden Markov model or likelihood",
+   "retained": 6,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "learning_in_games_econometrics",
+   "query": "econometric estimation and identification of adaptive learning models from observed play in repeated games",
+   "retained": 5,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "fh_cryptanalysis",
+   "query": "cryptanalysis or reconstruction of frequency hopping sequence generator from intercepted hops, LFSR Berlekamp-Massey",
+   "retained": 3,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "imm_mmae",
+   "query": "interacting multiple model algorithm and multiple model adaptive estimation with Markov switching between models",
+   "retained": 2,
+   "status": "ok"
+  },
+  {
+   "source": "Consensus",
+   "name": "inverse_game (first try)",
+   "status": "rate-limited, retried later"
+  },
+  {
+   "source": "Consensus",
+   "name": "online CP noisy labels",
+   "status": "rate-limited; covered by arXiv query conformal_noisy_labels_online + web verification"
+  },
+  {
+   "source": "web search",
+   "name": "verify: Exploring the Noise Robustness of Online Conformal Prediction (NR-OCP)",
+   "status": "confirmed"
+  },
+  {
+   "source": "web search",
+   "name": "verify: Model-Based Deep Learning",
+   "status": "confirmed"
+  },
+  {
+   "source": "web search",
+   "name": "verify: Predicting Numbers: An AI Approach to Solving Number Series",
+   "status": "confirmed"
+  },
+  {
+   "source": "web search",
+   "name": "verify: Decision Theoretic Foundations for Conformal Prediction: Optimal UQ for Risk-Averse Agents",
+   "status": "confirmed"
+  }
+ ],
+ "totals": {
+  "arxiv_hits": 191,
+  "arxiv_unique": 190,
+  "consensus_returned": 143,
+  "screened_approx": 333,
+  "retained_in_report_table": "see survey_report.md"
+ }
+}
