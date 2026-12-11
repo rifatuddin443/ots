@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Generator bank explainer</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const DATA = __DATA__;
+const TL = __TIMELINE__;
+const W = 1080, H = 1920;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
+const lctx = layer.getContext('2d');
+
+// ------------------------------------------------------------------ utils
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, u) => a + (b - a) * u;
+const P = (t, a, d) => clamp((t - a) / d);
+const eOut = u => 1 - Math.pow(1 - u, 3);
+const eInOut = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const eBack = u => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); };
+const bump = u => Math.sin(Math.PI * clamp(u));
+function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0) / 4294967296; }
+function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function hexA(hex, a) { const [r, g, b] = rgb(hex); return `rgba(${r},${g},${b},${a})`; }
+function mix(a, b, u) { const A = rgb(a), B = rgb(b); const c = A.map((v, i) => Math.round(lerp(v, B[i], u))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function txt(g, s, x, y, o = {}) {
+  g.save();
+  g.font = `${o.w || 800} ${o.s || 40}px ${o.f || 'Inter'}`;
+  g.textAlign = o.a || 'center'; g.textBaseline = o.b || 'middle';
+  if (o.alpha !== undefined) g.globalAlpha *= o.alpha;
+  if (o.stroke) { g.lineJoin = 'round'; g.lineWidth = o.stroke; g.strokeStyle = o.sc || '#000'; g.strokeText(s, x, y); }
+  if (o.glow) { g.shadowColor = o.gc || o.c || '#fff'; g.shadowBlur = o.glow; }
+  g.fillStyle = o.c || '#fff'; g.fillText(s, x, y);
+  g.restore();
+}
+function tw(g, s, size, w = 800, f = 'Inter') { g.save(); g.font = `${w} ${size}px ${f}`; const m = g.measureText(s).width; g.restore(); return m; }
+function polyLen(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }
+function along(pts, u) {
+  let L = polyLen(pts) * clamp(u);
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (L <= d || i === pts.length - 1) { const v = d ? clamp(L / d) : 0; return [lerp(pts[i - 1][0], pts[i][0], v), lerp(pts[i - 1][1], pts[i][1], v)]; }
+    L -= d;
+  }
+  return pts[pts.length - 1];
+}
+function path(g, pts, color, w = 5, o = {}) {
+  g.save(); if (o.alpha !== undefined) g.globalAlpha *= o.alpha;
+  g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round';
+  if (o.dash) g.setLineDash(o.dash);
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke();
+  g.setLineDash([]);
+  if (o.head) {
+    const [x1, y1] = pts[pts.length - 2], [x2, y2] = pts[pts.length - 1]; const a = Math.atan2(y2 - y1, x2 - x1), h = o.head;
+    g.fillStyle = color; g.beginPath(); g.moveTo(x2 + Math.cos(a) * 4, y2 + Math.sin(a) * 4);
+    g.lineTo(x2 - h * Math.cos(a - 0.5), y2 - h * Math.sin(a - 0.5)); g.lineTo(x2 - h * Math.cos(a + 0.5), y2 - h * Math.sin(a + 0.5)); g.closePath(); g.fill();
+  }
+  g.restore();
+}
+function spark(g, x, y, color, r = 12, a = 1) {
+  g.save(); g.globalAlpha *= a; g.shadowColor = color; g.shadowBlur = 25;
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * 0.55, 0, 7); g.fill();
+  g.fillStyle = hexA(color, 0.7); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore();
+}
+function chip(g, s, x, y, o = {}) {
+  const size = o.s || 34, padX = o.px || 26, h = o.h || size * 1.75;
+  const w = tw(g, s, size, o.w || 800, o.f || 'Inter') + padX * 2;
+  g.save(); if (o.alpha !== undefined) g.globalAlpha *= o.alpha;
+  g.translate(x, y); if (o.scale) g.scale(o.scale, o.scale); if (o.rot) g.rotate(o.rot);
+  rr(g, -w / 2, -h / 2, w, h, h / 2);
+  if (o.glow) { g.shadowColor = o.bg || '#fff'; g.shadowBlur = o.glow; }
+  g.fillStyle = o.bg || 'rgba(255,255,255,0.08)'; g.fill(); g.shadowBlur = 0;
+  if (o.border) { g.lineWidth = 3; g.strokeStyle = o.border; g.stroke(); }
+  txt(g, s, 0, 2, { s: size, w: o.w || 800, f: o.f || 'Inter', c: o.c || '#fff' });
+  g.restore(); return w;
+}
+function panel(g, x, y, w, h, color, a = 1) {
+  g.save(); g.globalAlpha *= a;
+  rr(g, x, y, w, h, 28); const gr = g.createLinearGradient(x, y, x, y + h);
+  gr.addColorStop(0, 'rgba(30,38,72,0.92)'); gr.addColorStop(1, 'rgba(14,19,40,0.92)');
+  g.fillStyle = gr; g.fill(); g.lineWidth = 3; g.strokeStyle = hexA(color, 0.55); g.stroke(); g.restore();
+}
+
+const COL = {
+  lfsr: '#38d9ff', flfsr: '#b38cff', lcg: '#ffb53d', weak: '#ff5c93', markov: '#46e38c', crypto: '#ff6a55',
+  h0: '#dfe3ee', hook: '#38d9ff', lineup: '#ffe14d', bank: '#7aa2ff', unknown: '#c9cfdf', outro: '#ffe14d',
+  yellow: '#ffe14d', red: '#ff4d5e', green: '#46e38c', grey: '#5d6890', slot: '#141b33'
+};
+const GENS = [
+  { id: 'lfsr', name: 'LFSR', sub: 'shift register', n: 1 },
+  { id: 'flfsr', name: 'Filtered LFSR', sub: 'register + scrambler', n: 2 },
+  { id: 'lcg', name: 'LCG', sub: 'multiply, add, wrap', n: 3 },
+  { id: 'weak', name: 'Weak seed', sub: 'tiny keyspace', n: 4 },
+  { id: 'markov', name: 'Markov', sub: 'habits', n: 5 },
+  { id: 'crypto', name: 'Crypto', sub: 'SHA-256 + key', n: 6 },
+];
+
+// ------------------------------------------------------------------ icons
+function icon(g, kind, x, y, s, color, t = 0) {
+  g.save(); g.translate(x, y); g.scale(s / 100, s / 100);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const stroke = (w = 6) => { g.strokeStyle = color; g.lineWidth = w; g.stroke(); };
+  if (kind === 'lfsr' || kind === 'flfsr') {
+    const yy = kind === 'flfsr' ? -22 : -8;
+    [1, 0, 1, 1].forEach((b, i) => { rr(g, -46 + i * 24, yy - 12, 20, 24, 5); g.fillStyle = b ? color : COL.slot; g.fill(); g.strokeStyle = color; g.lineWidth = 3; g.stroke(); });
+    if (kind === 'lfsr') { g.beginPath(); g.moveTo(44, yy + 4); g.lineTo(44, 30); g.lineTo(-48, 30); g.lineTo(-48, yy + 14); stroke(5); }
+    else { g.save(); g.translate(0, 28); g.rotate(t * 3); for (let k = 0; k < 3; k++) { g.rotate(2.094); g.beginPath(); g.arc(0, 0, 20, 0, 1.6); stroke(6); } g.restore(); }
+  } else if (kind === 'lcg') {
+    g.beginPath(); g.arc(0, 0, 40, 0, 7); stroke(6);
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; g.beginPath(); g.moveTo(Math.cos(a) * 30, Math.sin(a) * 30); g.lineTo(Math.cos(a) * 36, Math.sin(a) * 36); stroke(3); }
+    const a = -1.2 + t * 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 30, Math.sin(a) * 30); stroke(7);
+  } else if (kind === 'weak') {
+    g.beginPath(); g.arc(0, -10, 22, Math.PI, 0); g.lineTo(22, 4); g.moveTo(-22, 4); g.lineTo(-22, -10); stroke(8);
+    rr(g, -36, 0, 72, 50, 10); g.fillStyle = color; g.fill();
+    txt(g, '256', 0, 27, { s: 24, w: 900, c: '#0a0f22' });
+  } else if (kind === 'markov') {
+    const pts = [[0, -34], [-36, 26], [36, 26]];
+    g.beginPath(); g.moveTo(-6, -26); g.quadraticCurveTo(-30, -8, -30, 16); stroke(5);
+    g.beginPath(); g.moveTo(-24, 30); g.quadraticCurveTo(0, 44, 26, 30); stroke(2.5);
+    g.beginPath(); g.moveTo(30, 16); g.quadraticCurveTo(28, -10, 8, -26); stroke(4);
+    pts.forEach(([px, py], i) => { g.beginPath(); g.arc(px, py, 13, 0, 7); g.fillStyle = i === 0 ? color : COL.slot; g.fill(); stroke(4); });
+  } else if (kind === 'crypto') {
+    g.beginPath(); g.arc(-18, 0, 20, 0, 7); stroke(8);
+    g.beginPath(); g.moveTo(2, 0); g.lineTo(44, 0); g.moveTo(30, 0); g.lineTo(30, 14); g.moveTo(42, 0); g.lineTo(42, 12); stroke(8);
+  } else if (kind === 'h0') {
+    g.beginPath(); g.arc(0, 0, 38, 0, 7); stroke(6);
+    txt(g, '?', 0, 3, { s: 52, w: 900, c: color });
+  } else if (kind === 'gear') {
+    gear(g, 0, 0, 40, 10, t, color);
+  }
+  g.restore();
+}
+function gear(g, x, y, r, teeth, rot, color) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a0 = i * Math.PI / teeth, a1 = (i + 1) * Math.PI / teeth, R = i % 2 ? r * 0.8 : r;
+    g.lineTo(Math.cos(a0 + 0.06) * R, Math.sin(a0 + 0.06) * R); g.lineTo(Math.cos(a1 - 0.06) * R, Math.sin(a1 - 0.06) * R);
+  }
+  g.closePath(); g.fillStyle = color; g.fill();
+  g.beginPath(); g.arc(0, 0, r * 0.32, 0, 7); g.fillStyle = '#0d1330'; g.fill(); g.restore();
+}
+
+// ------------------------------------------------------------------ shared widgets
+function header(g, lt, num, title, sub, color) {
+  const u = eOut(P(lt, 0.05, 0.45)), y = 190 - (1 - u) * 50;
+  g.save(); g.globalAlpha *= u;
+  const tW = tw(g, title, 68, 900), badge = num ? 96 + 24 : 0, x0 = 540 - (badge + tW) / 2;
+  if (num) {
+    g.save(); g.shadowColor = color; g.shadowBlur = 34; g.beginPath(); g.arc(x0 + 48, y, 48, 0, 7); g.fillStyle = color; g.fill(); g.restore();
+    txt(g, String(num), x0 + 48, y + 3, { s: 58, w: 900, c: '#0a0f22' });
+  }
+  txt(g, title, x0 + badge, y + 3, { s: 68, w: 900, a: 'left' });
+  if (sub) txt(g, sub, 540, y + 78, { s: 34, w: 600, c: color });
+  g.restore();
+}
+function hopState(hops, t) {
+  let active = null, age = 9; const trail = {};
+  for (const h of hops) { if (h.t > t) break; const a = t - h.t; trail[h.ch] = Math.max(trail[h.ch] || 0, 0.55 * Math.exp(-a * 2.5)); active = h.ch; age = a; }
+  return { active, age, trail };
+}
+function strip(g, x0, y, w, h, color, st, o = {}) {
+  const n = 16, gap = 8, bw = (w - gap * (n - 1)) / n;
+  g.save(); if (o.alpha !== undefined) g.globalAlpha *= o.alpha;
+  for (let c = 0; c < n; c++) {
+    const x = x0 + c * (bw + gap);
+    rr(g, x, y, bw, h, 9); g.fillStyle = COL.slot; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.09)'; g.stroke();
+    if (o.counts) {
+      const hh = Math.min(h, h * o.counts[c] / o.max);
+      if (hh > 1) { rr(g, x, y + h - hh, bw, hh, 9); g.fillStyle = hexA(color, 0.85); g.fill(); }
+    }
+    let lvl = st ? (st.trail[c] || 0) : 0;
+    if (st && c === st.active) lvl = Math.max(lvl, 0.45 + 0.55 * Math.exp(-st.age * 5));
+    if (lvl > 0.01) {
+      g.save(); g.shadowColor = color; g.shadowBlur = 36 * lvl; rr(g, x, y, bw, h, 9); g.fillStyle = hexA(color, lvl); g.fill(); g.restore();
+      if (st && c === st.active) { rr(g, x - 3, y - 3, bw + 6, h + 6, 11); g.lineWidth = 3; g.strokeStyle = hexA('#ffffff', 0.4 + 0.6 * Math.exp(-st.age * 4)); g.stroke(); }
+    }
+    if (o.labels !== false) txt(g, String(c), x + bw / 2, y + h + 26, { f: 'JetBrains Mono', w: 700, s: 22, c: st && c === st.active ? '#fff' : COL.grey });
+  }
+  g.restore();
+}
+function bitTile(g, x, y, s, bit, color, o = {}) {
+  g.save(); if (o.alpha !== undefined) g.globalAlpha *= o.alpha;
+  if (o.scale && o.scale !== 1) { g.translate(x + s / 2, y + s / 2); g.scale(o.scale, o.scale); g.translate(-x - s / 2, -y - s / 2); }
+  rr(g, x, y, s, s, s * 0.2);
+  if (bit) { const gr = g.createLinearGradient(x, y, x, y + s); gr.addColorStop(0, mix(color, '#ffffff', 0.45)); gr.addColorStop(1, color); g.fillStyle = gr; g.shadowColor = color; g.shadowBlur = 22; }
+  else g.fillStyle = '#1a2242';
+  g.fill(); g.shadowBlur = 0; g.lineWidth = 3; g.strokeStyle = bit ? 'rgba(255,255,255,0.55)' : hexA(color, 0.55); g.stroke();
+  txt(g, String(bit), x + s / 2, y + s / 2 + 3, { f: 'JetBrains Mono', w: 800, s: s * 0.55, c: bit ? '#071022' : hexA(color, 0.95) });
+  g.restore();
+}
+function slotFrame(g, x, y, s, color, hl = 0) {
+  rr(g, x - 5, y - 5, s + 10, s + 10, s * 0.24); g.fillStyle = 'rgba(8,12,28,0.85)'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = hexA(color, 0.25 + 0.75 * hl); g.stroke();
+  if (hl > 0) { g.save(); g.shadowColor = '#fff'; g.shadowBlur = 30 * hl; rr(g, x - 9, y - 9, s + 18, s + 18, s * 0.26); g.lineWidth = 5; g.strokeStyle = hexA('#ffffff', hl); g.stroke(); g.restore(); }
+}
+function xorGate(g, x, y, r, color, a = 1, lit = 0) {
+  g.save(); g.globalAlpha *= a;
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#0d1330'; g.fill();
+  if (lit) { g.shadowColor = color; g.shadowBlur = 30 * lit; }
+  g.lineWidth = 5; g.strokeStyle = color; g.stroke(); g.shadowBlur = 0;
+  g.beginPath(); g.moveTo(x - r * 0.6, y); g.lineTo(x + r * 0.6, y); g.moveTo(x, y - r * 0.6); g.lineTo(x, y + r * 0.6); g.lineWidth = 5; g.stroke();
+  g.restore();
+}
+
+// ------------------------------------------------------------------ scenes
+const SC = {}, EVENTS = [], DRAW = {}, SETUP = {};
+function ev(S, lt, type, o = {}) { EVENTS.push(Object.assign({ t: +(S.start + lt).toFixed(3), type }, o)); }
+
+// ---- 0 hook
+SETUP.hook = S => {
+  const seq = DATA.csprng.seq; S.hops = [];
+  for (let t = 0.35, k = 0; t < S.dur + 1; t += 0.32, k++) S.hops.push({ t, ch: seq[(k + 60) % seq.length] });
+  S.hops.forEach(h => { if (h.t < S.cue[2]) ev(S, h.t, 'blip', { ch: h.ch, v: 0.35 }); });
+};
+function waterfall(g, lt, hops, x0, y0, w, rows, rh, color, a) {
+  const n = hops.filter(h => h.t <= lt).length, gap = 6, cw = (w - 15 * gap) / 16;
+  const slide = n ? eOut(P(lt, hops[n - 1].t, 0.16)) : 1;
+  g.save(); g.globalAlpha *= a;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < 16; c++) { rr(g, x0 + c * (cw + gap), y0 + r * (rh + gap), cw, rh, 6); g.fillStyle = 'rgba(255,255,255,0.035)'; g.fill(); }
+  g.save(); g.beginPath(); g.rect(x0 - 20, y0 - 4, w + 40, rows * (rh + gap)); g.clip();
+  for (let r = 0; r < rows + 1; r++) {
+    const k = n - 1 - r; if (k < 0) break; const h = hops[k];
+    const y = y0 + (r - 1 + slide) * (rh + gap), x = x0 + h.ch * (cw + gap);
+    const lv = r === 0 ? 1 : Math.max(0.12, 0.75 - r * 0.07);
+    g.save(); if (r === 0) { g.shadowColor = color; g.shadowBlur = 40; }
+    rr(g, x, y, cw, rh, 6); g.fillStyle = r === 0 ? '#ffffff' : hexA(color, lv); g.fill(); g.restore();
+    if (r === 0) { rr(g, x - 4, y - 4, cw + 8, rh + 8, 9); g.lineWidth = 4; g.strokeStyle = color; g.stroke(); }
+  }
+  g.restore();
+  for (let c = 0; c < 16; c++) txt(g, String(c), x0 + c * (cw + gap) + cw / 2, y0 + rows * (rh + gap) + 22, { f: 'JetBrains Mono', w: 700, s: 22, c: COL.grey });
+  txt(g, 'time ↓', x0 + w + 2, y0 - 26, { s: 24, w: 700, a: 'right', c: COL.grey });
+  txt(g, '16 channels →', x0, y0 - 26, { s: 24, w: 700, a: 'left', c: COL.grey });
+  g.restore();
+}
+function radio(g, x, y, s, lt, reveal, color) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  // antenna + waves
+  g.strokeStyle = '#c9d3f2'; g.lineWidth = 8; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(95, -95); g.lineTo(95, -205); g.stroke();
+  g.beginPath(); g.arc(95, -212, 13, 0, 7); g.fillStyle = color; g.fill();
+  for (let i = 0; i < 3; i++) {
+    const ph = (lt * 0.9 + i / 3) % 1, R = 30 + ph * 150;
+    g.strokeStyle = hexA(color, (1 - ph) * 0.8 * (1 - reveal * 0.6)); g.lineWidth = 6;
+    g.beginPath(); g.arc(95, -212, R, -Math.PI * 0.85, -Math.PI * 0.15); g.stroke();
+  }
+  // body
+  rr(g, -180, -100, 360, 200, 40);
+  const gr = g.createLinearGradient(0, -100, 0, 100); gr.addColorStop(0, '#2a3566'); gr.addColorStop(1, '#141a38');
+  g.globalAlpha = 1 - 0.55 * reveal; g.fillStyle = gr; g.fill(); g.globalAlpha = 1;
+  g.lineWidth = 5; g.strokeStyle = hexA(color, 0.8); g.stroke();
+  // grille / knobs fade out on reveal
+  g.save(); g.globalAlpha = 1 - reveal;
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) { g.beginPath(); g.arc(-140 + c * 24, -45 + r * 28, 6, 0, 7); g.fillStyle = '#0b1028'; g.fill(); }
+  g.beginPath(); g.arc(90, -10, 42, 0, 7); g.fillStyle = '#0b1028'; g.fill(); g.lineWidth = 5; g.strokeStyle = color; g.stroke();
+  const a = lt * 2.2; g.beginPath(); g.moveTo(90, -10); g.lineTo(90 + Math.cos(a) * 32, -10 + Math.sin(a) * 32); g.stroke();
+  rr(g, 40, 50, 100, 22, 11); g.fillStyle = hexA(color, 0.5 + 0.5 * Math.abs(Math.sin(lt * 6))); g.fill();
+  g.restore();
+  if (reveal > 0) {
+    g.save(); g.globalAlpha = reveal;
+    gear(g, -55, -10, 58, 11, lt * 1.6, COL.yellow); gear(g, 40, 30, 38, 8, -lt * 1.6 * 58 / 38 + 0.2, mix(COL.yellow, '#ff9d3d', 0.5));
+    txt(g, 'GENERATOR', 0, 72, { s: 30, w: 900, c: COL.yellow });
+    g.restore();
+  }
+  g.restore();
+}
+DRAW.hook = (g, lt, S) => {
+  const c = S.cue, rv = eInOut(P(lt, c[2] + 0.1, 0.9)), u3 = P(lt, c[3] + 0.2, 0.6);
+  const intro = eOut(P(lt, 0, 0.6));
+  g.save(); g.globalAlpha *= intro;
+  waterfall(g, lt, S.hops, 76, lerp(1000, 1060, rv), 928, 9, 34, COL.hook, 1 - 0.5 * rv);
+  radio(g, 540, lerp(600, 650, rv), lerp(1.1, 1.5, rv) * (0.9 + 0.1 * intro), lt, rv, COL.hook);
+  g.restore();
+  txt(g, 'FREQUENCY HOPPING', 540, 150, { s: 44, w: 900, c: COL.hook, alpha: eOut(P(lt, 0.2, 0.5)) * (1 - u3) });
+  if (u3 > 0) {
+    // the six suspects, all "?"
+    for (let k = 0; k < 6; k++) {
+      const uk = eBack(P(lt, c[3] + 0.2 + k * 0.12, 0.45)), x = 140 + k * 160, y = 220;
+      if (uk <= 0) continue;
+      g.save(); g.translate(x, y); g.scale(uk, uk);
+      g.beginPath(); g.arc(0, 0, 58, 0, 7); g.fillStyle = 'rgba(20,27,60,0.95)'; g.fill(); g.lineWidth = 4; g.strokeStyle = COL[GENS[k].id]; g.stroke();
+      txt(g, '?', 0, 4, { s: 64, w: 900, c: COL[GENS[k].id] });
+      g.restore();
+    }
+    chip(g, 'fewest hops wins', 540, 905, { s: 32, bg: 'rgba(255,225,77,0.15)', border: COL.yellow, c: COL.yellow, alpha: eOut(P(lt, c[3] + 1.2, 0.4)) });
+  }
+};
+
+// ---- 1 lineup
+SETUP.lineup = S => { for (let k = 0; k < 6; k++) ev(S, 0.15 + k * 0.2, 'pop', { v: 0.5, p: k }); };
+DRAW.lineup = (g, lt, S) => {
+  header(g, lt, 0, 'THE SUSPECTS', '6 ways to pick the next channel', COL.yellow);
+  for (let k = 0; k < 6; k++) {
+    const G = GENS[k], u = P(lt, 0.15 + k * 0.2, 0.45); if (u <= 0) continue;
+    const col = k % 2, row = Math.floor(k / 2), x = 60 + col * 500, y = 380 + row * 300, w = 460, h = 260;
+    const sc = eBack(u); g.save(); g.globalAlpha *= clamp(u * 2); g.translate(x + w / 2, y + h / 2); g.scale(sc, sc); g.translate(-x - w / 2, -y - h / 2);
+    panel(g, x, y, w, h, COL[G.id]);
+    rr(g, x, y + 30, 10, h - 60, 5); g.fillStyle = COL[G.id]; g.fill();
+    txt(g, '#' + G.n, x + 40, y + 48, { s: 34, w: 900, a: 'left', c: COL[G.id] });
+    icon(g, G.id, x + w - 90, y + 80, 100, COL[G.id], lt);
+    txt(g, G.name, x + 40, y + 160, { s: 50, w: 900, a: 'left' });
+    txt(g, G.sub, x + 40, y + 212, { s: 30, w: 600, a: 'left', c: '#9aa6c7' });
+    g.restore();
+  }
+};
+
+// ---- register machinery (LFSR + filtered LFSR)
+function regSchedule(S, steps, t0, durFn) {
+  S.sched = []; let t = t0;
+  for (let k = 0; k < steps.length - 1 && t < S.dur + 0.6; k++) { const D = durFn(k, t); S.sched.push({ t, D }); t += D; }
+}
+function regPhase(S, lt) {
+  let k = -1; for (let i = 0; i < S.sched.length; i++) { if (S.sched[i].t <= lt) k = i; else break; }
+  if (k < 0) return { done: 0, step: -1, u: 0 };
+  const s = S.sched[k], u = (lt - s.t) / s.D;
+  return u >= 1 ? { done: k + 1, step: -1, u: 0 } : { done: k, step: k, u };
+}
+function parity(x) { let p = 0; while (x) { p ^= x & 1; x >>>= 1; } return p; }
+function regTiles(g, S, lt, R) {
+  // R: {L, x0, y, s, gap, color, steps, exitFade}
+  const ph = regPhase(S, lt), pitch = R.s + R.gap;
+  const sx = i => R.x0 + i * pitch;
+  const appear = i => eBack(P(lt, R.appear + i * 0.07, 0.4));
+  const st = R.steps[Math.min(ph.step >= 0 ? ph.step : ph.done, R.steps.length - 1)].s;
+  const v = ph.step >= 0 ? eInOut(P(ph.u, 0.42, 0.4)) : 0;
+  for (let i = 0; i < R.L; i++) {
+    const hl = ph.step >= 0 && R.hlCells.includes(i) ? bump(ph.u / 0.45) : 0;
+    g.save(); const a = appear(i); g.globalAlpha *= clamp(a); slotFrame(g, sx(i), R.y, R.s, R.color, hl * R.hlStrength); g.restore();
+  }
+  g.save(); g.beginPath(); g.rect(R.x0 - pitch - 10, R.y - 30, R.L * pitch + 2 * pitch + 20, R.s + 60); g.clip();
+  for (let i = 0; i < R.L; i++) {
+    const bit = (st >> (R.L - 1 - i)) & 1, a = appear(i);
+    if (a <= 0) continue;
+    const exiting = i === R.L - 1 && ph.step >= 0;
+    bitTile(g, sx(i) + v * pitch, R.y, R.s, bit, R.color, { scale: Math.max(0.01, a), alpha: exiting ? 1 - v * R.exitFade : 1 });
+  }
+  if (ph.step >= 0 && v > 0) { const fb = parity(st & R.taps); bitTile(g, sx(0) - (1 - v) * pitch, R.y, R.s, fb, R.color, { alpha: v }); }
+  g.restore();
+  return ph;
+}
+function tray(g, S, lt, x0, y, s, color, chX) {
+  let landed = 0; for (const t of S.land) { if (t <= lt) landed++; else break; }
+  if (landed === 0) {
+    for (let q = 0; q < 4; q++) { rr(g, x0 + q * (s + 12), y, s, s, s * 0.2); g.lineWidth = 3; g.setLineDash([8, 8]); g.strokeStyle = hexA(color, 0.4); g.stroke(); g.setLineDash([]); }
+    return;
+  }
+  const G = Math.floor((landed - 1) / 4), complete = landed % 4 === 0;
+  for (let q = 0; q < 4; q++) {
+    const j = 4 * G + q, x = x0 + q * (s + 12);
+    if (j < landed) bitTile(g, x, y, s, S.outBits[j], color, { scale: 0.6 + 0.4 * eBack(P(lt, S.land[j], 0.25)) });
+    else { rr(g, x, y, s, s, s * 0.2); g.lineWidth = 3; g.setLineDash([8, 8]); g.strokeStyle = hexA(color, 0.4); g.stroke(); g.setLineDash([]); }
+  }
+  txt(g, 'first bit → last bit', x0 + 2 * (s + 12) - 6, y + s + 24, { s: 22, w: 700, c: COL.grey });
+  if (complete) {
+    const h = S.hops[G], u = eBack(P(lt, h.t, 0.3));
+    g.save(); g.translate(chX, y + s / 2); g.scale(u, u);
+    txt(g, '→', -95, 0, { s: 60, w: 900, c: '#fff' });
+    txt(g, 'CH ' + h.ch, 10, 2, { s: 64, w: 900, c: color, glow: 25, a: 'left' });
+    g.restore();
+  }
+}
+function regSetupCommon(S, steps, slowUntil, fastFrom) {
+  S.land = S.sched.map(s => s.t + 0.86 * s.D);
+  S.outBits = steps.map(x => x.out);
+  S.hops = [];
+  for (let G = 0; 4 * G + 3 < S.sched.length; G++) {
+    let ch = 0; for (let j = 0; j < 4; j++) ch = ch * 2 + steps[4 * G + j].out;
+    S.hops.push({ t: S.land[4 * G + 3], ch });
+  }
+  S.sched.forEach(s => { if (s.D > 0.3) ev(S, s.t + 0.42 * s.D, 'tick', { v: 0.5 }); });
+  S.hops.forEach(h => ev(S, h.t, 'blip', { ch: h.ch, v: 0.55 }));
+}
+
+// ---- 2 LFSR
+SETUP.lfsr = S => {
+  const d = DATA.lfsr, c = S.cue;
+  regSchedule(S, d.steps, c[1] + 0.35, (k, t) => k < 3 ? 1.25 : (t < c[3] + 0.4 ? 0.48 : 0.11));
+  regSetupCommon(S, d.steps);
+};
+DRAW.lfsr = (g, lt, S) => {
+  const d = DATA.lfsr, col = COL.lfsr, c = S.cue;
+  header(g, lt, 1, 'LFSR', 'Linear-Feedback Shift Register', col);
+  const R = { L: 7, x0: 106, y: 460, s: 112, gap: 14, color: col, steps: d.steps, taps: d.taps, exitFade: 1, appear: 0.5, hlStrength: 1 };
+  R.hlCells = []; for (let p = 0; p < R.L; p++) if ((d.taps >> p) & 1) R.hlCells.push(R.L - 1 - p);
+  const pitch = R.s + R.gap, cy = R.y + R.s / 2, xorX = 540, xorY = 720;
+  const wiresA = eOut(P(lt, c[0] + 1.6, 0.6));
+  // wires
+  const tapPaths = R.hlCells.map(i => [[R.x0 + i * pitch + R.s / 2, R.y + R.s + 6], [R.x0 + i * pitch + R.s / 2, 640], [xorX, 640], [xorX, xorY - 34]]);
+  const fbPath = [[xorX - 34, xorY], [56, xorY], [56, cy], [R.x0 - 12, cy]];
+  const outPath = [[R.x0 + R.L * pitch - R.gap + 8, cy], [1032, cy], [1032, 800], [150 + 1.5 * 100 + 18, 800], [150 + 1.5 * 100 + 18, 846]];
+  tapPaths.forEach(p => path(g, p, hexA(col, 0.6), 5, { alpha: wiresA }));
+  path(g, fbPath, hexA(col, 0.6), 5, { alpha: wiresA, head: 18 });
+  path(g, outPath, hexA('#ffffff', 0.35), 4, { alpha: wiresA, head: 16, dash: [10, 10] });
+  const ph = regPhase(S, lt);
+  const lit = ph.step >= 0 ? bump(P(ph.u, 0.2, 0.35)) : 0;
+  xorGate(g, xorX, xorY, 34, col, wiresA, lit);
+  if (wiresA > 0) {
+    txt(g, 'XOR', xorX + 52, xorY + 2, { s: 26, w: 800, a: 'left', c: col, alpha: wiresA });
+    txt(g, 'feedback', 70, xorY + 34, { s: 24, w: 700, a: 'left', c: COL.grey, alpha: wiresA });
+    txt(g, 'out', 1032, R.y - 22, { s: 24, w: 700, c: COL.grey, alpha: wiresA });
+  }
+  regTiles(g, S, lt, R);
+  if (ph.step >= 0) {
+    const st = d.steps[ph.step].s, fb = parity(st & d.taps), u = ph.u;
+    if (u < 0.32) tapPaths.forEach(p => { const [x, y] = along(p, eOut(u / 0.32)); spark(g, x, y, col); });
+    if (u > 0.22 && u < 0.62) { const [x, y] = along(fbPath, eInOut(P(u, 0.25, 0.32))); bitTile(g, x - 22, y - 22, 44, fb, col); }
+    if (u > 0.5) { const [x, y] = along(outPath, eInOut(P(u, 0.5, 0.36))); bitTile(g, x - 22, y - 22, 44, d.steps[ph.step].out, col, { alpha: 1 - P(u, 0.84, 0.1) }); }
+  }
+  tray(g, S, lt, 150, 852, 100, col, 760);
+  strip(g, 76, 1080, 928, 130, col, hopState(S.hops, lt), { alpha: eOut(P(lt, c[1], 0.6)) });
+  const u3 = P(lt, c[3] + 1.7, 0.5);
+  if (u3 > 0) {
+    chip(g, '↻  repeats every 127 steps', 540, 372, { s: 34, bg: 'rgba(56,217,255,0.16)', border: col, c: '#fff', scale: eBack(u3) });
+  }
+  const tick = Math.min(S.sched.length, regPhase(S, lt).done);
+  if (lt > c[1]) txt(g, 'tick ' + tick, 106, 428, { f: 'JetBrains Mono', s: 24, w: 700, a: 'left', c: COL.grey });
+};
+
+// ---- 3 filtered LFSR
+function combine(st, ft, L) {
+  const b = i => (st >> ft[i]) & 1; const [a, bb, c, d, e, f, g] = [0, 1, 2, 3, 4, 5, 6].map(b);
+  return (a & bb) ^ (c & d) ^ (e & f & g) ^ a ^ g;
+}
+SETUP.flfsr = S => {
+  const d = DATA.flfsr, c = S.cue;
+  regSchedule(S, d.steps, c[1] + 0.3, (k, t) => k < 2 ? 1.15 : (t < c[2] ? 0.5 : 0.16));
+  regSetupCommon(S, d.steps);
+  ev(S, c[2] + 1.9, 'buzz', { v: 0.7 });
+};
+DRAW.flfsr = (g, lt, S) => {
+  const d = DATA.flfsr, col = COL.flfsr, c = S.cue;
+  header(g, lt, 2, 'Filtered LFSR', 'LFSR + nonlinear scrambler', col);
+  const R = { L: 11, x0: 82, y: 470, s: 76, gap: 8, color: col, steps: d.steps, taps: d.taps, exitFade: 1, appear: 0.4, hlStrength: 1 };
+  const pitch = R.s + R.gap, cy = R.y + R.s / 2;
+  R.hlCells = d.filter_taps.map(p => R.L - 1 - p);
+  const fbCells = []; for (let p = 0; p < R.L; p++) if ((d.taps >> p) & 1) fbCells.push(R.L - 1 - p);
+  const wiresA = eOut(P(lt, c[0] + 1.0, 0.6)), filtA = eOut(P(lt, c[1] - 0.1, 0.6));
+  // feedback (above)
+  const fx = 540, fy = 395;
+  const fbTaps = fbCells.map(i => [[R.x0 + i * pitch + R.s / 2, R.y - 8], [R.x0 + i * pitch + R.s / 2, fy], [fx + (i < 5 ? -26 : 26), fy]]);
+  const fbPath = [[fx - 26, fy - 18], [fx - 60, 352], [36, 352], [36, cy], [R.x0 - 10, cy]];
+  fbTaps.forEach(p => path(g, p, hexA(col, 0.4), 4, { alpha: wiresA }));
+  path(g, fbPath, hexA(col, 0.4), 4, { alpha: wiresA, head: 14 });
+  xorGate(g, fx, fy, 24, hexA(col, 0.8), wiresA * 0.9);
+  // scrambler box
+  const bx = 290, by = 690, bw = 500, bh = 150;
+  const fPaths = R.hlCells.slice().sort((a, b) => a - b).map((i, q) => [[R.x0 + i * pitch + R.s / 2, R.y + R.s + 6], [R.x0 + i * pitch + R.s / 2, 620], [bx + 40 + q * (bw - 80) / 6, 650], [bx + 40 + q * (bw - 80) / 6, by - 4]]);
+  fPaths.forEach(p => path(g, p, hexA(col, 0.75), 5, { alpha: filtA }));
+  const ph = regPhase(S, lt);
+  g.save(); g.globalAlpha *= filtA;
+  panel(g, bx, by, bw, bh, col);
+  const spin = lt * 4 + (ph.step >= 0 ? 6 * eInOut(ph.u) : 0);
+  g.save(); g.translate(bx + 80, by + bh / 2); g.rotate(spin); for (let k = 0; k < 3; k++) { g.rotate(2.094); g.beginPath(); g.arc(0, 0, 38, 0, 1.7); g.strokeStyle = col; g.lineWidth = 9; g.lineCap = 'round'; g.stroke(); } g.restore();
+  txt(g, 'SCRAMBLER', bx + 150, by + 58, { s: 48, w: 900, a: 'left' });
+  txt(g, 'ab ⊕ cd ⊕ efg ⊕ a ⊕ g', bx + 150, by + 108, { s: 27, w: 700, f: 'JetBrains Mono', a: 'left', c: col });
+  g.restore();
+  regTiles(g, S, lt, R);
+  if (ph.step >= 0) {
+    const u = ph.u;
+    if (u < 0.35) fPaths.forEach(p => { const [x, y] = along(p, eOut(u / 0.35)); spark(g, x, y, col, 10); });
+    const out = d.steps[ph.step].out;
+    if (u > 0.3) {
+      const a = eBack(P(u, 0.3, 0.15)), fly = eInOut(P(u, 0.6, 0.26));
+      const x = lerp(540, 200 + 1.5 * 88 + 6, fly), y = lerp(890, 960, fly);
+      bitTile(g, x - 28, y - 28, 56, out, col, { scale: a, alpha: 1 - P(u, 0.85, 0.08) });
+    }
+  }
+  path(g, [[540, by + bh + 4], [540, 860]], hexA(col, 0.75), 5, { alpha: filtA, head: 14 });
+  tray(g, S, lt, 200, 950, 88, col, 760);
+  strip(g, 76, 1110, 928, 110, col, hopState(S.hops, lt), { alpha: eOut(P(lt, c[1], 0.6)) });
+  // Berlekamp-Massey attempt
+  const b0 = c[2] + 0.3, bu = P(lt, b0, 1.6);
+  if (bu > 0 && lt < S.dur + 1) {
+    const mx = lerp(170, 900, eInOut(bu)), my = 1000 + Math.sin(bu * 12) * 18;
+    g.save(); g.globalAlpha *= clamp(bu * 6) * (1 - P(lt, b0 + 1.8, 0.3));
+    g.beginPath(); g.arc(mx, my, 62, 0, 7); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fill(); g.lineWidth = 10; g.strokeStyle = '#e8ecf8'; g.stroke();
+    g.beginPath(); g.moveTo(mx + 44, my + 44); g.lineTo(mx + 92, my + 92); g.lineWidth = 18; g.lineCap = 'round'; g.stroke();
+    g.restore();
+    chip(g, 'code-cracker: Berlekamp–Massey', 540, 1300, { s: 30, f: 'JetBrains Mono', w: 700, bg: 'rgba(10,14,32,0.9)', border: '#e8ecf8', alpha: clamp(bu * 5) });
+  }
+  const xu = P(lt, b0 + 1.6, 0.35);
+  if (xu > 0) {
+    g.save(); g.translate(540, 1010); g.scale(eBack(xu), eBack(xu)); g.rotate(-0.08);
+    rr(g, -300, -70, 600, 140, 24); g.fillStyle = 'rgba(40,6,14,0.92)'; g.fill(); g.lineWidth = 7; g.strokeStyle = COL.red; g.stroke();
+    txt(g, '✗  PATTERN HIDDEN', 0, 4, { s: 54, w: 900, c: COL.red, glow: 20 });
+    g.restore();
+  }
+};
+
+// ---- 4 LCG
+SETUP.lcg = S => {
+  const d = DATA.lcg, c = S.cue; S.sched = [];
+  let t = c[1] + 0.2;
+  for (let k = 0; k < d.ch.length; k++) { const D = k < 3 ? 1.0 : 0.62; if (t > c[2] + 1.9) break; S.sched.push({ t, D }); t += D; }
+  S.hops = S.sched.map((s, k) => ({ t: s.t + 0.55 * s.D, ch: d.ch[k] }));
+  S.sched.forEach(s => ev(S, s.t, 'tick', { v: 0.5 }));
+  S.hops.forEach(h => ev(S, h.t, 'blip', { ch: h.ch, v: 0.55 }));
+  S.reveal = c[2] + 2.0; ev(S, S.reveal, 'ding', { v: 0.6 });
+};
+DRAW.lcg = (g, lt, S) => {
+  const d = DATA.lcg, col = COL.lcg, c = S.cue, m = d.m;
+  header(g, lt, 3, 'LCG', 'Linear Congruential Generator', col);
+  // which step
+  let k = -1; for (let i = 0; i < S.sched.length; i++) if (S.sched[i].t <= lt) k = i;
+  const u = k >= 0 ? clamp((lt - S.sched[k].t) / (0.55 * S.sched[k].D)) : 0;
+  const xPrev = k >= 0 ? d.xs[k] : d.xs[0], xNext = k >= 0 ? d.xs[k + 1] : d.xs[0];
+  const xShown = u >= 1 || k < 0 ? xNext : (u > 0.5 ? xNext : xPrev);
+  // equation
+  const eqA = eOut(P(lt, c[0] + 0.8, 0.5)), flash = k >= 0 ? bump(u) : 0;
+  g.save(); g.globalAlpha *= eqA;
+  txt(g, 'x  ←  (a · x + c)  mod m', 540, 345, { s: 54, w: 900, f: 'JetBrains Mono', c: mix('#ffffff', col, flash * 0.8) });
+  txt(g, `a = ${d.a}    c = ${d.c}    m = ${m}`, 540, 410, { s: 28, w: 600, f: 'JetBrains Mono', c: '#9aa6c7' });
+  g.restore();
+  // dial
+  const cx = 540, cy = 715, Rr = 228, ang = x => -Math.PI / 2 + 2 * Math.PI * x / m;
+  const dA = eOut(P(lt, 0.3, 0.6));
+  g.save(); g.globalAlpha *= dA;
+  g.beginPath(); g.arc(cx, cy, Rr + 26, 0, 7); g.fillStyle = 'rgba(16,22,48,0.9)'; g.fill(); g.lineWidth = 5; g.strokeStyle = hexA(col, 0.6); g.stroke();
+  for (let i = 0; i < 64; i++) { const a = -Math.PI / 2 + i * Math.PI / 32, r0 = i % 8 ? Rr - 8 : Rr - 24; g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * Rr, cy + Math.sin(a) * Rr); g.lineWidth = i % 8 ? 2 : 4; g.strokeStyle = i % 8 ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.6)'; g.stroke(); }
+  // hand
+  let a0 = ang(xPrev), a1 = ang(xNext); while (a1 < a0) a1 += 2 * Math.PI;
+  const ah = k >= 0 ? lerp(a0, a1, eBack(clamp(u))) : ang(d.xs[0]);
+  if (k >= 0 && u < 1) { g.beginPath(); g.arc(cx, cy, Rr - 40, a0, lerp(a0, a1, eOut(u))); g.lineWidth = 16; g.strokeStyle = hexA(col, 0.35 * (1 - u * 0.5)); g.stroke(); }
+  g.save(); g.shadowColor = col; g.shadowBlur = 25;
+  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(ah) * (Rr - 30), cy + Math.sin(ah) * (Rr - 30)); g.lineWidth = 12; g.lineCap = 'round'; g.strokeStyle = col; g.stroke();
+  g.beginPath(); g.arc(cx + Math.cos(ah) * (Rr - 30), cy + Math.sin(ah) * (Rr - 30), 14, 0, 7); g.fillStyle = '#fff'; g.fill(); g.restore();
+  g.beginPath(); g.arc(cx, cy, 104, 0, 7); g.fillStyle = '#0d1330'; g.fill(); g.lineWidth = 4; g.strokeStyle = hexA(col, 0.7); g.stroke();
+  txt(g, 'x =', cx, cy - 32, { s: 30, w: 700, c: '#9aa6c7' });
+  txt(g, String(xShown), cx, cy + 20, { s: 54, w: 800, f: 'JetBrains Mono', c: '#fff' });
+  g.restore();
+  // binary + top bits
+  const bA = eOut(P(lt, c[1] + 0.3, 0.5)), bx0 = 104, bs = 50, bgap = 4.5;
+  g.save(); g.globalAlpha *= bA;
+  for (let i = 0; i < 16; i++) {
+    const bit = (xShown >> (15 - i)) & 1, x = bx0 + i * (bs + bgap), y = 1078, hot = i >= 1 && i <= 4;
+    rr(g, x, y, bs, bs * 1.2, 10); g.fillStyle = hot ? hexA(col, bit ? 0.95 : 0.22) : (bit ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.06)'); g.fill();
+    if (hot) { g.lineWidth = 3; g.strokeStyle = col; g.stroke(); }
+    txt(g, String(bit), x + bs / 2, y + bs * 0.62, { s: 30, w: 800, f: 'JetBrains Mono', c: hot && bit ? '#1a1000' : '#cfd6ee' });
+  }
+  const hx0 = bx0 + 1 * (bs + bgap), hx1 = bx0 + 5 * (bs + bgap) - bgap;
+  path(g, [[hx0, 1064], [hx0, 1050], [hx1, 1050], [hx1, 1064]], col, 4);
+  const chNow = (xShown >> d.shift) % 16;
+  txt(g, 'top bits → CH ' + chNow, (hx0 + hx1) / 2 + 150, 1022, { s: 30, w: 800, c: col });
+  g.restore();
+  // strip or prediction row
+  const rv = P(lt, S.reveal, 0.5);
+  strip(g, 76, 1192, 928, 90, col, hopState(S.hops, lt), { alpha: bA * (1 - rv) });
+  if (rv > 0) {
+    chip(g, '🔓 start x = ' + d.xs[0] + '  →  every hop known:', 540, 1205, { s: 30, bg: 'rgba(255,181,61,0.16)', border: col, scale: eBack(rv) });
+    for (let i = 0; i < 12; i++) {
+      const ui = eBack(P(lt, S.reveal + 0.15 + i * 0.06, 0.3)); if (ui <= 0) continue;
+      g.save(); g.translate(108 + i * 78, 1300); g.scale(ui, ui);
+      rr(g, -34, -34, 68, 68, 14); g.fillStyle = hexA(col, 0.9); g.fill();
+      txt(g, String(d.ch[i]), 0, 3, { s: 32, w: 900, f: 'JetBrains Mono', c: '#1a1000' }); g.restore();
+    }
+  }
+};
+
+// ---- 5 weak seed
+SETUP.weak = S => {
+  const d = DATA.weak, c = S.cue;
+  S.hops = []; for (let t = 0.6, k = 0; t < c[1] + 0.4; t += 0.3, k++) S.hops.push({ t, ch: d.seq[(k + 6) % d.seq.length] });
+  S.hops.forEach(h => ev(S, h.t, 'blip', { ch: h.ch, v: 0.35 }));
+  S.alive = [Array.from({ length: 256 }, (_, i) => i)];
+  for (let j = 0; S.alive[j].length > 1 && j < 6; j++) S.alive.push(S.alive[j].filter(s => d.cand[s][j] === d.seq[j]));
+  S.elim = []; for (let j = 0; j < S.alive.length - 1; j++) S.elim.push(c[2] + 1.0 + j * 1.25);
+  S.elim.forEach(t => ev(S, t, 'swoosh', { v: 0.55 }));
+  S.found = S.elim[S.elim.length - 1] + 1.0; ev(S, S.found, 'ding', { v: 0.8 });
+  for (let k = 0; k < 256; k++) if (k % 16 === 0) ev(S, c[1] + 0.2 + (k >> 4) * 0.035, 'tick', { v: 0.18 });
+};
+DRAW.weak = (g, lt, S) => {
+  const d = DATA.weak, col = COL.weak, c = S.cue;
+  header(g, lt, 4, 'Weak seed', 'strong mixer, tiny keyspace', col);
+  const gridU = P(lt, c[1], 0.6), mixA = 1 - eInOut(P(lt, c[1] - 0.1, 0.5));
+  if (mixA > 0) {
+    g.save(); g.globalAlpha *= mixA * eOut(P(lt, 0.2, 0.5));
+    chip(g, '🔑 secret key', 300, 420, { s: 32, bg: 'rgba(255,92,147,0.16)', border: col });
+    chip(g, 'counter ' + Math.max(0, S.hops.filter(h => h.t <= lt).length), 780, 420, { s: 32, f: 'JetBrains Mono', bg: 'rgba(255,255,255,0.06)', border: '#9aa6c7' });
+    path(g, [[300, 460], [300, 520], [420, 560]], hexA(col, 0.8), 5, { head: 14 });
+    path(g, [[780, 460], [780, 520], [660, 560]], 'rgba(200,210,240,0.7)', 5, { head: 14 });
+    panel(g, 330, 560, 420, 250, col);
+    g.save(); g.translate(540, 660); g.rotate(lt * 9);
+    for (let b = 0; b < 4; b++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(50, -18, 74, 6); g.quadraticCurveTo(40, 12, 0, 0); g.fillStyle = col; g.fill(); }
+    g.beginPath(); g.arc(0, 0, 14, 0, 7); g.fillStyle = '#fff'; g.fill(); g.restore();
+    txt(g, 'STRONG MIXER', 540, 775, { s: 30, w: 900, c: '#fff' });
+    path(g, [[540, 815], [540, 890]], hexA(col, 0.8), 5, { head: 14 });
+    strip(g, 76, 910, 928, 150, col, hopState(S.hops, lt));
+    txt(g, 'looks totally random', 540, 1150, { s: 34, w: 700, c: '#9aa6c7', alpha: eOut(P(lt, c[0] + 2.4, 0.5)) });
+    g.restore();
+  }
+  if (gridU > 0) {
+    const cs = 44, gp = 6, gx = (W - 16 * (cs + gp) + gp) / 2, gy = 520;
+    let j = 0; while (j < S.elim.length && S.elim[j] <= lt) j++;
+    const aliveNow = S.alive[j], foundU = P(lt, S.found, 0.5);
+    for (let s = 0; s < 256; s++) {
+      const r = s >> 4, q = s & 15, x = gx + q * (cs + gp), y = gy + r * (cs + gp);
+      const ap = eBack(P(lt, c[1] + 0.1 + (r + q) * 0.03, 0.35)); if (ap <= 0) continue;
+      let deadAt = null; for (let e = 0; e < S.elim.length; e++) if (S.alive[e].includes(s) && !S.alive[e + 1].includes(s)) deadAt = S.elim[e] + r * 0.035;
+      const dk = deadAt === null ? 0 : P(lt, deadAt, 0.3);
+      const win = s === d.secret;
+      g.save(); g.translate(x + cs / 2, y + cs / 2); g.scale(ap * (1 - 0.25 * dk), ap * (1 - 0.25 * dk));
+      rr(g, -cs / 2, -cs / 2, cs, cs, 9);
+      g.fillStyle = dk > 0 ? mix(col, '#2a0d18', dk) : col;
+      if (win && foundU > 0) { g.shadowColor = COL.green; g.shadowBlur = 40; g.fillStyle = mix(col, COL.green, foundU); }
+      g.globalAlpha *= 1 - 0.65 * dk; g.fill(); g.shadowBlur = 0;
+      if (dk > 0.5) { g.strokeStyle = 'rgba(255,80,110,0.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(-10, -10); g.lineTo(10, 10); g.moveTo(10, -10); g.lineTo(-10, 10); g.stroke(); }
+      g.restore();
+    }
+    // status line
+    const cnt = aliveNow.length;
+    let msg = '256 possible keys';
+    if (j > 0) msg = `hop ${j}: saw CH ${d.seq[j - 1]}  →  ${cnt} key${cnt > 1 ? 's' : ''} left`;
+    chip(g, msg, 540, 430, { s: 34, bg: 'rgba(255,92,147,0.14)', border: col, scale: j > 0 ? 0.9 + 0.1 * eBack(P(lt, S.elim[j - 1], 0.3)) : eBack(gridU) });
+    if (foundU > 0) {
+      const sx = gx + (d.secret & 15) * (cs + gp) + cs / 2, sy = gy + (d.secret >> 4) * (cs + gp) + cs / 2;
+      const zu = eBack(foundU);
+      g.save(); g.translate(lerp(sx, 540, eInOut(foundU)), lerp(sy, 1330, eInOut(foundU))); g.scale(zu, zu);
+      rr(g, -260, -56, 520, 112, 56); g.fillStyle = 'rgba(12,40,26,0.95)'; g.fill(); g.lineWidth = 5; g.strokeStyle = COL.green; g.stroke();
+      txt(g, `✓ KEY = ${d.secret}`, 0, 4, { s: 50, w: 900, c: COL.green, glow: 18 });
+      g.restore();
+    }
+  }
+};
+
+// ---- 6 Markov
+SETUP.markov = S => {
+  const d = DATA.markov, c = S.cue; S.sched = []; let t = c[0] + 1.6;
+  for (let k = 0; k < d.seq.length; k++) { const D = t < c[2] ? 0.95 : 0.36; if (t > S.dur + 0.5) break; S.sched.push({ t, D }); t += D; }
+  S.sched.forEach((s, k) => ev(S, s.t + 0.6 * s.D, 'blip', { ch: d.seq[k], v: 0.5 }));
+};
+DRAW.markov = (g, lt, S) => {
+  const d = DATA.markov, col = COL.markov, c = S.cue, T = d.T;
+  header(g, lt, 5, 'Markov', 'no secret math, just habits', col);
+  const cx = 540, cy = 740, R = 320, pos = i => [cx + Math.cos(-Math.PI / 2 + i * Math.PI / 8) * R, cy + Math.sin(-Math.PI / 2 + i * Math.PI / 8) * R];
+  let k = -1; for (let i = 0; i < S.sched.length; i++) if (S.sched[i].t <= lt) k = i;
+  const u = k >= 0 ? clamp((lt - S.sched[k].t) / (0.6 * S.sched[k].D)) : 1;
+  const prev = k <= 0 ? d.start : d.seq[k - 1], next = k >= 0 ? d.seq[k] : d.start;
+  const cur = u >= 1 ? next : prev;
+  const grow = eOut(P(lt, 0.3, 0.8)), emph = bump(P(lt, c[1] + 0.3, 3.0));
+  // arrows from the node we're leaving / sitting on
+  const src = u < 1 ? prev : cur, arrowA = u < 1 ? 1 - 0.5 * u : eOut(P(lt, (k >= 0 ? S.sched[k].t + 0.6 * S.sched[k].D : 0.6), 0.25));
+  const ctrl = (a, b) => { const [x1, y1] = pos(a), [x2, y2] = pos(b); const mx = (x1 + x2) / 2, my = (y1 + y2) / 2; return [lerp(mx, cx, 0.35), lerp(my, cy, 0.35)]; };
+  g.save(); g.globalAlpha *= grow;
+  const order = [...Array(16).keys()].sort((a, b) => T[src][a] - T[src][b]);
+  let best = order[15];
+  for (const j of order) {
+    const p = T[src][j]; if (j === src || p < 0.025) continue;
+    const [x1, y1] = pos(src), [x2, y2] = pos(j), [qx, qy] = ctrl(src, j);
+    g.save(); g.globalAlpha *= arrowA * (0.25 + 0.75 * Math.min(1, p * 2.2));
+    if (j === best) { g.shadowColor = col; g.shadowBlur = 20 + 30 * emph; }
+    g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(qx, qy, x2, y2); g.lineWidth = 3 + 34 * p * (1 + 0.4 * emph); g.strokeStyle = col; g.lineCap = 'round'; g.stroke();
+    g.restore();
+    if (p > 0.12) { const mx = 0.25 * x1 + 0.5 * qx + 0.25 * x2, my = 0.25 * y1 + 0.5 * qy + 0.25 * y2; chip(g, Math.round(p * 100) + '%', mx, my, { s: 26, h: 42, px: 14, bg: 'rgba(8,24,16,0.92)', border: col, alpha: arrowA }); }
+  }
+  for (let i = 0; i < 16; i++) {
+    const [x, y] = pos(i), on = i === cur;
+    g.save(); if (on) { g.shadowColor = col; g.shadowBlur = 40; }
+    g.beginPath(); g.arc(x, y, 36, 0, 7); g.fillStyle = on ? col : '#141b33'; g.fill(); g.lineWidth = 4; g.strokeStyle = on ? '#fff' : hexA(col, 0.5); g.stroke(); g.restore();
+    txt(g, String(i), x, y + 2, { s: 28, w: 800, f: 'JetBrains Mono', c: on ? '#04140a' : '#cfd6ee' });
+  }
+  if (k >= 0 && u < 1) {
+    const [x1, y1] = pos(prev), [x2, y2] = pos(next), [qx, qy] = ctrl(prev, next), v = eInOut(u);
+    const x = (1 - v) * (1 - v) * x1 + 2 * (1 - v) * v * qx + v * v * x2, y = (1 - v) * (1 - v) * y1 + 2 * (1 - v) * v * qy + v * v * y2;
+    spark(g, x, y, col, 22);
+  }
+  g.restore();
+  txt(g, 'from CH ' + cur + ', favorite next stops:', 540, 330, { s: 32, w: 700, c: '#9aa6c7', alpha: eOut(P(lt, c[1], 0.5)) });
+  // learned-habits heatmap
+  const hu = P(lt, c[2] - 0.1, 0.6);
+  if (hu > 0) {
+    const cnt = Array.from({ length: 16 }, () => new Array(16).fill(0));
+    let prevC = d.start; for (let i = 0; i <= k && i < d.seq.length; i++) { if (i === k && u < 1) break; cnt[prevC][d.seq[i]]++; prevC = d.seq[i]; }
+    const mx = Math.max(1, ...cnt.flat()), cs = 13, hx = 600, hy = 1130;
+    g.save(); g.globalAlpha *= eOut(hu);
+    panel(g, hx - 380, hy - 24, 640, 16 * cs + 48, col);
+    txt(g, 'learned', hx - 350, hy + 70, { s: 38, w: 900, a: 'left' });
+    txt(g, 'habits', hx - 350, hy + 116, { s: 38, w: 900, a: 'left', c: col });
+    for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) { const v = cnt[a][b] / mx; rr(g, hx + b * cs, hy + a * cs, cs - 2, cs - 2, 2); g.fillStyle = v > 0 ? hexA(col, 0.25 + 0.75 * v) : 'rgba(255,255,255,0.05)'; g.fill(); }
+    g.restore();
+  }
+};
+
+// ---- 7 crypto
+SETUP.crypto = S => {
+  const c = S.cue, seq = DATA.csprng.seq; S.hops = []; let t = 1.4, k = 0;
+  while (t < c[1] + 0.3) { S.hops.push({ t, ch: seq[k++] }); t += 0.42; }
+  const n0 = k, t1 = c[1] + 0.3, t2 = Math.min(S.dur - 0.6, c[1] + 3.4);
+  S.burst = { t1, t2, n0 }; S.hops.forEach(h => ev(S, h.t, 'blip', { ch: h.ch, v: 0.45 }));
+  for (let i = 0; i < 24; i++) ev(S, t1 + (t2 - t1) * i / 24, 'tick', { v: 0.2 });
+};
+DRAW.crypto = (g, lt, S) => {
+  const col = COL.crypto, c = S.cue, seq = DATA.csprng.seq;
+  header(g, lt, 6, 'Crypto', 'SHA-256 in counter mode', col);
+  const n = lt < S.burst.t1 ? S.hops.filter(h => h.t <= lt).length : Math.round(lerp(S.burst.n0, seq.length, eInOut(P(lt, S.burst.t1, S.burst.t2 - S.burst.t1))));
+  const a = eOut(P(lt, 0.4, 0.6)), h = P(lt, c[1], 0.6);
+  g.save(); g.globalAlpha *= a;
+  // key + counter
+  icon(g, 'crypto', 250, 410, 120, col); txt(g, 'secret key', 250, 482, { s: 28, w: 700, c: '#9aa6c7' });
+  chip(g, 'counter ' + n, 800, 410, { s: 34, f: 'JetBrains Mono', bg: 'rgba(255,255,255,0.06)', border: '#9aa6c7' });
+  path(g, [[250, 512], [250, 560], [380, 590]], hexA(col, 0.8), 5, { head: 14 });
+  path(g, [[800, 450], [800, 560], [700, 590]], 'rgba(200,210,240,0.7)', 5, { head: 14 });
+  panel(g, 240, 590, 600, 230, col);
+  g.save(); rr(g, 260, 610, 560, 190, 20); g.clip();
+  const hexs = '0123456789abcdef';
+  for (let r = 0; r < 6; r++) { let s = ''; for (let q = 0; q < 26; q++) s += hexs[Math.floor(hash(r * 997 + q * 31 + Math.floor(lt * 14) * 7919) * 16)]; txt(g, s, 540, 630 + r * 32, { s: 26, w: 500, f: 'JetBrains Mono', c: hexA(col, 0.28) }); }
+  g.restore();
+  txt(g, 'SHA-256', 540, 705, { s: 76, w: 900, glow: 20, gc: col });
+  path(g, [[540, 824], [540, 905]], hexA(col, 0.8), 5, { head: 14 });
+  g.restore();
+  const st = hopState(S.hops, lt);
+  if (h <= 0) strip(g, 76, 925, 928, 150, col, st, { alpha: a });
+  else {
+    const counts = new Array(16).fill(0); for (let i = 0; i < n; i++) counts[seq[i]]++;
+    const mean = n / 16, maxC = Math.max(8, ...counts) * 1.15, y0 = 925, hh = 300;
+    strip(g, 76, y0, 928, hh, col, lt < S.burst.t1 + 0.2 ? st : null, { counts, max: maxC });
+    const ly = y0 + hh - hh * mean / maxC;
+    path(g, [[66, ly], [1014, ly]], COL.yellow, 4, { dash: [14, 10], alpha: eOut(P(lt, S.burst.t1 + 0.8, 0.5)) });
+    chip(g, 'every channel ≈ 1/16', 540, y0 - 40, { s: 32, bg: 'rgba(255,225,77,0.14)', border: COL.yellow, c: COL.yellow, alpha: eOut(P(lt, S.burst.t1 + 0.9, 0.5)) });
+    chip(g, '✗ nothing to learn', 540, 1320, { s: 40, bg: 'rgba(255,77,94,0.16)', border: COL.red, c: '#fff', scale: eBack(P(lt, c[1] + 2.3, 0.4)) });
+  }
+};
+
+// ---- 8/9 the bank board
+const ROWS = [
+  { key: 'lfsr', name: 'LFSR', icon: 'lfsr', col: COL.lfsr, cand: '221 possible states' },
+  { key: 'weak_seed', name: 'Weak seed', icon: 'weak', col: COL.weak, cand: '256 possible keys' },
+  { key: 'lcg', name: 'LCG', icon: 'lcg', col: COL.lcg, cand: '1024 possible seeds' },
+  { key: 'markov', name: 'Markov', icon: 'markov', col: COL.markov, cand: 'learns habits on the fly' },
+  { key: 'H0', name: 'None of the above', icon: 'h0', col: COL.h0, cand: 'the catch-all' },
+];
+function boardPost(run, hopT, lt) {
+  let n = 0; while (n < hopT.length && hopT[n] <= lt) n++;
+  const L = run.labels, prior = L.map(() => 1 / L.length);
+  const cur = n === 0 ? prior : run.slots[n - 1].post, prv = n <= 1 ? prior : run.slots[n - 2].post;
+  const u = n === 0 ? 1 : eOut(P(lt, hopT[n - 1], Math.min(0.4, hopT.length > 1 ? (hopT[1] - hopT[0]) * 0.9 : 0.4)));
+  const post = {}; L.forEach((lab, i) => post[lab] = lerp(prv[i], cur[i], u));
+  return { n, post };
+}
+function hopCard(g, slot, k, x, y, a, sc) {
+  g.save(); g.globalAlpha *= a; g.translate(x + 64, y + 105); g.scale(sc, sc); g.translate(-x - 64, -y - 105);
+  rr(g, x, y, 128, 210, 18); g.fillStyle = 'rgba(18,24,52,0.95)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.14)'; g.stroke();
+  txt(g, 'HOP ' + (k + 1), x + 64, y + 30, { s: 22, w: 800, c: '#9aa6c7' });
+  const chips = []; const hit = slot.det.includes(slot.true);
+  chips.push(hit ? { kind: 'hit', ch: slot.true } : { kind: 'miss' });
+  slot.det.filter(c => c !== slot.true).forEach(c => chips.push({ kind: 'ghost', ch: c }));
+  chips.slice(0, 3).forEach((cp, i) => {
+    const cy = y + 72 + i * 46;
+    rr(g, x + 12, cy - 19, 104, 38, 19);
+    if (cp.kind === 'hit') { g.fillStyle = '#eef2ff'; g.fill(); txt(g, String(cp.ch), x + 64, cy + 1, { s: 24, w: 800, f: 'JetBrains Mono', c: '#0a0f22' }); }
+    else if (cp.kind === 'miss') { g.setLineDash([6, 6]); g.lineWidth = 3; g.strokeStyle = '#9aa6c7'; g.stroke(); g.setLineDash([]); txt(g, 'miss', x + 64, cy + 1, { s: 22, w: 800, c: '#9aa6c7' }); }
+    else { g.fillStyle = 'rgba(255,77,94,0.18)'; g.fill(); g.lineWidth = 3; g.strokeStyle = COL.red; g.stroke(); txt(g, '👻' + cp.ch, x + 64, cy + 1, { s: 22, w: 800, f: 'JetBrains Mono', c: '#ffb3bb' }); }
+  });
+  g.restore();
+}
+function board(g, lt, B) {
+  const { run, hopT } = B, bp = boardPost(run, hopT, lt);
+  // hop cards
+  const first = Math.max(0, bp.n - 7);
+  for (let k = first; k < bp.n; k++) { const i = k - first, u = P(lt, hopT[k], 0.22); hopCard(g, run.slots[k], k, 50 + i * 142, 300, clamp(u * 2), 0.7 + 0.3 * eBack(u)); }
+  if (bp.n === 0 && B.cardsHint) txt(g, B.cardsHint, 540, 405, { s: 30, w: 700, c: COL.grey, alpha: B.cardsHintA });
+  // legend
+  const la = eOut(P(lt, B.legendAt, 0.5));
+  if (la > 0) {
+    g.save(); g.globalAlpha *= la;
+    rr(g, 150, 545, 30, 30, 15); g.fillStyle = '#eef2ff'; g.fill(); txt(g, 'seen', 192, 561, { s: 24, w: 700, a: 'left', c: '#cfd6ee' });
+    rr(g, 400, 545, 30, 30, 15); g.setLineDash([5, 5]); g.lineWidth = 3; g.strokeStyle = '#9aa6c7'; g.stroke(); g.setLineDash([]); txt(g, 'missed', 442, 561, { s: 24, w: 700, a: 'left', c: '#cfd6ee' });
+    rr(g, 650, 545, 30, 30, 15); g.fillStyle = 'rgba(255,77,94,0.25)'; g.fill(); g.lineWidth = 3; g.strokeStyle = COL.red; g.stroke(); txt(g, 'ghost (false alarm)', 692, 561, { s: 24, w: 700, a: 'left', c: '#cfd6ee' });
+    g.restore();
+  }
+  // rows
+  const bx = 500, bw = 420, thrX = bx + 0.95 * bw;
+  const ta = eOut(P(lt, B.rowsAt + 0.6, 0.5));
+  path(g, [[thrX, 620], [thrX, 1270]], COL.yellow, 4, { dash: [10, 10], alpha: ta });
+  txt(g, '95% → call it', thrX, 604, { s: 24, w: 800, c: COL.yellow, alpha: ta, a: 'right' });
+  ROWS.forEach((R, i) => {
+    const y = 640 + i * 128, ra = eBack(P(lt, B.rowsAt + i * 0.1, 0.45)); if (ra <= 0) return;
+    const v = bp.post[R.key], isDecl = B.declared && lt >= B.declareAt && R.key === B.declared;
+    const focus = R.key === 'H0' && B.h0Focus ? bump(P(lt, B.h0Focus, 2.6)) : 0;
+    g.save(); g.globalAlpha *= clamp(ra); g.translate(540, y + 50); g.scale(ra, ra); g.translate(-540, -y - 50);
+    rr(g, 40, y - 8, 1000, 116, 24);
+    g.fillStyle = isDecl ? hexA(R.col, 0.18) : (focus ? `rgba(255,255,255,${0.04 + 0.1 * focus})` : 'rgba(255,255,255,0.035)'); g.fill();
+    if (isDecl || focus > 0) { g.save(); g.shadowColor = R.col; g.shadowBlur = 30; g.lineWidth = 4; g.strokeStyle = hexA(R.col, isDecl ? 1 : focus); g.stroke(); g.restore(); }
+    icon(g, R.icon, 95, y + 50, 66, R.col, lt);
+    txt(g, R.name, 145, y + (B.candAt !== undefined ? 34 : 50), { s: R.key === 'H0' ? 33 : 38, w: 900, a: 'left' });
+    if (B.candAt !== undefined) txt(g, R.cand, 145, y + 76, { s: 23, w: 600, a: 'left', c: R.col, alpha: eOut(P(lt, B.candAt + i * 0.25, 0.4)) });
+    rr(g, bx, y + 28, bw, 44, 22); g.fillStyle = '#121933'; g.fill();
+    const fw = Math.max(44, bw * v);
+    g.save(); if (v > 0.5) { g.shadowColor = R.col; g.shadowBlur = 25; }
+    rr(g, bx, y + 28, fw, 44, 22); const gr = g.createLinearGradient(bx, 0, bx + fw, 0); gr.addColorStop(0, hexA(R.col, 0.55)); gr.addColorStop(1, R.col); g.fillStyle = gr; g.globalAlpha *= v < 0.003 ? 0.25 : 1; g.fill(); g.restore();
+    txt(g, (v < 0.995 ? (v * 100).toFixed(v < 0.1 ? 1 : 0) : '>99') + '%', 1032, y + 51, { s: 32, w: 900, f: 'JetBrains Mono', a: 'right', c: v > 0.5 ? '#fff' : '#9aa6c7' });
+    g.restore();
+  });
+  // stamp
+  if (B.stamp) {
+    const su = P(lt, B.stamp.at, 0.35);
+    if (su > 0) {
+      g.save(); g.translate(540, 1340); const sc = lerp(1.6, 1, eOut(su)); g.scale(sc, sc); g.rotate(-0.05); g.globalAlpha *= clamp(su * 3);
+      const w = tw(g, B.stamp.text, 52, 900) + 90;
+      rr(g, -w / 2, -58, w, 116, 26); g.fillStyle = B.stamp.bg; g.fill(); g.lineWidth = 7; g.strokeStyle = B.stamp.col; g.stroke();
+      txt(g, B.stamp.text, 0, 4, { s: 52, w: 900, c: B.stamp.col, glow: 16 });
+      g.restore();
+    }
+  }
+}
+SETUP.bank = S => {
+  const c = S.cue, run = DATA.bank_lfsr, tau = run.tau;
+  const t0 = c[2] + 0.6, t1 = c[4] + 1.9; S.hopT = []; for (let k = 0; k < tau; k++) S.hopT.push(t0 + (t1 - t0) * k / (tau - 1));
+  S.hopT.forEach((t, k) => ev(S, t, 'blip', { ch: run.slots[k].true, v: 0.5 }));
+  ROWS.forEach((_, i) => ev(S, 0.5 + i * 0.1, 'pop', { v: 0.35, p: i }));
+  S.declAt = S.hopT[tau - 1] + 0.45; ev(S, S.declAt, 'chime', { v: 0.9 });
+};
+DRAW.bank = (g, lt, S) => {
+  header(g, lt, 0, 'THE BANK', 'every suspect bets on every hop', COL.bank);
+  board(g, lt, {
+    run: DATA.bank_lfsr, hopT: S.hopT, rowsAt: 0.5, candAt: S.cue[1] + 0.2, legendAt: S.cue[2] + 0.2,
+    cardsHint: 'hops will appear here…', cardsHintA: eOut(P(lt, 1.0, 0.5)) * (1 - P(lt, S.cue[2] + 0.3, 0.3)),
+    declared: 'lfsr', declareAt: S.declAt,
+    stamp: { at: S.declAt, text: `✓ LFSR · ${DATA.bank_lfsr.tau} hops`, col: COL.lfsr, bg: 'rgba(6,30,44,0.95)' },
+  });
+};
+SETUP.unknown = S => {
+  const c = S.cue, run = DATA.bank_crypto, n = run.slots.length;
+  const t0 = c[1] + 0.5, t1 = c[2] - 0.2; S.hopT = []; for (let k = 0; k < n; k++) S.hopT.push(t0 + (t1 - t0) * k / (n - 1));
+  S.hopT.forEach((t, k) => { if (k % 3 === 0) ev(S, t, 'blip', { ch: run.slots[k].true, v: 0.3 }); });
+  S.stampAt = c[2] + 0.9; ev(S, S.stampAt, 'thud', { v: 0.9 });
+  ev(S, c[0] + 1.4, 'pop', { v: 0.5, p: 3 });
+};
+DRAW.unknown = (g, lt, S) => {
+  header(g, lt, 0, 'THE SAFETY NET', 'the crypto generator vs. the bank', COL.unknown);
+  board(g, lt, {
+    run: DATA.bank_crypto, hopT: S.hopT, rowsAt: 0.2, candAt: -10, legendAt: S.cue[1] + 0.3, h0Focus: S.cue[0] + 1.0,
+    cardsHint: 'crypto hops incoming…', cardsHintA: eOut(P(lt, S.cue[1] - 0.6, 0.4)),
+    stamp: { at: S.stampAt, text: '? UNKNOWN · no fake crack', col: COL.h0, bg: 'rgba(24,28,44,0.96)' },
+  });
+  const n = S.hopT.filter(t => t <= lt).length;
+  if (n > 0) txt(g, `hop ${n} / ${S.hopT.length}`, 1030, 262, { s: 26, w: 700, f: 'JetBrains Mono', a: 'right', c: COL.grey });
+};
+
+// ---- 10 outro
+SETUP.outro = S => { ev(S, 0.4, 'pop', { v: 0.5, p: 1 }); ev(S, 0.9, 'pop', { v: 0.5, p: 4 }); ev(S, S.cue[1] - 0.1, 'riser', { v: 0.7 }); for (let k = 0; k < 6; k++) ev(S, S.cue[1] + 0.2 + k * 0.12, 'pop', { v: 0.3, p: k }); };
+DRAW.outro = (g, lt, S) => {
+  const c = S.cue, fin = P(lt, c[1] - 0.1, 0.5);
+  g.save(); g.globalAlpha *= 1 - eInOut(fin);
+  header(g, lt, 0, 'THE RESULT', '30 runs each · 16 channels · lossy sensor', COL.yellow);
+  const t1 = eBack(P(lt, 0.4, 0.45)), t2 = eBack(P(lt, 0.9, 0.45));
+  g.save(); g.translate(540, 560); g.scale(t1, t1);
+  panel(g, -470, -170, 940, 340, COL.lfsr);
+  icon(g, 'lfsr', -330, -90, 80, COL.lfsr, lt); icon(g, 'weak', -200, -90, 80, COL.weak, lt); icon(g, 'lcg', -70, -90, 80, COL.lcg, lt);
+  txt(g, 'LFSR · Weak seed · LCG', 30, -90, { s: 34, w: 800, a: 'left', c: '#cfd6ee' });
+  txt(g, '4–13 hops', -400, 40, { s: 110, w: 900, a: 'left', glow: 20, gc: COL.lfsr });
+  txt(g, '100% correct', -400, 120, { s: 38, w: 800, a: 'left', c: COL.green });
+  g.restore();
+  g.save(); g.translate(540, 960); g.scale(t2, t2);
+  panel(g, -470, -150, 940, 300, COL.crypto);
+  icon(g, 'crypto', -360, -70, 90, COL.crypto, lt);
+  txt(g, 'Crypto (SHA-256)', -280, -70, { s: 34, w: 800, a: 'left', c: '#cfd6ee' });
+  txt(g, '0% fake cracks', -400, 50, { s: 96, w: 900, a: 'left', glow: 20, gc: COL.crypto });
+  g.restore();
+  g.restore();
+  if (fin > 0) {
+    g.save(); g.globalAlpha *= eOut(fin);
+    for (let k = 0; k < 6; k++) {
+      const u = eBack(P(lt, c[1] + 0.2 + k * 0.12, 0.45)), x = 140 + k * 160; if (u <= 0) continue;
+      g.save(); g.translate(x, 520); g.scale(u, u);
+      g.beginPath(); g.arc(0, 0, 66, 0, 7); g.fillStyle = 'rgba(20,27,60,0.95)'; g.fill(); g.lineWidth = 4; g.strokeStyle = COL[GENS[k].id]; g.stroke();
+      icon(g, GENS[k].id, 0, 0, 82, COL[GENS[k].id], lt); g.restore();
+    }
+    const u2 = eBack(P(lt, c[1] + 0.9, 0.5));
+    g.save(); g.translate(540, 820); g.scale(u2, u2);
+    txt(g, '6 recipes.', 0, -90, { s: 96, w: 900 });
+    txt(g, '1 bank.', 0, 20, { s: 96, w: 900, c: COL.bank });
+    txt(g, 'A few hops.', 0, 130, { s: 96, w: 900, c: COL.yellow, glow: 24 });
+    g.restore();
+    txt(g, 'fhew · sensor-aware hypothesis bank', 540, 1130, { s: 30, w: 600, c: COL.grey, alpha: eOut(P(lt, c[1] + 1.6, 0.6)) });
+    g.restore();
+  }
+};
+
+// ------------------------------------------------------------------ captions
+function spokenWeight(w) {
+  const core = w.replace(/[^A-Za-z0-9#%\-]/g, '');
+  if (/^#\d/.test(core)) return 9;
+  if (/\d+%/.test(core)) return 17;
+  if (core === 'SHA-256') return 15;
+  if (core === 'LFSR') return 9;
+  if (core === 'LCG') return 7;
+  if (/^\d+$/.test(core)) return core.length === 1 ? 4 : core.length === 2 ? 7 : 20;
+  return core.length + 1.3;
+}
+function pauseAfter(w) { if (/\.\.\.$/.test(w)) return 4; if (/[.!?]$/.test(w)) return 4.5; if (/[,:;]$/.test(w)) return 2.6; return 0; }
+function prepCaptions() {
+  for (const ln of TL.lines) {
+    const words = ln.text.split(/\s+/).filter(Boolean);
+    const wts = words.map(spokenWeight), pz = words.map(pauseAfter);
+    const total = wts.reduce((a, b) => a + b, 0) + pz.slice(0, -1).reduce((a, b) => a + b, 0);
+    const span = ln.end - ln.start; let acc = 0;
+    ln.words = words.map((w, i) => { const t0 = ln.start + span * acc / total; acc += wts[i] + (i < words.length - 1 ? pz[i] : 0); return { w, t0 }; });
+    ln.chunks = []; let cur = [], len = 0;
+    words.forEach((w, i) => {
+      const brk = cur.length && (cur.length >= 3 || len + w.length > 17 || /^#\d/.test(w));
+      if (brk) { ln.chunks.push(cur); cur = []; len = 0; }
+      cur.push(i); len += w.length + 1;
+      if (/[.,:!?]$/.test(w) || /\.\.\.$/.test(w)) { ln.chunks.push(cur); cur = []; len = 0; }
+    });
+    if (cur.length) ln.chunks.push(cur);
+  }
+}
+function drawCaption(g, t) {
+  const ln = TL.lines.find(l => t >= l.start - 0.05 && t < l.end + 0.3); if (!ln) return;
+  let wi = 0; ln.words.forEach((w, i) => { if (t >= w.t0) wi = i; });
+  const ch = ln.chunks.find(c => c.includes(wi)); const words = ch.map(i => ln.words[i].w);
+  let size = 88; const sp = 24;
+  const widths = () => words.map(w => tw(g, w, size, 900));
+  let ws = widths(), total = ws.reduce((a, b) => a + b, 0) + sp * (words.length - 1);
+  while (total > 980 && size > 50) { size -= 4; ws = widths(); total = ws.reduce((a, b) => a + b, 0) + sp * (words.length - 1); }
+  const pop = eBack(P(t, ln.words[ch[0]].t0, 0.16)), y = 1500;
+  g.save(); g.translate(540, y); g.scale(0.82 + 0.18 * pop, 0.82 + 0.18 * pop); g.globalAlpha *= clamp(pop * 3) * (1 - P(t, ln.end + 0.15, 0.15));
+  let x = -total / 2;
+  ch.forEach((i, k) => {
+    const cur = i === wi && t < ln.end + 0.02, bp = cur ? 1 + 0.1 * (1 - P(t, ln.words[i].t0, 0.14)) : 1;
+    g.save(); g.translate(x + ws[k] / 2, 0); g.scale(bp, bp);
+    g.font = `900 ${size}px Inter`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.shadowColor = 'rgba(0,0,0,0.85)'; g.shadowBlur = 0; g.shadowOffsetY = 8;
+    g.lineWidth = size * 0.2; g.strokeStyle = '#000'; g.strokeText(words[k], 0, 0);
+    g.shadowOffsetY = 0; g.fillStyle = cur ? COL.yellow : '#ffffff'; g.fillText(words[k], 0, 0);
+    g.restore();
+    x += ws[k] + sp;
+  });
+  g.restore();
+}
+
+// ------------------------------------------------------------------ background + frame
+function drawBG(g, t, accent) {
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0b1026'); gr.addColorStop(0.6, '#070a19'); gr.addColorStop(1, '#04060e');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(540, 760, 40, 540, 760, 980); rg.addColorStop(0, hexA(accent, 0.22)); rg.addColorStop(1, hexA(accent, 0));
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,0.045)'; const off = (t * 14) % 64;
+  for (let y = -64 + off; y < H; y += 64) for (let x = 32; x < W; x += 64) g.fillRect(x - 2, y - 2, 4, 4);
+  for (let i = 0; i < 36; i++) {
+    const sp = 12 + hash(i * 13 + 1) * 40, x = hash(i * 7 + 3) * W + Math.sin(t * 0.5 + i) * 14, y = ((hash(i * 11 + 5) * H - t * sp) % H + H) % H;
+    g.beginPath(); g.arc(x, y, 1.5 + hash(i * 17) * 2.5, 0, 7); g.fillStyle = hexA(accent, 0.15 + 0.25 * hash(i * 19)); g.fill();
+  }
+}
+function vignette(g) {
+  const rg = g.createRadialGradient(540, 900, 500, 540, 900, 1250); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.55)');
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+}
+function sceneAt(t) { let i = 0; TL.scenes.forEach((s, k) => { if (t >= s.start) i = k; }); return i; }
+function drawScene(i, t, alpha, scale) {
+  const s = TL.scenes[i], S = SC[s.id], lt = t - s.start, g = lctx;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.globalAlpha = 1;
+  const push = 1 + 0.03 * eInOut(clamp(lt / S.dur));
+  g.save(); g.translate(540, 820); g.scale(push, push); g.translate(-540, -820);
+  DRAW[s.id](g, lt, S, t);
+  g.restore();
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(540, 860); ctx.scale(scale, scale); ctx.translate(-540, -860); ctx.drawImage(layer, 0, 0); ctx.restore();
+}
+const TR = 0.45;
+function renderFrame(t) {
+  const i = sceneAt(t), s = TL.scenes[i], tp = t - s.start;
+  let accent = COL[s.id];
+  const inTr = i > 0 && tp < TR, m = inTr ? eInOut(tp / TR) : 1;
+  if (inTr) accent = mix(COL[TL.scenes[i - 1].id], accent, m);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  drawBG(ctx, t, accent);
+  if (inTr) { drawScene(i - 1, t, 1 - m, 1 + 0.12 * m); drawScene(i, t, m, 0.9 + 0.1 * m); }
+  else drawScene(i, t, 1, 1);
+  vignette(ctx);
+  drawCaption(ctx, t);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, 0, W, 8);
+  ctx.fillStyle = accent; ctx.fillRect(0, 0, W * t / TL.duration, 8);
+}
+
+// ------------------------------------------------------------------ setup
+function setup() {
+  TL.scenes.forEach((s, i) => {
+    const S = { id: s.id, start: s.start, end: s.end, dur: s.end - s.start };
+    S.cue = s.lines.map(k => TL.lines[k].start - s.start);
+    S.cueEnd = s.lines.map(k => TL.lines[k].end - s.start);
+    SC[s.id] = S;
+    if (i > 0) EVENTS.push({ t: s.start, type: 'whoosh', v: 0.7 });
+    SETUP[s.id](S);
+  });
+  EVENTS.sort((a, b) => a.t - b.t);
+  prepCaptions();
+}
+setup();
+window.renderFrame = renderFrame;
+window.EXPLAINER = { duration: TL.duration, events: EVENTS };
+window.ready = document.fonts.load('900 40px Inter').then(() => document.fonts.load('800 40px JetBrains Mono')).then(() => { renderFrame(0); return true; });
+
+// interactive preview when opened in a browser
+if (!navigator.webdriver) {
+  let t0 = performance.now();
+  const loop = () => { const t = ((performance.now() - t0) / 1000) % TL.duration; renderFrame(t); requestAnimationFrame(loop); };
+  window.ready.then(() => requestAnimationFrame(loop));
+}
+</script>
+</body></html>
