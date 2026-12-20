@@ -61,7 +61,7 @@ from scipy.special import log_softmax, logsumexp
 from fhew.channels import ChannelSet
 from fhew.generators import make_generator
 from fhew.generators import WeakSeedGenerator
-from fhew.generators import _PRIMITIVE_TAPS, _bits_per_channel
+from fhew.generators import _PRIMITIVE_TAPS, _bits_per_channel, _largest_prime_leq
 from fhew.likelihood import (
     ChannelHMMFilter,
     DeterministicTrajectoryFilter,
@@ -604,6 +604,268 @@ class RecurrenceHypothesis(Hypothesis):
     @property
     def n_particles(self) -> int:
         return self.K
+
+
+def _gf_solve(A: list, b: list, p: int):
+    """Solve ``A x = b (mod prime p)`` by Gaussian elimination; None if singular."""
+    n = len(A)
+    Mx = [[v % p for v in row] + [bb % p] for row, bb in zip(A, b)]
+    for col in range(n):
+        piv = next((r for r in range(col, n) if Mx[r][col] % p), None)
+        if piv is None:
+            return None
+        Mx[col], Mx[piv] = Mx[piv], Mx[col]
+        inv = pow(Mx[col][col], -1, p)
+        Mx[col] = [(x * inv) % p for x in Mx[col]]
+        for r in range(n):
+            if r != col and Mx[r][col] % p:
+                f = Mx[r][col]
+                Mx[r] = [(Mx[r][i] - f * Mx[col][i]) % p for i in range(n + 1)]
+    return [Mx[i][n] % p for i in range(n)]
+
+
+class PAryLinearRecurrenceHypothesis(Hypothesis):
+    """Zero-shot recovery of a modular *p-ary* linear recurrence (GF(p) analogue of
+    Berlekamp-Massey).
+
+    Fits ``c_t = sum_i a_i c_{t-i} + b (mod p)`` from a run of consecutive clean
+    symbols and, once the rule is confirmed on held-out symbols, predicts the next
+    channel exactly. This is the p-ary twin of the GF(2) Berlekamp-Massey expert:
+    it locks the Lempel-Greenberger p-ary m-sequence (and any other affine
+    recurrence over GF(p)) that the binary / float predictors cannot. The field
+    order ``p`` defaults to the largest prime ``<= M`` (the recce prior); a symbol
+    outside ``[0, p)`` breaks the current run, so a non-matching family never locks
+    and the expert stays uniform. Gap-robust: once locked it rolls the recurrence
+    forward across missed hops and re-syncs on each clean symbol.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, prime: int | None = None,
+                 max_order: int = 3, verify: int = 3, fail_tol: int = 3):
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self.p = int(prime) if prime else _largest_prime_leq(self.M)
+        self.max_order = int(max_order)
+        self.verify = int(verify)
+        self.fail_tol = int(fail_tol)
+        self.reset()
+
+    def reset(self) -> None:
+        self._run: list[int] = []          # consecutive clean symbols < p (for fitting)
+        self._coeffs = None                # [a_1..a_k, b] once locked
+        self._order = 0
+        self._state: list[int] = []        # last k observed/predicted symbols (rolls each slot)
+        self._misses = 0
+        self._pred = self.channels.uniform()
+        self._last_predict = self.channels.uniform()
+
+    def forget(self, retain: float = 0.0) -> None:
+        self.reset()
+
+    def _fit(self) -> bool:
+        run = self._run
+        for k in range(1, self.max_order + 1):
+            if len(run) < k + 1 + self.verify:
+                continue
+            rows = [[run[t - 1 - i] for i in range(k)] + [1] for t in range(k, len(run))]
+            rhs = [run[t] for t in range(k, len(run))]
+            for start in range(0, len(rows) - k):
+                cand = _gf_solve(rows[start:start + k + 1], rhs[start:start + k + 1], self.p)
+                if cand is None:
+                    continue
+                if all(sum(cand[i] * rows[t][i] for i in range(k + 1)) % self.p == rhs[t]
+                       for t in range(len(rows))):
+                    self._coeffs, self._order, self._state = cand, k, run[-k:]
+                    return True
+        return False
+
+    def _roll_one(self, state: list[int]) -> int:
+        k, a = self._order, self._coeffs
+        return (sum(a[i] * state[-1 - i] for i in range(k)) + a[k]) % self.p
+
+    def _dist_from_state(self) -> np.ndarray:
+        if self._coeffs is None or len(self._state) < self._order:
+            return self.channels.uniform()
+        nxt = self._roll_one(self._state)
+        d = np.full(self.M, 1e-9)
+        if 0 <= nxt < self.M:
+            d[nxt] += 1.0
+        return d / d.sum()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        loglik = float(logsumexp(np.log(self._pred + 1e-12) + log_emission))
+        return StepResult(loglik=loglik, predict_next=self._last_predict)
+
+    def observe_clean(self, channel: int | None) -> None:
+        if self._coeffs is None:
+            if channel is not None and 0 <= channel < self.p:
+                self._run.append(int(channel))
+                cap = 4 * (self.max_order + 1) + self.verify
+                if len(self._run) > cap:
+                    self._run = self._run[-cap:]
+                self._fit()
+            else:
+                self._run = []                      # gap / out-of-field breaks the run
+        else:
+            if channel is not None and 0 <= channel < self.M:
+                expected = self._roll_one(self._state) if len(self._state) >= self._order else None
+                self._state = (self._state + [int(channel)])[-self._order:]
+                if expected is not None and expected != channel:
+                    self._misses += 1
+                    if self._misses > self.fail_tol:   # stale lock / regime switch
+                        self.reset()
+                        if 0 <= channel < self.p:
+                            self._run = [int(channel)]
+                else:
+                    self._misses = 0
+            elif len(self._state) >= self._order:       # gap: roll on our own prediction
+                self._state = (self._state + [self._roll_one(self._state)])[-self._order:]
+        self._pred = self._dist_from_state()
+        self._last_predict = self._pred.copy()
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return 1
+
+
+class WithoutReplacementHypothesis(Hypothesis):
+    """Predict a without-replacement (per-frame permutation) hopper.
+
+    Tracks the channels already used since the last frame reset and predicts the
+    next hop as uniform over the *unused* ones -- the structure a keyed per-frame
+    shuffle (e.g. ``permutation_frame``) leaks even behind a perfect cipher: the
+    last hop of a length-``F`` frame is certain and the penultimate a coin flip.
+    The frame length ``F`` is learned from the first repeat (default: a full
+    ``M``-channel frame). A with-replacement source repeats channels constantly,
+    which keeps resetting the used-set and leaves the expert near uniform, so it
+    never hurts a source it does not match.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, eps: float = 0.02):
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self.eps = float(eps)
+        self.reset()
+
+    def reset(self) -> None:
+        self._used: set[int] = set()
+        self._frame_len: int | None = None
+        self._pred = self.channels.uniform()
+        self._last_predict = self.channels.uniform()
+
+    def forget(self, retain: float = 0.0) -> None:
+        self.reset()
+
+    def _dist(self) -> np.ndarray:
+        unused = [c for c in range(self.M) if c not in self._used]
+        if not unused or len(unused) == self.M:
+            return self.channels.uniform()
+        d = np.full(self.M, self.eps / self.M)
+        w = (1.0 - self.eps) / len(unused)
+        for c in unused:
+            d[c] += w
+        return d / d.sum()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        loglik = float(logsumexp(np.log(self._pred + 1e-12) + log_emission))
+        return StepResult(loglik=loglik, predict_next=self._last_predict)
+
+    def observe_clean(self, channel: int | None) -> None:
+        if channel is not None and 0 <= channel < self.M:
+            c = int(channel)
+            if c in self._used:                      # repeat -> frame boundary
+                if self._frame_len is None and len(self._used) >= 2:
+                    self._frame_len = len(self._used)
+                self._used = {c}
+            else:
+                self._used.add(c)
+                if len(self._used) >= (self._frame_len or self.M):
+                    self._used = set()               # frame complete -> fresh next frame
+        self._pred = self._dist()
+        self._last_predict = self._pred.copy()
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return 1
+
+
+class SubbandHypothesis(Hypothesis):
+    """Two-level (sub-band) predictor: a band model, uniform within the band.
+
+    Models the slow sub-band sequence with a first-order Markov chain over the
+    ``n_bands`` bands (Laplace-smoothed, learned prequentially from clean hops) and
+    spreads each band's probability uniformly over its ``band_size`` channels. It
+    captures the predictable *band* of a two-level hopper (``subband_hop``) even
+    when the within-band channel is random: the band set covers the true hop with
+    high probability while the exact channel stays at the within-band floor. On a
+    source with no band structure the chain flattens and the expert ~uniform.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, n_bands: int = 4,
+                 alpha: float = 0.5):
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        nb = int(n_bands)
+        while nb > 1 and self.M % nb != 0:
+            nb -= 1
+        self.n_bands = nb
+        self.bs = self.M // nb
+        self.alpha = float(alpha)
+        self.reset()
+
+    def reset(self) -> None:
+        self._T = np.full((self.n_bands, self.n_bands), self.alpha)
+        self._last_band: int | None = None
+        self._pred = self.channels.uniform()
+        self._last_predict = self.channels.uniform()
+
+    def forget(self, retain: float = 0.0) -> None:
+        if retain <= 0.0:
+            self.reset()
+        else:
+            self._T = self.alpha + retain * (self._T - self.alpha)
+            self._last_band = None
+
+    def _band_dist(self) -> np.ndarray:
+        if self._last_band is None:
+            return np.full(self.n_bands, 1.0 / self.n_bands)
+        row = self._T[self._last_band]
+        return row / row.sum()
+
+    def _dist(self) -> np.ndarray:
+        bd = self._band_dist()
+        d = np.empty(self.M)
+        for b in range(self.n_bands):
+            d[b * self.bs:(b + 1) * self.bs] = bd[b] / self.bs
+        return d
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        loglik = float(logsumexp(np.log(self._pred + 1e-12) + log_emission))
+        return StepResult(loglik=loglik, predict_next=self._last_predict)
+
+    def observe_clean(self, channel: int | None) -> None:
+        if channel is not None and 0 <= channel < self.M:
+            b = int(channel) // self.bs
+            if self._last_band is not None:
+                self._T[self._last_band, b] += 1.0
+            self._last_band = b
+        self._pred = self._dist()
+        self._last_predict = self._pred.copy()
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return self.n_bands
 
 
 class MixtureHMMHypothesis(Hypothesis):
@@ -1575,6 +1837,18 @@ def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
                                              k=spec.options.get("k", 8))
     if spec.kind == "recurrence":
         return RecurrenceHypothesis(spec.label, channels)
+    if spec.kind == "pary_bm":
+        return PAryLinearRecurrenceHypothesis(
+            spec.label, channels, prime=spec.options.get("prime"),
+            max_order=spec.options.get("max_order", 3),
+            verify=spec.options.get("verify", 3))
+    if spec.kind == "without_replacement":
+        return WithoutReplacementHypothesis(spec.label, channels,
+                                            eps=spec.options.get("eps", 0.02))
+    if spec.kind == "subband":
+        return SubbandHypothesis(spec.label, channels,
+                                 n_bands=spec.options.get("n_bands", 4),
+                                 alpha=spec.options.get("alpha", 0.5))
     if spec.kind == "rule_search":
         return RuleSearchHypothesis(spec.label, channels,
                                     max_lag=spec.options.get("max_lag", 64),

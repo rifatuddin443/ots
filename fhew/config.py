@@ -107,7 +107,8 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
                             weak_keyspace=256, lcg_seed_max=1024,
                             max_order: int = 4, structured: bool = True,
                             beam_keyspace: int = 2 ** 18,
-                            max_lag: int = 64) -> list[HypothesisSpec]:
+                            max_lag: int = 64, extended: bool = True,
+                            subband_n_bands: int = 4) -> list[HypothesisSpec]:
     """Experts for the Fixed-Share **next-channel predictor** (thesis §4.2).
 
     The identification experts (one per known family) plus a *zero-shot universal
@@ -125,6 +126,14 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     hybrids), `seed_beam_*` (weak-seed and truncated-LCG secrets anywhere in a
     ``beam_keyspace`` / full-modulus keyspace) and `bm_wide` (LFSRs and other
     GF(2)-linear generators up to length 32).
+
+    With ``extended=True`` (the default) three more structural experts cover the
+    extended survey families with no identification expert: `pary_bm` (GF(p)
+    linear-recurrence recovery, for p-ary m-sequences such as Lempel-Greenberger),
+    `without_replacement` (per-frame permutation hoppers, which leak the frame's
+    last hop), and `subband` (two-level band prediction). Each degrades to the
+    uniform floor on a source it does not match, so Fixed-Share simply downweights
+    it there; they never lower accuracy on the existing families.
     """
     specs = identification_bank_specs(
         n_channels, lfsr_lengths=lfsr_lengths, weak_keyspace=weak_keyspace,
@@ -145,6 +154,14 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
         if n_channels & (n_channels - 1) == 0:      # BM reads channel bits
             specs.append(HypothesisSpec("bm_wide", "lfsr", "bm_adaptive",
                                         options={"max_length": 32}))
+    if extended:
+        specs += [
+            HypothesisSpec("pary_bm", "lempel_greenberger", "pary_bm",
+                           options={"max_order": 3}),
+            HypothesisSpec("without_replacement", "permutation_frame", "without_replacement"),
+            HypothesisSpec("subband", "subband_hop", "subband",
+                           options={"n_bands": subband_n_bands}),
+        ]
     specs.append(HypothesisSpec("barrage", "none", "barrage"))
     return specs
 
@@ -160,6 +177,7 @@ EXPERT_TARGET_FAMILY = {
     "markov": "markov", "context_mixing": "markov", "behaviour": "markov",
     "rule_search": "structured", "seed_beam_weak": "weak_seed",
     "seed_beam_lcg": "lcg", "bm_wide": "lfsr",
+    "pary_bm": "unknown", "without_replacement": "unknown", "subband": "unknown",
     "barrage": "unknown", "H0": "unknown",
 }
 
