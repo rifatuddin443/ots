@@ -186,6 +186,30 @@ NEW_ALGORITHM_GENERATORS = ("lagged_fib", "quadratic_cg", "sine_map")
 STRUCTURED_GENERATORS = ("arithmetic", "polynomial", "linear_rec", "nonlinear_rec",
                          "lookup_table", "hybrid_sum", "hybrid_switch", "noisy_rule")
 
+# ---- extended "other frequency-hopping algorithm" families -------------------
+# Three groups of additional emitters with no dedicated identification expert, so
+# a correct bank routes each to "unknown" (H_0). They stress next-channel
+# *prediction* and the cryptanalysis experts rather than identification.
+
+#: classic coding-theory FH sequence families (Welch-Costas, Reed-Solomon,
+#: p-ary Lempel-Greenberger m-sequences)
+CODING_THEORY_GENERATORS = ("welch_costas", "reed_solomon", "lempel_greenberger")
+
+#: keyed generators built to resist the current cryptanalysis experts
+KEYED_HARD_GENERATORS = ("geffe", "clock_controlled", "xorshift", "pcg",
+                         "inversive_cg", "mwc", "bbs")
+
+#: hopping *schemes* that change the mechanism rather than the PRNG
+HOPPING_SCHEME_GENERATORS = ("permutation_frame", "afh_remap", "differential_fh",
+                             "uncoordinated_fh", "subband_hop", "random_dwell")
+
+#: everything added in the extended survey, in one tuple
+EXTENDED_GENERATORS = (CODING_THEORY_GENERATORS + KEYED_HARD_GENERATORS
+                       + HOPPING_SCHEME_GENERATORS)
+
+# None has a dedicated expert, so identification should report "unknown".
+GENERATOR_TARGET_FAMILY.update({g: "unknown" for g in EXTENDED_GENERATORS})
+
 
 def specs_from_list(items: list[dict]) -> list[HypothesisSpec]:
     out = []
