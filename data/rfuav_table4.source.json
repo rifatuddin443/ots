@@ -1,0 +1,19 @@
+{
+  "dataset": "RFUAV",
+  "citation": "R. Shi, X. Yu, S. Wang, Y. Zhang, L. Xu, P. Pan, C. Ma, \"RFUAV: A Benchmark Dataset for Unmanned Aerial Vehicle Detection and Identification\", arXiv:2503.09033, Table 4 (Summary of fundamental characteristics of drone signals in the dataset)",
+  "url": "https://arxiv.org/abs/2503.09033",
+  "data_url": "https://huggingface.co/datasets/kitofrank/RFUAV",
+  "retrieved": "2026-12-01",
+  "columns": {
+    "fhs_bw_mhz": "frequency-hopping signal bandwidth FHSBW (MHz)",
+    "vts_bw_mhz": "video/image transmission signal bandwidth VTSBW (MHz); empty = none",
+    "fhs_dt_ms": "frequency-hopping signal duration time FHSDT (ms) = per-hop dwell",
+    "fhs_dc_ms": "frequency-hopping 'duty cycle' FHSDC as reported (ms); ambiguous: hop period for most models, < FHSDT for WFLY WFT09SII",
+    "fhs_pp_ms": "frequency-hopping signal pattern period FHSPP (ms); empty = no clear period",
+    "file_size_gb": "raw data volume (GB)",
+    "snr_db": "reference capture SNR (dB)",
+    "mf_ghz": "middle (centre) frequency of the capture (GHz)"
+  },
+  "transcription": "Parsed from the arXiv HTML rendering of Table 4; two model names containing digits (FLYSKY EL 18, FLYSKY NV 14) were re-aligned by hand. Values are as printed, including FUTABA T14SG FHSBW = 32 MHz.",
+  "not_measured_here": "The raw IQ packs were not re-processed in this repository (RAR5-compressed, 1.2-15 GB each); all values are the dataset authors' measurements."
+}

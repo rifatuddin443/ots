@@ -1,10 +1,18 @@
 # fhew — Sensor-Aware Hypothesis Bank for FH Generator Identification
 
 A reusable simulation codebase for the conference-paper slice of the
-Confidence-Adaptive Multi-Channel EW thesis: **identify which known
-hop-generation mechanism a frequency-hopping emitter is using, from a noisy
-passive sensor, in as few observed hops as possible — and decide when the
-generator is not in the bank at all.**
+Confidence-Adaptive Multi-Channel EW thesis. The headline capability is
+**predicting the next channel** a frequency-hopping emitter will hop to, from a
+noisy passive sensor — and doing so **even when the emitter uses an algorithm the
+bank has no expert for.** Identifying the known mechanism (in as few observed hops
+as possible, and deciding when it is *not* in the bank) is the fast path that
+makes that prediction sharp when a known generator is present.
+
+**Primary metric: next-channel top-1 accuracy.** Because the bank is necessarily
+limited, prediction rides a Fixed-Share expert mixture that always carries a
+zero-shot *universal predictor*; on a brand-new generator it keeps predicting the
+next channel where an identification-only bank collapses to the uniform floor (see
+`exp14`, and `fhew.predict.ChannelPredictor`).
 
 Everything here is software-only and simulation-only. The code is organised so
 that the gym core, the generator registry, the HMM likelihood, and the bank
@@ -60,11 +68,33 @@ result = run_bank(bank, ep)
 print(result.decision_label, result.tau_stop, result.correct)   # e.g. weak_seed 6 True
 ```
 
+### Predict the next channel (the headline use)
+
+```python
+from fhew import ChannelSet, SensorModel, ChannelPredictor
+
+ch = ChannelSet.of_size(16)
+sensor = SensorModel(p_d=0.95, p_fa=0.01)
+predictor = ChannelPredictor(ch, sensor)      # carries a zero-shot universal predictor
+
+for obs in stream:                            # the lossy sensor stream, slot by slot
+    predictor.observe(obs)
+    guess = predictor.predict_top1()          # best guess for the NEXT channel
+    shortlist = predictor.predict_topk(3)     # or a few channels to cover
+    kappa = predictor.predictability()        # 0 = unpredictable, 1 = pinned down
+```
+
+This keeps predicting for generators the identification bank has no family for
+when their rule falls inside a family the prediction bank *searches* (e.g.
+`lagged_fib`, an affine order-2 recurrence; `quadratic_cg`) or is simple enough for
+in-context statistics; a hidden-state generator (`quadratic_cg_trunc`) and a keyed
+CSPRNG stay at chance. It never sees the true channel — only `Observation`s.
+
 ## Reproduce the paper figures
 
 ```bash
 python -m fhew.datagen --n-per-class 250         # train the learned baseline + grounding
-python -m scripts.run_all                        # all 11 experiments -> results/ + results/figures/
+python -m scripts.run_all                        # all 21 experiments -> results/ + results/figures/
 python -m scripts.run_all --quick                # fast smoke run (fewer seeds)
 python -m scripts.run_all --only exp1 exp3       # a subset
 python -m experiments.exp1_hops_vs_pd --plot-only # re-render a figure from saved JSON (no re-sim)
@@ -74,6 +104,51 @@ Results land in `results/*.json` (regenerable figures from saved numbers),
 figures in `results/figures/*.png`, and a consolidated `results/summary.json`.
 
 ---
+
+## Demo dashboard
+
+A presentation-ready dashboard built around the **Control room**, aimed at a
+non-technical audience. Four pages: the Control room computes every hop live
+through `python -m dashboard.serve`; Proof and How it works read real
+`fhew.HypothesisBank` runs recorded by `python -m dashboard.build` and open offline;
+The game replays the recorded RL game offline and plays new duels / PSRO steps live:
+
+| Page | What it shows |
+| --- | --- |
+| **Control room** | *you* drive the transmitter (live server only): press an algorithm to put the radio on air, press another to switch it mid-test; the system has to notice the switch, name the new algorithm and keep predicting the next hop. When it is **not sure** of its top channel (below 90%) it calls a **barrage** of at least two channels together, up to a **"max transmit freqs"** you set in the panel (default 3); a sure call is one channel. The jammer lights exactly the barrage it calls, next-hop accuracy counts a hit when the true channel is in the barrage (the exact top-1 rate is shown alongside), and the hop chart draws each barrage. A **red-team** panel lets the transmitter **fight back**: turn on **Evade** (the radio senses the barrage and hops off jammed channels, spreading out to crush the system's confidence) and/or **Deceive** (inject 1–3 coherent decoys of a chosen family into the sensor stream to mislead the ID and waste jam tones). Both levers are **live**: flip them before the run or at any hop of it (a paused run picks the change up on its next hop), and switch them off again whenever you like — the radio carries on from where its hop sequence stands. From the first hop the transmitter fights back, the engagement is a real closed loop — both sides move from history only, and the accuracy banner reads out the **jammer denial** that evasion drives down, split into the hops the radio **ignored** the jammer and the hops it **fought back** once you have toggled mid-run; the hop chart marks each flip (*evade on*, *decoys off*, …), the whole-session timeline shades the fighting-back hops violet, and the event log records them; decoys are drawn as purple diamonds, and the system view shows the radio's evasion pressure and the decoys fed each hop. A **"Did it work?"** scoreboard above the chart makes the payoff obvious to anyone: one click runs the **same** radio against the **same** jammer twice — once ignoring it, once fighting back — and reports the difference in plain words and bars (*how often the jammer jammed your signal* and *whether it could identify your radio*, e.g. "cut the jammer's hits by 93% and stopped it from identifying your radio"). A **Run / Pause** button sits on the hop chart (Space works too). Channels, hops, sensor (including a perfect, 100%-accurate one), speed, the transmit-freq cap, the red-team options and chart overlays live in a settings side panel you can pop in and out; a switch there hides the amber extra-barrage boxes on hops the call caught (keeping only the extra channel that made the catch, if any) |
+| **Proof** | the conference paper's latest evaluation, claim by claim: 13 claims in five chapters (name the radio · why it works · call the next channel · act on it · honest limits). Confusion matrices per sensor; OTS vs a pairwise SPRT, a fixed-length LRT and a learned classifier; the sensor-model ablation and textbook Berlekamp-Massey; a mis-specified sensor; the identification converse; new-algorithm prediction vs the bank alone, PPM-C and a trained LSTM; conformal coverage; hops denied and the tones it costs; switch tracking; per-hop compute time; evasion and deception; the stated limits. Each card has its own sensor switch, names its source file, and can show a data table |
+| **How it works** | the method in plain words, one slide per section: one likelihood and four jobs, a pipeline diagram, six steps (sense, score, identify, predict, respond, watch) each shown on a real recorded run, the expert bank, the universal learners and the running vote, the predictor's real forecast turned into a jam plan, the two safety rules, fair play, a glossary |
+| **The game** | page 4, the RL game (`fhew.rl`): a hop-by-hop replay of a hopper vs the OTS jammer — switch the radio to watch an *oblivious LFSR* get denied ~80% and a *learned hopper* escape to ~11% (κ pinned to 0), with play/pause/step; and the **PSRO exploitability certificate** (the curve falling toward the equilibrium, plus the denial payoff game with its meta-Nash support). Offline from `data.js`; served, a **New run** button plays a fresh live duel and **Step PSRO** trains a fresh best response per click |
+
+```bash
+python -m dashboard.serve      # http://127.0.0.1:8050 : opens on the Control room, every hop run live
+python -m dashboard.build      # re-record the scoreboard, proofs and example runs -> dashboard/data.js
+# dashboard/index.html also opens offline: Proof, How it works and The game need no server or external scripts
+python -m dashboard.build --reuse   # keep the recorded runs, refresh the paper results (no simulator needed)
+python -m dashboard.build --reuse --game   # ... and re-record only The game's RL block (~1 min)
+python -m dashboard.build --reuse --standalone ots_demo.html   # one self-contained file to share
+```
+
+The Proof and How-it-works pages read the paper's saved results in
+`docs/paper/ieee/data/*.json`, which `dashboard/paper.py` condenses into
+`data.paper`; three results whose JSON is not committed (the exp21 converse, the
+exp26/exp27 adversary) are quoted from the methodology write-up and labelled as
+such on the page. Both pages have a **Present** button (or `P`): one claim or
+section per slide, sized to the screen, full screen, `←`/`→` to move, `Esc` to leave.
+
+`dashboard/data.js` is committed, so the pages open straight from a fresh clone.
+The page menu can be docked on the left or the right and minimized to an icon rail
+(buttons at the bottom of the menu, or `M`); the choice is remembered per browser.
+Keys: `1`–`3` pages, `F` full screen, `M` minimize the menu, `P` present (Proof and
+How it works); in the Control room `Space` run/pause, `→` one hop, `S` settings panel,
+`T` sensor mistakes.
+
+The dashboard build replays the exact episodes `experiments.common.episode_for` draws
+for each seed (checked in the tests), runs the one-expert-per-family
+identification bank of exp12/exp13 at MSPRT `δ = 0.05`, and keeps the bank on
+observations only; the truth overlays and secrets are read from the generator
+afterwards, for display. The two proof ablations in `dashboard/proof.py` follow
+the exp6/exp7 protocols with the same seeds.
 
 ## Experiments ↔ paper sections
 
@@ -90,6 +165,25 @@ figures in `results/figures/*.png`, and a consolidated `results/summary.json`.
 | `exp9_eprocess_bound` | §10 | Empirical false-ID stays under the nominal Ville bound |
 | `exp10_calibration` | §11 metrics | Posterior reliability diagram + ECE |
 | `exp11_stopping_law` | §10 | E[τ] ∝ log(1/δ) and ∝ 1/`P_d` (detection thinning) |
+| `exp12_full_bank_confusion` | thesis §5 | Full expert-bank coverage confusion matrix (every expert fires on its target) |
+| `exp13_coverage` | thesis §5 | Large-scale per-type identification over the whole library (7,500 episodes) |
+| `exp14_next_channel_prediction` | thesis §4.2 / §12 (headline) | **Next-channel top-1 accuracy**, incl. new algorithms the bank has no expert for; proposed (universal) vs bank-only vs Markov vs uniform |
+| `exp15_regime_switch` | thesis §4.2 / §6.4 | Recovery time after a mid-engagement generator switch: Fixed-Share + context flush vs weights-only vs bank-alone |
+| `exp16_allocation` | thesis §6.3 / §7 | Multi-tone power allocation: spot↔barrage knapsack vs water-filling, and reactive/follower jamming vs dwell |
+| `exp17_feasibility` | thesis §10 | Feasibility map with the reactive-jamming region (dwell vs reaction latency, and window vs hop rate) |
+| `exp18_switch_tracking` | thesis §6.4 | Random switch plans over all 13 algorithms, per sensor (incl. perfect): switch detection rate/delay, false alarms, identification after each switch, dangerous locks |
+| `exp19_sequence_coverage` | thesis §4.2 | Every structured sequence type (arithmetic, polynomial, linear/nonlinear recurrence, lookup table, hybrids, noisy rule) and secrets far outside the recce ranges: top-1 and **hops to lock**, before vs after the structured experts |
+| `exp20_conformal_sets` | thesis §4.2 / §7 (new) | **Conformal next-channel prediction sets**: distribution-free coverage `1-α` with a data-driven set size, vs fixed top-k; the set funded as the multi-tone jam plan (coverage ⇒ jam-hit guarantee) |
+| `exp21_identification_converse` | §10 (new) | A **lower bound** (converse) on hops-to-identify: measured `E[τ]` sits at or above the sequential-test floor `log((1-δ)/δ)/D`, within ≈2.3× |
+| `exp22_id_baselines` | paper §V-A | Identification bank vs pairwise SPRT, fixed-length LRT and a learned classifier on identical episodes (in-bank accuracy, CSPRNG→unknown, hard false-ID, hops) |
+| `exp23_prediction_baselines` | paper §V-D | External next-channel predictors on exp14's episodes: online Markov-1, PPM-C, and an LSTM trained on the in-bank families (needs `torch`) |
+| `exp24_denial` | paper §V-E | Multi-tone response: fraction of hops denied vs tone budget per generator, with the conformal set as the tone plan |
+| `exp25_runtime` | paper §V-F | Per-slot compute time of the bank, predictor, conformal set and switch tracker (per-expert breakdown, `M` = 16 and 64) |
+| `exp26_evasion` | thesis §13 (new) | **Closed-loop jammer evasion**: fraction of hops denied, emitter oblivious vs reactive, per family and sensor; the evasion dividend and the game curve (denial & `kappa` vs aggressiveness) |
+| `exp27_deception` | thesis §13 (new) | **Counter-reconnaissance deception**: induced false-ID vs decoy persistence (`H_0` vs no-`H_0`), and tones/denial vs number of coherent decoys in the closed loop |
+| `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
+| `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
+| `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
 ### Headline findings (30 seeds, `M=16`, `T=100`)
 
@@ -103,7 +197,620 @@ figures in `results/figures/*.png`, and a consolidated `results/summary.json`.
   gap-robust state-filtered variant stays at 100% recovery.
 - The e-process false-identification rate stays under the nominal `β` line.
 
+### Next-channel prediction, including new algorithms (`exp14`)
+
+- Known generators (LFSR/weak-seed/LCG) are predicted at **100% top-1**; a keyed
+  CSPRNG collapses to chance (~1/16), the predictability boundary.
+- On **`lagged_fib`**, an order-2 generator the *identification* bank has no family
+  for, the predictor reaches **1.00 top-1** vs **0.35** for the identification-only
+  bank (30 seeds), and 0.90 vs 0.37 under a typical sensor (P_d 0.8, P_fa 0.02).
+  Attribution: the training-free universal experts alone give 0.84 / 0.34; the rest
+  comes from the prediction bank's rule-search expert, whose affine-recurrence family
+  contains the lag-2 Fibonacci rule. `quadratic_cg` is predicted by every bank
+  (1.00 / 0.996), `sine_map` sits near 0.44 for every method, and the hidden-state
+  `quadratic_cg_trunc` stays at chance for all of them — the "new algorithm" result
+  holds for new rules inside a searched family, not for hidden-state generators.
+
+### Structured sequence types (`exp19`)
+
+The default predictor (`prediction_expert_specs`) also carries three experts that
+cover the classic ways to build a hop sequence:
+
+| Expert | Covers | Locks after (perfect sensor) |
+| --- | --- | --- |
+| `rule_search` (`RuleSearchHypothesis`) | arithmetic progressions, polynomials (degree ≤ 5), affine recurrences (order ≤ 3), quadratic / bilinear / XOR / rotate rules, periodic lookup tables (period ≤ 64), table + drift and rule-switching hybrids, rules with random jumps | 3 hops (AP), ~d+3 (degree-d polynomial), P+1 (period-P table) |
+| `seed_beam_weak` / `seed_beam_lcg` (`SeedBeamHypothesis`) | weak-seed PRNG with any seed in 2^18; the truncated LCG with *any* seed of its modulus | ~log_M(keyspace) clean hops |
+| `bm_wide` (`AdaptiveBMHypothesis`) | LFSRs and other GF(2)-linear generators up to length 32 | ~(8/3)·L/b consecutive clean hops |
+
+What stays out of reach is reported, not hidden: keyed CSPRNGs (by design), and
+filtered LFSRs with an unknown high-degree filter or long registers under a lossy
+sensor (Berlekamp-Massey needs an unbroken clean run).
+
+## The full thesis expert bank (beyond the conference slice)
+
+The conference paper (exp1–exp11) uses one hypothesis per family. The **full
+thesis expert bank** (thesis §5) implements every expert in the expert table,
+each identifying its target across the whole generator library:
+
+| Expert | Target | Implemented as |
+| --- | --- | --- |
+| Hypothesis bank | known candidates | `HypothesisBank` (posterior + MSPRT / e-process) |
+| Berlekamp-Massey | LFSR | `AlgebraicLFSRHypothesis` (collapsing, needs ~2L clean *consecutive*) |
+| State-filtered BM | LFSR through gaps | `DeterministicHypothesis` (particle filter over register states) |
+| LCG cryptanalysis | linear congruential | `LCGCryptanalysisHypothesis` (algebraic `(a,c)` recovery on `lcg_full`) |
+| Seed search | weak-seed PRNG | `DeterministicHypothesis` over the keyspace |
+| Correlation attack | filtered LFSR | `DeterministicHypothesis` enumerating a known filter family's state |
+| Parametric chaos ID | logistic / tent / Hénon | `MixtureHMMHypothesis` over induced symbolic-dynamics transitions |
+| Phase-space predictor | unknown chaotic | `PhaseSpacePredictorHypothesis` (delay embedding + kNN) |
+| Markov / n-gram | empirical regularity | `MarkovHypothesis` |
+| Zero-shot neural | any learnable, gap-robust | `ContextMixingHypothesis` (training-free variable-order mixture) |
+| Behaviour model | reactive / learned policy | `BehaviourHypothesis` (recency-weighted; reduced TD-MPC2 stand-in) |
+| Prior-weighted barrage | none assumed | `BarrageHypothesis` (the zero-hop floor) |
+
+Build it with `fhew.config.identification_bank_specs(M)` (one best expert per
+family) or `full_bank_specs(M)` (all experts, for the coverage matrix).
+
+### Full-bank findings (exp12 / exp13, 7,500-episode sweep)
+
+- Every family is identified: at `P_d=0.95` the correct expert wins on **100%**
+  of episodes for all 9 identifiable families; CSPRNG routes to `H_0`.
+- Across 10 families × 5 `P_d` × 3 `P_fa` × 50 seeds, per-type accuracy stays
+  **≥0.92** (LFSR/filtered-LFSR/LCG/weak-seed/chaos ≈ 1.0), with **hard
+  (algebraic) false-ID ≤0.05 everywhere, mostly ≤0.01**.
+- `lcg_full` degrades gracefully at low `P_d` (its period-16 cycle at `M=16` is
+  legitimately caught by the Markov expert — a soft, non-dangerous miss).
+- The chaotic maps (logistic, tent, Hénon) are all identified by the single
+  parametric-chaos-ID expert, which recovers the map parameter.
+
 ---
+
+## Confidence-adaptive mixture, regime monitor and allocation (thesis journal)
+
+On top of the identification bank sit the pieces that let the system **track a
+changing adversary** and **act** on a prediction. They are additive — the gym
+core and the bank are untouched, and the bank enters the mixture through its
+existing `Expert` interface.
+
+| Component | Module | What it adds |
+| --- | --- | --- |
+| Fixed-Share mixture | `fhew/mixture.py` | Weights experts (bank + universal + Markov + barrage) by *recent* log-loss with a share floor `α>0`, so a dead expert recovers after a switch |
+| Regime monitor | `fhew/regime.py` | CUSUM / BOCPD / conformal-e change detector on the loss stream; on an alarm **resets the weights AND flushes the universal predictor's context** (exponential forgetting) — closing the gap where a weights-only reset left stale context mispredicting |
+| Dwell feature | `fhew/dwell.py` | Online dwell estimate; a predictability contribution and the reactive-jamming trigger |
+| Multi-tone allocator | `fhew/allocator.py` | Threshold-aware greedy knapsack over the predictive; one knob `λ` is the **coverage-mass target** (fund by `p/c` until the funded mass reaches `λ`: spot at 0, barrage at 1), calibrated online by CDT on the effect forgone against the observed label (Proposition 7, with a saturation report when the target is infeasible); reactive/follower mode; water-filling baselines. The older **confidence-capped tone count** (`tones_from_confidence` + `max_tones`, `tone_rule="kappa"`) remains as an ablation and as the operator's `max_tones` cap in the Control room |
+| Feasibility map | `fhew/feasibility.py` | Adds the reactive-follower region (dwell > reaction latency, regardless of κ) |
+| Scenarios | `fhew/scenarios.py` | Regime-switch and long-dwell episode builders + the entropy-max adversary |
+
+```python
+from fhew import ChannelSet, SensorModel
+from fhew.mixture import build_default_mixture
+from fhew.regime import RegimeController, make_detector, recovery_time
+from fhew.scenarios import make_switch_episode
+import numpy as np
+
+ch, sensor = ChannelSet.of_size(16), SensorModel(0.97, 0.01)
+ep = make_switch_episode([("markov", {"alpha": 0.03}), ("markov", {"alpha": 0.03})],
+                         ch, sensor, 240, np.random.default_rng(0), switch_at=120)
+mix = build_default_mixture(ch, 240, sensor)
+ctrl = RegimeController(mix, make_detector("cusum"), forget_context=True)  # flush on alarm
+for o in ep.observations:
+    ctrl.update(o)                      # drives mixture + monitor; flushes context on a switch
+```
+
+### Findings (exp15 / exp16 / exp17)
+
+- **Regime switch (exp15).** On a near-deterministic Markov hopper that switches
+  mid-engagement, resetting the weights **and** flushing the context recovers the
+  top-1 prediction **1.2–2.3× faster** than resetting the weights alone; the
+  cumulative bank is slowest. The CUSUM monitor fires on ≈ 78 % of switches with
+  ≈ 0.12 false alarms per episode.
+- **Allocation (exp16).** The knapsack tracks the best allocation across the
+  predictability range and degrades to a barrage floor (reward ≈ 0.12) where
+  water-filling collapses to 0. Against an *uncrackable* CSPRNG, reactive/follower
+  jamming lifts reward from 0.12 (dwell 1) to 0.82 (dwell 8) — unpredictable is
+  not un-jammable. Panel C traces the fixed-`λ` loss-vs-tones frontier (Markov: 0.67
+  at one tone → 0.38 at five) and shows CDT landing on it at its target where feasible
+  (`α = 0.55` → 0.51 with 2.9 tones) and reporting saturation where not (`α = 0.3`);
+  on a cracked LFSR it keeps 1.1 tones where the spend-the-budget plan lights five.
+- **Feasibility (exp17).** Against a `κ=0` hopper, ≈ 71 % of the dwell/latency
+  plane is still jammable by detect-and-follow.
+
+---
+
+## Following a transmitter that switches algorithm (switch tracker)
+
+The bank's deterministic experts are anchored in time (candidate `j` predicts
+`traj[j, t]` counted from the start of the engagement), so after a mid-engagement
+switch to a freshly keyed counter-based PRNG no candidate matches, and flushing on
+an alarm cannot fix it because the alarm lands a few hops late. `fhew.tracker.SwitchTracker`
+runs Bayesian online change-point detection whose run-length hypotheses each carry
+an **anchored segment** — a fresh identification bank plus the universal predictors
+(context mixing, phase space, and a modular linear-recurrence learner that pins down
+rules like `c_t = c_{t-1} + c_{t-2} mod M` in a few hops), started at the hop that
+segment assumes the current generator began:
+
+- **switch detector** — a switch is declared once >= 90 % of the posterior sits on
+  segments younger than the current regime; the most probable one dates it (a
+  takeover within 20 hops of a detection re-dates it rather than counting twice);
+- **identifier** — the family posterior *marginalised over segments* (so a newborn
+  segment that fits a few noisy hops by luck cannot lock on its own), locked at 95 %
+  on two consecutive hops, released below 80 %;
+- **predictor** — the run-length-weighted mixture of every segment's forecast.
+
+Segments share the experts' read-only trajectory tables (`ExpertLibrary`, built once
+per channel count), and the newest are protected from pruning for longer under a
+worse sensor so the segment born at a switch survives until it can lock. This is
+what the dashboard's **Control room** runs, hop by hop, while you switch algorithms.
+
+```python
+from fhew import ChannelSet, SensorModel
+from fhew.tracker import SwitchTracker
+
+tracker = SwitchTracker(ChannelSet.of_size(16), SensorModel(1.0, 0.0), horizon=400)  # perfect sensor
+for obs in stream:                       # observations only, as everywhere else
+    step = tracker.observe(obs)
+    step.ident.label, step.ident.p, step.ident.locked   # what it thinks the radio runs now
+    step.switch_detected, step.ident.start_slot         # a switch, and the hop it began
+    tracker.predict_top1()                              # the next channel
+```
+
+```bash
+# the same thing from the command line, with a scripted switch plan
+python -m dashboard.control --channels 16 --hops 300 --sensor perfect \
+    --plan lfsr:0 weak_seed:80 markov:160 lagged_fib:240
+
+# red team: the transmitter evades the jammer and/or feeds it coherent decoys
+python -m dashboard.control --hops 150 --sensor perfect --plan lfsr:0 --evade
+python -m dashboard.control --hops 150 --sensor clear  --plan csprng:0 \
+    --deceive --decoy lfsr --n-decoys 3    # decoys drag the ID to a false LFSR break
+```
+
+### Findings (`exp18`, 6 random switch plans x 400 hops per sensor over all 13 algorithms, `M=16`)
+
+| Sensor | Switches detected | Delay (median / 90th pct) | False alarms / 100 hops | Named exactly by regime end (+ closest family) | Dangerous locks |
+| --- | --- | --- | --- | --- | --- |
+| Perfect (`P_d=1, P_fa=0`) | 100 % | 0 / 6 hops | 0.04 | 81 % (+19 %) | 0 % |
+| Strong (0.95, 0.01) | 97 % | 1 / 6 | 0.04 | 72 % (+28 %) | 0 % |
+| Typical (0.8, 0.02) | 97 % | 4 / 11 | 0.08 | 75 % (+25 %) | 0 % |
+| Contested (0.6, 0.05) | 100 % | 12 / 28 | 0.08 | 75 % (+17 %) | 3 % (1 of 36) |
+
+Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-05
+rerun); in brackets, the same plans without the recurrence learner and the
+LCG-anchoring fix (earlier run):
+
+| Sensor | hops 1–5 | 6–10 | 11–20 | 21–40 |
+| --- | --- | --- | --- | --- |
+| Perfect | 27 % (30) | **77 % (66)** | **76 % (64)** | 77 % (73) |
+| Strong | 21 % (19) | **69 % (59)** | **74 % (60)** | **75 % (64)** |
+| Typical | 11 % (11) | 55 % (51) | **70 % (58)** | **75 % (60)** |
+| Contested | 3 % (4) | 19 % (21) | 48 % (44) | 60 % (52) |
+
+- From hop 6 on, the tracker matches an oracle restarted at the exact switch hop;
+  hops 1–5 are the evidence any detector needs to notice the switch. What remains
+  is each algorithm's own learning time — a Markov hopper's sparse transitions
+  cannot be predicted before they are seen, and the quantised chaotic maps cap
+  near 60 %.
+- **Every switch *into* an algorithm the bank has an expert for was detected**, on
+  every sensor; the misses are between two sources with no exact structure for
+  the bank (e.g. Markov → CSPRNG), where the old segment's learners just adapt.
+- "Closest family" is the graceful answer for the new algorithms and the CSPRNG
+  (e.g. the quadratic PRNG described as a Markov hopper); never an algebraic claim.
+- The one dangerous lock (contested sensor) is an LFSR candidate fitting a stretch
+  of a Markov hopper's noisy hops, mostly through ghost detections — the bank's own
+  residual false-ID rate under that sensor (exp13: hard false-ID <= 0.05). Locks need
+  two consecutive hops at 95 %, which removed a perfect-sensor case (a candidate
+  matching the first four hops after a switch to a CSPRNG exactly, by chance).
+- Cost: 40–90 ms per hop at `M=16` (more segments are protected under a worse sensor).
+
+---
+
+## The closed-loop adversary: jammer evasion and deception (red team)
+
+Everything above scores the OTS against a **fixed tape** — a hop sequence drawn
+once and sensed, indifferent to the jammer. That is the right setting for the
+identification and prediction claims, but it never tests the system against what a
+fielded emitter actually does: *fight back*. These modules add the missing half of
+the engagement — a reactive adversary — and the closed loop that pits it against the
+OTS. They are additive (no existing module changed), and **both sides move from
+history alone** — neither sees the other's current move — so the games are fair, not
+replays.
+
+| Component | Module | What it adds |
+| --- | --- | --- |
+| Jammer **evasion** | `fhew/evasion.py` | `AdaptiveEvasionGenerator` wraps any base generator and, from jamming feedback only, escalates on one **pressure** scalar: **deflect** off a decaying hot-channel map, **spread** hops (a temperature that grows with pressure, driving the OTS `kappa` down), and **re-key** under sustained denial (a fresh seed that voids any lock). With no jamming it reproduces the base generator exactly. |
+| Counter-ID **deception** | `fhew/deception.py` | `DeceptionEmitter` overlays **time-coherent decoy detections** (following an in-bank family) onto the observation stream, so a single-emitter collector is pushed toward naming the decoy and toward jamming channels no one uses. `make_deception_episode` wraps any episode; decoys are tagged, truth is untouched (scoring only). |
+| The **duel** | `fhew/duel.py` | `OTSJammer` (predict + knapsack / conformal / reactive allocation) vs the adversary, slot by slot. `run_duel` returns a per-slot record and the headline aggregates (fraction denied, next-hop top-1, `kappa`, tones, re-keys). |
+
+```python
+from fhew import ChannelSet, SensorModel
+from fhew.allocator import EffectModel
+from fhew.evasion import AdaptiveEvasionGenerator, EvasionConfig
+from fhew.deception import DeceptionEmitter, DeceptionConfig
+from fhew.duel import OTSJammer, run_duel
+from fhew.generators import make_generator
+import numpy as np
+
+ch, sensor = ChannelSet.of_size(16), SensorModel(0.95, 0.01)
+rng = np.random.default_rng(0)
+
+emitter = AdaptiveEvasionGenerator.from_family("lfsr", ch, rng, base_params={"length": 7})
+jammer  = OTSJammer(ch, sensor, EffectModel(ch, tau=1.0), budget=3.0, max_tones=3)
+decoy   = make_generator("lfsr", 16, rng=rng, length=6)
+deception = DeceptionEmitter(decoy, ch, DeceptionConfig(n_decoys=2),
+                             decoy_family="lfsr", decoy_params={"length": 6}, rng=rng)
+
+result = run_duel(emitter, jammer, sensor, ch, rng, window=160, deception=deception)
+print(result.aggregate())   # {'denied_frac': ..., 'nexthop_top1': ..., 'rekeys': ..., ...}
+```
+
+### Findings (`exp26` / `exp27`, `M=16`, strong sensor)
+
+- **Evasion (`exp26`).** Closed-loop evasion collapses the fraction of hops denied
+  from **~1.00 → ~0.17** on an LFSR (`kappa` 0.94 → 0.02, several forced re-keys)
+  and **~0.99 → ~0.14** on the held-out lagged-Fibonacci source; the keyed CSPRNG
+  control is unmoved (0.13 → 0.12 — already at the barrage floor, nothing to evade).
+  *Predictable is not un-evadable.*
+- **Deception, counter-ID (`exp27`).** Against a keyed CSPRNG (truth = unknown) with
+  an LFSR decoy, a pairwise SPRT with **no `H_0`** is false-identified **100 %** at
+  *every* decoy persistence, while the mandatory `H_0` routes an intermittent decoy
+  to **unknown** (hard-false-ID ≤ 0.07 at `p_present ≤ 0.35`). The honest limit, shown
+  not hidden: a near-always-on coherent decoy embeds a genuine LFSR and defeats even
+  `H_0` — which is why emitter-ID sorting is the journal's next step. This is the
+  active-adversary analogue of the passive `exp4` none-of-the-above result.
+- **Deception, counter-jam (`exp27`).** A handful of coherent decoys split the
+  predictive jammer's belief and drive denial on the real hop from **~1.0 to 0.13–0.18**:
+  under a lossy sensor a persistent decoy is a *cleaner* signal than the real
+  emitter, so the jammer preferentially chases ghosts and wastes tones on them.
+
+```bash
+python -m experiments.exp26_evasion --n-seeds 20      # evasion dividend + game curve
+python -m experiments.exp27_deception --n-seeds 20    # counter-ID boundary + counter-jam
+```
+
+## Learned adversaries, a learned jammer, and the exploitability certificate (`fhew.rl`)
+
+The scripted evasion/deception closed loop above answers "can a reactive radio
+escape?"; the **RL layer** (`fhew/rl/`, pure numpy — no torch) answers the harder
+thesis questions (§9, §11, §12): can the escape be *learned*, can the jammer be
+*learned end to end*, and — the certificate a reviewer asks for — **have you only
+tested against adversaries you wrote?**
+
+- **Learned anti-jam hopper (§11).** `fhew.rl.hopper` turns the jamming feedback a
+  real radio has (own-hop denial; the sensed jammed band) into a learned hopping
+  policy: an offline PPO agent (`RLHopperAgent`) and an online bandit variant
+  (`OnlineBanditHopper`) that needs no training phase. The bandit backs a registry
+  generator, so `make_generator("rl_hopper", M)` is a first-class learned emitter.
+- **End-to-end learned jammer (§12).** `fhew.rl.jammer.RLJammerAgent` maps the sensor
+  stream straight to a multi-tone power vector with a policy gradient — no identify,
+  no explicit predictor, no calibration. It trains on **one key** of a hopper family
+  (fresh trajectory every episode, so it cannot replay a tape) and is scored on that
+  key *and on held-out keys* (`exp29`, 30 seeds). On the training key it learns a
+  peaky Markov hopper's transitions (denial 0.57 vs the pipeline's 0.75), but that is
+  per-key memorisation: on held-out keys it falls to the barrage level (**0.12**)
+  while the pipeline, which learns online, keeps **0.65**. It cannot crack an LFSR
+  (0.14 vs 0.82) and both sit at the uniform ceiling `G* = 0.123` on a keyed CSPRNG.
+  (An earlier version trained and scored on one fixed tape and reported the RL jammer
+  "matching" the pipeline on Markov; that was tape memorisation.) A
+  distributionally-robust (CVaR-over-adversaries) objective is included
+  (`train_jammer_robust`, `PPOConfig.cvar_alpha`).
+- **Exploitability certificate via PSRO (§9 / §13).** `fhew.rl.psro` runs a
+  double-oracle loop: a payoff matrix of denial between hopper and jammer populations,
+  an **exact LP meta-Nash** (`lp_nash`; fictitious play as fallback), and a
+  best-response oracle that trains a fresh PPO policy *and* scores a library of
+  hand-built strong strategies (reactive evasion radios, the EXP3 bandit, the
+  pretrained DQN hopper; the conformal / reactive / kappa-rule OTS jammers, and a
+  **history-independent random barrage**) against the meta. The random barrage
+  (`RandomBarrageJammer`) plays the uniform-optimal tone plan on channels drawn afresh
+  every slot, so no hopper can steer around it: it holds *every* hopper to the uniform
+  rate (~2/16 here), the jammer-side mirror of Theorem 3. Scripted hoppers and the
+  random barrage draw a fresh key every episode (common random numbers across
+  strategies). **Exploitability** — the most any oracle candidate gains over the meta —
+  is therefore a **lower bound** on the true exploitability, re-measured on held-out
+  seeds to remove the best-of-noisy-candidates selection bias. In `exp28` (8 seeds,
+  6 iterations, converged) it falls from **≥ 0.326** (held-out 0.37) at the oblivious
+  seed populations to **0.000** (held-out 0.009), with the meta-Nash denial settling at
+  **0.114** (held-out 0.126). The game value is pinned at the uniform rate from both
+  sides: the random barrage gets **0.113** against the final meta hopper and an
+  oblivious CSPRNG holds the final meta jammer to **0.128** (uniform ceiling
+  `G* = 0.123`). The equilibrium jammer is **95% random barrage, 5% OTS knapsack**:
+  every deterministic jammer, the pipeline included, is steerable by a reactive evader,
+  so against a worst-case learned hopper the safe play is to give up on prediction.
+  (Two earlier versions are retracted. The first used one noisy RL best response from a
+  uniform start and called its gain "exploitability"; it was neither a bound nor
+  reproducible. The second had no randomised jammer in its oracle and reported a
+  meta-Nash denial of 0.074 with exploitability 0.001, *below* the barrage floor: that
+  was an oracle gap — PSRO now finds the random barrage as the jammer best response at
+  iteration 1 — not adaptive evasion beating Theorem 3.)
+
+```bash
+python -m experiments.exp28_psro_exploitability --n-iters 5   # exploitability certificate
+python -m experiments.exp29_rl_jammer --n-seeds 12            # learned jammer vs the pipeline
+python -m experiments.exp28_psro_exploitability --quick       # fast smoke run
+```
+
+```python
+from fhew import ChannelSet, SensorModel
+from fhew.allocator import EffectModel
+from fhew.rl.psro import run_psro
+
+ch, sensor, effect = ChannelSet.of_size(16), SensorModel(0.95, 0.01), EffectModel(ChannelSet.of_size(16))
+res = run_psro(ch, sensor, effect, n_iters=5, include_unpredictable=False, progress=True)
+print(res.exploitability)            # lower bound on exploitability per iteration
+print(res.heldout_exploitability)    # the same, re-measured on held-out seeds
+```
+
+**See it in the dashboard.** The demo dashboard has a **The game** page that replays a
+duel hop by hop (watch an oblivious LFSR get denied ~80% and a learned hopper escape to
+~11%) next to the live exploitability certificate and the denial payoff game:
+
+```bash
+python -m dashboard.build          # records the Game block into data.js (~2 min; --no-game to skip)
+# open dashboard/index.html  ->  the "The game" page (offline), or:
+python -m dashboard.serve          # http://127.0.0.1:8050/#/game : live "New run" + "Step PSRO"
+```
+
+## Deep-learning components, active probing and emitter sorting (`exp30`–`exp34`)
+
+The remaining DL/RL pieces the thesis names, built on one dependency-free numpy
+autograd (`fhew/nn.py`; finite-difference checked) so the package still installs with
+numpy + scipy alone. All are opt-in experiments (`--only exp30 ... exp34`).
+
+- **Neural next-hop expert (§3.3 / §4.2, `exp30`).** `fhew.neural` gives a GRU
+  (fallback), a causal Transformer and a Mamba-2-style selective state-space model one
+  stateful interface, pretrains them across the adversary library with the sensor's
+  `P_d` / `P_fa` randomised, and enters the result into the Fixed-Share mixture as
+  **one more expert** (`NeuralPredictorHypothesis`, spec kind `"neural"`; the mixture
+  is untouched). Opt in with `prediction_expert_specs(M, neural="mamba2")`. The
+  held-out set is `lagged_fib`, the hidden-state `quadratic_cg_trunc` and `sine_map`,
+  and no pretraining family may contain a held-out one as a parameter instance (a
+  test pins this). Ablation: Mamba-2 has the lowest in-library log-loss (1.77 nats vs
+  2.77 uniform), the GRU the lowest held-out log-loss (2.32) and is 9–17x faster per
+  slot (0.06 ms). **Zero-shot the networks do not crack the held-out generators**:
+  alone they score 0.19 on `lagged_fib`, 0.06 on `quadratic_cg_trunc` (chance) and
+  0.39 on `sine_map`. In the light mixture the closed-loop duel and PSRO use, adding
+  the network cuts log-loss by up to 1.3 nats/slot (arithmetic, logistic, sine map)
+  and lifts top-1 modestly (logistic 0.39 -> 0.45, LFSR 0.80 -> 0.84); in the full
+  proposed mixture it changes nothing beyond 0.03 nats, because rule search and the
+  seed beam already cover those families. It cannot crack an LFSR on its own (0.18
+  vs 1.00 for the algebraic expert) -- the answer to "why not just train a net?".
+  (An earlier run reported the network predicting a held-out quadratic generator at
+  1.00; that generator was one fixed 16-cycle, i.e. a pretraining `lookup_table`
+  instance, so the number measured memorisation, not generalisation.)
+- **Exact and learned allocators (§7.3, `exp31`).** `exact_dp` solves the
+  threshold-aware allocation exactly on a power grid (multiple-choice knapsack with the
+  tone cap); `MLPAllocator` is the small learned head (DP imitation, then trained
+  directly on the effect model). The greedy knapsack averages **0.92** of the optimum
+  (5th pct 0.76) at 0.05 ms; it leaves ~8% of expected denial unspent when the tone cap
+  binds, because it funds a channel only to 1.3 tau. The MLP head averages **0.95**
+  (0.996–1.0 on the predictives the system actually produces) at 0.3 ms vs 5 ms for the
+  DP, with a worse tail on sharp predictions with ample budget.
+- **Active probing (§8, `exp32`).** `fhew.probe` turns a brief denial burst on the
+  predicted channel into a causal test of open-loop vs closed-loop (`AdaptivityTest`,
+  composite reaction-strength prior, baseline hit rate calibrated on control slots)
+  and decides when to probe from `V = q^b [I(A;O|x) + beta P(decide|x)] - lambda c`.
+  Passive observation **never** decides (an un-jammed evader hops exactly like its
+  base generator); on an LFSR the information-gain rule identifies the control loop
+  0.97 / 1.00 (open / adaptive) with ~20 probe slots and spends **zero** probes on a
+  CSPRNG, where always-probing wastes 48. A peaky Markov hopper stays hard for every
+  policy (<= 0.27). The contextual bandit learns that probing pays only at high
+  predictability (not at mid-uncertainty, as §8 guessed) but trails the analytic rule.
+- **DQN and the hopper that refits when jammed (§11, `exp33`).** `fhew.rl.dqn` adds a
+  DQN hopper (MLP Q-network, replay, double-DQN targets), a reactive variant that
+  switches learning back on when its own denial climbs, and registry generators
+  `rl_dqn_hopper` / `rl_ppo_hopper` / `rl_reactive_hopper`. Pretrained only on scripted
+  jammers, the DQN escapes them best of all (denied 0.013 / 0.034), but a greedy
+  Q-policy is deterministic, so the OTS pipeline learns it (0.257 against a 0.119
+  CSPRNG floor); refitting cuts that to **0.172**, while stochastic PPO and EXP3 sit at
+  the floor.
+- **Layer-0 emitter sorting (§3.2, `exp34`).** `fhew.sorter` simulates moving,
+  crossing and decoy emitters with bearing / power / RF-fingerprint detections, runs
+  constant-velocity Kalman tracks, and associates detections with a graph-attention
+  network over normalised innovations (baselines: tracker-only, hand-weighted
+  tracker, Ward and DBSCAN clustering, and a classical track-oriented MHT). On
+  interleaved, crossing and towed-decoy scenes the GAT sorter and the MHT both reach
+  purity / completeness **1.00 / 1.00** with ~0 identity swaps. On the hard case — a
+  decoy with a 2-sigma fingerprint gap — the **MHT is at least as good as the GAT**
+  (0.99 / 0.99 vs 0.96 / 0.96, 2.6 vs 4.7 swaps) and degrades more gracefully as the
+  fingerprints converge, so the learned sorter is not where the gain comes from; DBSCAN
+  keeps completeness 1.00 but merges that decoy into the real emitter (purity 0.51).
+  Sorting closes the `exp27` failure: hard false-ID of the real CSPRNG under an LFSR
+  decoy drops from 0.77–1.00 (unsorted, persistence >= 0.7) to **0.00** with either
+  the MHT or the GAT sorter.
+
+```bash
+python -m experiments.exp30_neural_expert      # pretrains 3 networks once (cached in results/models/)
+python -m experiments.exp31_allocator_exact
+python -m experiments.exp32_active_probing
+python -m experiments.exp33_rl_adversaries
+python -m experiments.exp34_emitter_sorting
+python -m scripts.run_all --only exp30 exp31 exp32 exp33 exp34
+```
+
+## Inverse game: recover the adversary's latent utility from its play (`exp40`)
+
+Identifying the *learning rule* says how the emitter updates; the inverse game recovers
+*what it is optimising* (`fhew/inverse_game.py`). The emitter plays an entropy-regularised
+best response to a latent utility weighting jam-avoidance, throughput / stickiness and a
+reconnaissance preference; from its observed hops alone those weights are recovered, with
+a finite-sample guarantee.
+
+- **Convex recovery, consistent.** The quantal-response MLE is multinomial logistic
+  regression in the weights (globally optimal); the recovery error falls like `1/sqrt(n)`
+  in the number of observed slots.
+- **Finite-sample guarantee (Proposition 6, `docs/theory.md`).** A Rademacher + McDiarmid
+  bound certifies that a utility recovered from `n` slots predicts future play to within
+  `2 R B / (tau sqrt(n)) + ...`; the held-out log-loss gap stays under the bound at every
+  `n` in `exp40`, both shrinking like `1/sqrt(n)`.
+- **Monotone inverse VI (SDP / LMI).** With a quadratic channel-interaction term the play
+  solves a variational inequality whose operator must be monotone (`Q` PSD -- an LMI) for
+  the inverse problem to be well-posed; `recover_monotone_ivi` solves the residual SDP by
+  projected gradient onto the PSD cone (no external solver) and recovers a monotone game
+  (eigmin `Q >= 0`) that reproduces held-out play to ~0.002.
+- **Receding-horizon Tikhonov** tracks a *drifting* objective: when the adversary switches
+  mid-engagement from jam-averse to sticky, the sliding-window estimator follows the change.
+- **Identifiability note.** A feature constant across channels is a softmax constant and its
+  weight is unrecoverable (the emitter uses a non-uniform reconnaissance prior); collinear
+  features are jointly but not individually identified -- prediction is unaffected, which is
+  why the guarantee is on held-out log-loss.
+
+```bash
+python -m experiments.exp40_inverse_game   # recovery consistency, Rademacher, drift, monotone IVI
+```
+
+## Learning-rule identification: put the learner in the bank (`exp39`)
+
+The identification bank is extended from *oblivious* generators to *adaptive* emitters
+by adding hypotheses over the emitter's **learning algorithm** -- EXP3, Exp3-IX,
+epsilon-greedy Q-learning, Hedge and follower-avoid, each over a hyper-parameter grid
+(`fhew/learners.py`). Each learner-hypothesis **replays the learner from the jammer's own
+committed-power log** (information the jammer legitimately has), computes the reward the
+emitter received through the shared effect model, and is scored by the *same*
+detection-level likelihood as LFSR/LCG/Markov; the e-process then declares e.g. "EXP3
+with eta ~ 0.3", with `H_0` still active. This answers "real adversaries adapt" directly:
+one likelihood over oblivious *and* adaptive families.
+
+- **It identifies the rule.** EXP3, Exp3-IX and Hedge are identified at 0.95-1.00 at a
+  strong sensor; oblivious controls are never mislabeled as learners (LFSR/Markov 1.00 to
+  their own family, CSPRNG 0.90 to *unknown*) -- adding learner hypotheses does not cost
+  the none-of-the-above safety.
+- **Identifiability = persistent excitation (Proposition 5, `docs/theory.md`).** Hedge's
+  rate is recovered only when the jamming is persistently exciting: with a reactive
+  jammer (excitation ~0.9) 0.40-0.80 of the time, with no jammer (excitation 0) **never**
+  -- its weights cannot move without a non-zero loss, so the likelihood in eta is flat.
+  The Fisher information of eta is `Var_{p_t}(cumulative loss)`, zero exactly on the
+  unexcited slots. This gives the active probe (component 1) a sharper job than "reactive
+  vs deterministic": **optimal input design for identification** -- maximise the loss
+  spread the probe induces. (Gain-based EXP3 self-excites through its importance weights,
+  so it is identified even without jamming -- shown as the contrast.)
+- **Honest boundary.** Near-deterministic learners degrade like exact deterministic
+  generators: epsilon-greedy Q-learning identifies perfectly at `P_d = 1` but cliffs to
+  0 under a lossy sensor (the replay desyncs on missed hops), and follower-avoid is
+  near-uniform and weakly separable from `H_0`.
+
+```bash
+python -m experiments.exp39_learner_identification   # confusion matrix, identifiability, robustness
+```
+
+## Theory, grounding, classical deinterleaving, scaling and statistics (`exp35`–`exp38`)
+
+- **Theory** ([`docs/theory.md`](docs/theory.md); paper section "Theoretical
+  Guarantees"; bounds in `fhew/theory.py`; checked per episode in `exp35` / `exp21`).
+  *Proposition 1* — funding the ACI set denies the realised hop at rate
+  `>= 1 - alpha - (alpha_1+gamma)/(gamma n) - mislabelled/n - infeasible/n` on the clean
+  sub-stream, for every sequence; the transfer to the full stream needs erasures not to
+  hide misses (stated explicitly). *Theorem 2* — the Fixed-Share tracking bound holds on
+  the erasure stream for the delta-smoothed clean-slot log-loss plus a multi-detection
+  penalty; the textbook bound on the true sequence is not licensed and fails on up to
+  47 % of episodes, the corrected one on none. *Theorem 3* — against keyed
+  counter-mode SHA-256 no jammer beats the uniform ceiling `G*` and no predictor beats
+  `1/M` (PRF reduction), so barrage at `kappa -> 0` is optimal. *Proposition 4* — a
+  change-of-measure identification converse with the sensor's Dobrushin coefficient
+  `P_d - P_fa`; an oracle SPRT that knows the law needs 1.4–2.1x Lai's bound, the bank
+  a further 6.6–8.6x to learn it online (this corrects an earlier "1.3–2.7x" claim).
+  *Proposition 7* — the CDT knob `λ` (the knapsack's coverage-mass target) keeps the
+  mean effect forgone on the clean sub-stream at or below `α + (1 - λ_1)/(ηT)` plus a
+  *saturation term* that is zero whenever a safe band below `λ = 1` meets the target
+  and otherwise reports the infeasibility; checked in exp35 panel D (holds on every
+  duel; CSPRNG and evader targets correctly flagged as infeasible) and exp16 panel C
+  (the loss-vs-tones frontier). Building the checks fixed three things: ACI now clips from above only, Fixed-Share
+  scores experts by the forecast they reported, and the BM / LCG experts report a
+  recovered prediction immediately.
+- **Grounding** ([`docs/grounding.md`](docs/grounding.md); `fhew/grounding.py`;
+  `data/rfuav_table4.csv`). Hop dwell, hop rate, hop-set size, hop-pattern period and
+  capture SNR are now `calibrated:RFUAV` (37 controller models; M = 16 is the median
+  non-overlapping hop-set size), `P_d` / `P_fa` are `derived:RFUAV` through an
+  energy-detector ROC, and the rest stay `assumed`. The paper carries the provenance
+  table.
+- **Classical deinterleaver** (`MHTSorter` in `fhew/sorter.py`, `exp34`). A
+  track-oriented multiple-hypothesis tracker over the same Kalman tracks, no learning:
+  it matches the GAT sorter on the easy scenes and beats it on the close-fingerprint
+  decoy (0.99 vs 0.96 purity / completeness), degrades more gracefully as decoy
+  fingerprints converge, and on its own drives the exp27 decoy false-ID from 0.77–1.00
+  to 0.00.
+- **Scaling to M = 64 / 128** (`exp36`, 30 seeds, load-matched false alarms). What holds:
+  deterministic families are identified with accuracy 1.00 and *faster* as M grows
+  (4.5 -> 2.6 hops: more bits per hop) and predicted at >= 0.99; held-out lagged-Fibonacci
+  stays at 0.98-1.00 and quadratic-CG (coefficients drawn per instance) at 0.85-1.00; ACI coverage stays at ~0.90; LFSR denial
+  stays at 0.66-0.81; CSPRNG denial tracks Theorem 3's ceiling (0.181 / 0.047 / 0.019 vs
+  0.188 / 0.047 / 0.023). What does not: first-order Markov hoppers, whose M x M law cannot
+  be learned in 120 slots (identification 1.00 -> 0.63, prediction 0.28 -> 0.01 at M = 128),
+  and at M = 128 the ungated bank names an algebraic family for 7 % of Markov emitters
+  after a two-hop chance match. A 3-clean-hop evidence gate (`min_clean=3`) removes that
+  (0.00) for ~1 extra hop of identification delay.
+- **Full statistics** (`exp37`, `fhew/stats.py`). Every headline comparison is
+  recomputed paired on identical episodes (>= 30 seeds), with bootstrap CIs, Wilcoxon
+  p-values and Holm correction across the family. In the paper's settings the claims
+  reproduce and survive correction: out-of-bank hard false-ID 0.000 vs 0.225 for the
+  pairwise SPRT (CSPRNG: 0.000 vs 0.800), sensor-aware vs naive accuracy 0.978 vs 0.600
+  at P_d = 0.5, held-out top-1 +0.22 over the identification-only bank, ACI coverage
+  +0.23 over a fixed top-3, MHT sorting -1.00 on the decoy attack, reactive-refit DQN
+  -0.08 denial, MLP head +0.028 optimality over greedy. Not significant after
+  correction: in-bank accuracy vs the SPRT (tied), proposed vs PPM-C on held-out families
+  (+0.015), and -- on the smaller four-family conference bank -- the bank-vs-SPRT safety
+  gap (0.000 vs 0.033): its size depends on how many algebraic families the closed-set
+  test can wrongly name.
+- **Sensitivity** (`exp38`). ACI coverage tracks 1 - alpha for every gamma in
+  [0.005, 0.1] (Proposition 1's bound holds in every cell; within 0.05 of target
+  everywhere, and small gamma over-covers at alpha <= 0.1 -- slow adaptation away from
+  the initial level -- as its 1/(gamma n) term allows). Any nonzero Fixed-Share share
+  recovers after a switch equally (0.34 top-1 post-switch for shares 0.005-0.2; 0.06
+  with none). An H_0 prior mass at or above the default 0.2 keeps out-of-bank hard
+  false-ID at 0.000; below it the rate rises to 0.02-0.03; raising it trades hops
+  (22 -> 27) for more "unknown" answers.
+- **Label noise in the calibration label** (`exp38` panel D). A clean slot's single
+  detection is a false alarm with probability eps = 0.008 / 0.07 / 0.35 (strong /
+  typical / contested). Plain observed-label ACI must then cover random false alarms
+  too, so on the contested sensor its set holds **9.7 tones on an LFSR** the predictor
+  pins down (true coverage 1.00). The opt-in sensor-aware debiased update
+  (`ConformalChannelPredictor(label_noise="auto")`, `docs/theory.md` Remark 1) cuts that
+  to **3.2 tones** at the same true coverage (lagged-Fib 11.9 -> 10.1 at 0.95; typical
+  LFSR 1.39 -> 1.22; Markov and CSPRNG unchanged). It trusts `P_d`/`P_fa`, so the
+  distribution-free plain update stays the default.
+
+```bash
+python -m experiments.exp35_theory_checks       # Propositions 1-3 and 7, episode by episode
+python -m experiments.exp21_identification_converse
+python -m experiments.exp36_scaling             # M = 16 / 64 / 128
+python -m experiments.exp37_headline_statistics # paired tests + Holm on every headline
+python -m experiments.exp38_sensitivity         # alpha, gamma, Fixed-Share share, H_0 prior
+python -m scripts.grounding_table               # regenerate the provenance table
+```
+
+## Online calibrators, batch vs online risk control, and look-through (`exp41`)
+
+The spec names baselines for both online calibrators; `fhew/online_conformal.py`
+implements them behind one interface and `exp41` compares them (10 seeds, `M = 16`,
+strong sensor, every calibrator fed the *same* predictive trace and the same clean
+observed labels).
+
+Figure and method details: `docs/methodology_and_results.md` §5.21.
+
+- **Set calibrators under shift (target 90 %).** On a stationary Markov hopper every
+  calibrated rule lands near target (ACI 0.91, DtACI 0.92, SAOCP-style 0.89; split CP
+  0.95) with ~10 channels per set, and the uncalibrated plug-in set over-covers (0.96)
+  with ~13. Across a hard LFSR → CSPRNG → LFSR switch, **split conformal collapses**
+  (worst 50-slot coverage 0.04: it froze an LFSR-sized threshold), plain ACI dips to
+  0.66, and the strongly adaptive rules hold **0.80 (DtACI) / 0.83 (SAOCP-style)** at
+  the same mean set size. Selectable in the jammer via
+  `OTSJammer(plan="conformal", set_calibrator="dtaci"|"saocp")`.
+- **Online CDT vs batch CRC on `λ` (target `α = 0.5`).** Batch conformal risk control
+  freezes `λ̂` from the first 100 clean labels. On a stationary Markov hopper it is
+  valid but conservative (loss 0.33 with 3.8 tones, because its window includes the
+  predictor's learning phase) while CDT sits on target (0.50) with 2.1 tones. After an
+  LFSR → Markov switch the frozen `λ̂ = 0` misses on every seed (0.74) while CDT
+  re-targets (0.52); after Markov → LFSR both are fine on loss but CRC keeps 3.1 tones
+  where CDT drops to 1.1.
+- **Look-through (self-blanking).** A jammer cannot hear the channels it jams, so a
+  clean label is censored exactly when the jam was on target. Calibrating on every
+  clean slot (naive) makes CDT *believe* a loss of 0.42 on an LFSR whose true loss is
+  0.08, and it doubles its spend (2.1 tones vs 1.0 unblanked); calibrating only on
+  silent look-through slots (1 in 5) is unbiased (believed 0.10) and spends 1.2.
+  Telling the predictor which channels were blanked (`Observation.blanked`) matters
+  too: a blanking-unaware predictor spends 2.7. On a Markov hopper the budget binds
+  either way, but the naive belief is still badly biased (0.87 vs a true 0.57).
+
+```bash
+python -m experiments.exp41_online_conformal          # ~4 min
+```
 
 ## Package layout
 
@@ -115,21 +822,120 @@ fhew.generators import make_generator` still works).
 fhew/
   channels.py        channel set C
   sensor.py          detection-level sensor + frozen observation schema v1
-  generators.py      LFSR, filtered-LFSR, LCG, weak-seed, Markov, CSPRNG (registry)
+  generators.py      LFSR, filtered-LFSR, LCG, full-state LCG, weak-seed, Markov,
+                     chaotic maps (logistic/tent/Hénon), CSPRNG, and the held-out
+                     "new algorithm" families (lagged_fib/quadratic_cg/sine_map)
   recovery.py        Berlekamp-Massey + bit/channel expansion
   likelihood.py      reduced emission (sensor-aware / naive) + forward filter
-  experts.py         Expert interface, hypotheses, H_0, the bank
+  experts.py         Expert interface, the full thesis expert bank, H_0, the bank,
+                     and the Fixed-Share mixture (next-channel predictor)
+  predict.py         ChannelPredictor: the next-channel prediction front end
+  conformal.py       conformal next-channel sets (ACI) + jam-plan coupling — §4.2/§7
+  online_conformal.py  DtACI, SAOCP-style, split-CP and plug-in set calibrators + batch
+                     CRC for the knapsack lambda (the spec's baselines; exp41) — §6
   stopping.py        MSPRT + e-process
   baselines.py       pairwise SPRT, fixed-length LRT, learned classifier (+ LSTM)
   sim.py             episode + end-to-end slot loop (paper Algorithm 1)
   metrics.py         identification / calibration / next-hop + CIs + significance
-  config.py          dataclasses, YAML, bank builders
+  config.py          dataclasses, YAML, bank builders (conference / id / full)
   datagen.py         training data + parameter grounding provenance
+  mixture.py         Fixed-Share expert mixture (+ Expert adapter) — thesis §4.2
+  regime.py          change detectors (CUSUM/BOCPD/conformal-e) + controller — §6.4
+  dwell.py           dwell estimation: predictability feature + reactive trigger
+  allocator.py       threshold-aware knapsack + reactive/follower + CDT knob — §7
+  feasibility.py     strategy feasibility map incl. the reactive region — §10
+  scenarios.py       regime-switch / long-dwell episode builders
+  tracker.py         SwitchTracker: follow a transmitter that switches algorithm at
+                     will (change-point posterior over anchored bank segments)
+  evasion.py         AdaptiveEvasionGenerator: reactive anti-jam transmitter
+                     (deflect / spread / re-key from jamming feedback) — thesis §13
+  deception.py       DeceptionEmitter: time-coherent decoy injection on the
+                     observation stream (counter-ID + counter-jam) — thesis §13
+  duel.py            run_duel + OTSJammer: the closed-loop OTS-vs-adversary engagement
+                     (optional look-through self-blanking; ACI / DtACI / SAOCP set calibrator)
+  rl/                reinforcement-learning layer (numpy, no torch) — thesis §9/§11/§12:
+    env.py           history-resolved engagement env + HopperPolicy/JammerPolicy
+    agents.py        linear-softmax policy, PPO-clip update, value baseline, CVaR
+    hopper.py        learned anti-jam hopper (PPO + online bandit) + rl_hopper generator
+    jammer.py        end-to-end learned jammer (PPO / CVaR / group-robust)
+    psro.py          empirical game, meta-Nash, PSRO loop, exploitability certificate
+    dqn.py           DQN hopper, the hopper that refits when jammed, and the
+                     rl_dqn_hopper / rl_ppo_hopper / rl_reactive_hopper generators
+  nn.py              minimal numpy autograd + Module / Linear / MLP / Adam (no torch)
+  neural.py          neural next-hop expert: GRU / Transformer / Mamba-2, pretraining
+                     across the adversary library, weight cache — thesis §3.3 / §4.2
+  probe.py           active probing: adaptivity test, I(A;O|x), probe policies — §8
+  sorter.py          Layer-0 emitter sorting: scenes, Kalman tracks, GAT sorter, the
+                     classical MHT deinterleaver, Ward and DBSCAN clustering — §3.2
+  theory.py          computable bounds of the seven theoretical results (docs/theory.md)
+  grounding.py       RFUAV-calibrated parameter ranges (data/rfuav_table4.csv)
+  stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
+  learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
+                     replayed from the jam log, in the same bank — thesis headline
+  inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
+                     monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp11 + shared style/harness
-scripts/run_all.py   run everything
-tests/test_fhew.py   46 tests incl. the information-parity audit
+experiments/         exp1..exp41 + shared style/harness
+scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, the torch
+                     baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
+scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
+dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
+                     control.py (the Control room session + CLI),
+                     paper.py (the paper's saved results for the Proof / How pages)
+tests/test_fhew.py                81 tests incl. the information-parity audit
+tests/test_mixture_allocation.py  39 tests for the mixture / regime / allocator (incl. the CDT knob)
+tests/test_tracker.py             27 tests for the switch tracker, recurrence learner, control room
+tests/test_sequences.py           23 tests for the structured-sequence experts
+tests/test_conformal.py           13 tests for the conformal sets (+ label-noise debiasing) + identification converse
+tests/test_evasion.py             13 tests for the reactive evasion transmitter
+tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
+tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
+tests/test_rl.py                  22 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay, random-barrage floor)
+tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
+tests/test_nn.py                  13 finite-difference checks for the numpy autograd
+tests/test_neural.py              16 tests for the neural expert (streaming = training, mixture, held-out hygiene)
+tests/test_allocator_exact.py      6 tests for the exact DP and the MLP allocator head
+tests/test_probe.py                8 tests for the adaptivity test and probe policies
+tests/test_dqn.py                  6 tests for the DQN / reactive-refit hoppers + generators
+tests/test_sorter.py              11 tests for scenes, Kalman tracks, the GAT sorter, the MHT and DBSCAN
+tests/test_theory.py              20 numerical checks of the theoretical results (incl. Proposition 7, Remark 1)
+tests/test_grounding.py            4 tests for the RFUAV grounding
+tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
+tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
+tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
+tests/test_online_conformal.py    15 tests for DtACI / SAOCP / split CP / batch CRC and look-through
+tests/test_paper_additions.py      4 tests for the conference-paper baselines and response set
 ```
+
+## Scope: what the architecture spec names that is *not* implemented
+
+The Revision 3.1 architecture (`docs/Thesis_Architecture_Revision_3.1_prediction_first.md`)
+names a few components this repository does not build. They are listed here so no
+result is read as covering them:
+
+- **Global PSRO.** `exp28` runs double-oracle PSRO with an exact LP meta-Nash and a
+  library-augmented best-response oracle, and reports exploitability as a *lower bound*;
+  it does not minimise population exploitability the way Global PSRO does, and the
+  "Global PSRO vs vanilla PSRO" ablation is not run.
+- **TD-MPC2.** No latent world-model / model-predictive agent; the learned agents are
+  model-free (PPO, DQN, bandits).
+- **Shared Mamba-2 latent with masked-hop pretraining.** `fhew.neural` has a
+  Mamba-2-style selective SSM *expert* (pretrained by next-hop prediction, one expert
+  in the Fixed-Share mixture), not a shared encoder whose latent `z` feeds the bank,
+  the open-set score and the probe.
+- **Open-set embedding score.** Out-of-library emitters are handled by the `H_0`
+  (none-of-the-above) likelihood in the bank, not by a distance / energy score in an
+  embedding.
+- **HDW sorting baseline.** `exp34` compares against Ward and DBSCAN clustering, a
+  tracker-only baseline, a fingerprint-gated tracker and a classical MHT; HDW is not
+  implemented.
+- **Self-tuned CDT step.** The CDT controller uses one step size `η`; the spec's
+  DtACI-style grid over `η` is not implemented (the DtACI grid *is* implemented for
+  the prediction-set threshold, `fhew.online_conformal`).
+- **SAOCP as the default.** SAOCP / DtACI are implemented and selectable
+  (`OTSJammer(set_calibrator=...)`); the jammer's default stays plain ACI, whose
+  coverage bound (Proposition 1) is the one the theory checks verify. `exp41` shows
+  where the adaptive rules help (worst-window coverage after a switch).
 
 ## Design rules that keep it reuse-ready (paper §12)
 
@@ -152,9 +958,14 @@ tests/test_fhew.py   46 tests incl. the information-parity audit
 No likelihood uses anything the modelled sensor cannot deliver — never the true
 seed, register length, or generator family. The bank is built from the
 reconnaissance *ranges*; a secret outside those ranges is provably not
-identifiable (see `tests/test_information_parity.py`). Recovery numbers obtained
+identifiable (see the information-parity audit in `tests/test_fhew.py`). Recovery numbers obtained
 with illegitimate side-information would be void, and this is the first place a
 careful reviewer probes.
+
+## Documentation
+
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — running implementation log (what was built, where, and why); **append a dated entry for every change**.
+- [`docs/methodology_and_results.md`](docs/methodology_and_results.md) — full methodology and per-experiment results with figures.
 
 ## Grounding & ethics
 
@@ -167,5 +978,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 46 tests, ~4s
+python -m pytest        # 366 tests
 ```

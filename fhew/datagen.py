@@ -4,9 +4,10 @@ Simulation is the deliverable, but parameter ranges are calibrated from public
 sources rather than invented, and every parameter is labelled *calibrated* or
 *assumed* (paper Section 11, "Datasets and grounding"). The :data:`GROUNDING`
 table records that provenance; :func:`grounding_report` emits it next to
-results. Replace the placeholder ranges with values measured from your own
-captures (e.g. RFUAV for FHSS hop rate / dwell / band occupancy) before quoting
-numbers as calibrated.
+results. Hop dwell, hop rate, hop-set size, pattern period and capture SNR are
+calibrated from RFUAV (:mod:`fhew.grounding`, recomputed from the vendored table);
+P_d / P_fa are derived from RFUAV parameters through an energy-detector ROC; the
+remaining entries are still assumed.
 
 This module also builds the labelled episode set that trains the learned
 classifier baseline. It never leaks ground truth into features: the classifier
@@ -49,12 +50,29 @@ GROUNDING = {
 }
 
 
+GROUNDING["window_slots"]["note"] = ("short-engagement window; at the RFUAV-calibrated "
+                                     "hop rates (30-540 Hz) 40-150 slots is ~0.07-5 s")
+
+# Overwrite the entries a public dataset can ground with values recomputed from the
+# vendored RFUAV table (fhew.grounding). Anything it cannot speak to stays 'assumed'.
+try:
+    from fhew.grounding import grounding_entries as _grounding_entries
+
+    GROUNDING.update(_grounding_entries())
+except (OSError, KeyError, ValueError):  # pragma: no cover - data file missing
+    pass
+
+
 def grounding_report() -> dict:
-    """Return the grounding table plus a summary of calibrated vs assumed."""
+    """Return the grounding table plus a summary of calibrated / derived / assumed."""
     calibrated = [k for k, v in GROUNDING.items() if v["source"].startswith("calibrated")]
+    derived = [k for k, v in GROUNDING.items() if v["source"].startswith("derived")]
     assumed = [k for k, v in GROUNDING.items() if v["source"] == "assumed"]
-    return {"parameters": GROUNDING, "calibrated": calibrated, "assumed": assumed,
-            "note": "Every number is labelled; replace 'assumed' ranges with measured ones."}
+    return {"parameters": GROUNDING, "calibrated": calibrated, "derived": derived,
+            "assumed": assumed,
+            "note": "calibrated:<dataset> = measured range from the dataset's published "
+                    "table; derived:<dataset> = computed from dataset parameters through "
+                    "a stated model; assumed = no public data speaks to it."}
 
 
 # --------------------------------------------------------- training-data sampling

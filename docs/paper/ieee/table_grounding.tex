@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering
+\caption{Parameter provenance. \emph{calibrated}: range measured in RFUAV~\cite{rfuav} (Table~4, 37 models); \emph{derived}: computed from RFUAV parameters through the stated model; \emph{assumed}: no public data.}
+\label{tab:grounding}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Parameter & Range & Source & Obtained from \\
+\midrule
+Hop-set size $M$ & 2--31 (med.\ 17) & calib.\ RFUAV & non-overlapping channels = ISM band / FHSBW \\
+Hop rate (Hz) & 29.8--537.6 (med.\ 130) & calib.\ RFUAV & 1000 / hop period (FHSDC, or FHSDT+FHSDC) \\
+Dwell (ms) & 0.25--10.73 (med.\ 1.45) & calib.\ RFUAV & FHSDT \\
+Pattern period (hops) & 0.8--30.9 (med.\ 7.3) & calib.\ RFUAV & FHSPP / hop period \\
+Capture SNR (dB) & 10--48 & calib.\ RFUAV & reference SNR \\
+$P_d$ & 0.029--1 & derived RFUAV & energy-detector ROC, RFUAV TBP, $-20..20$ dB \\
+$P_{fa}$ (per channel) & 0.001--0.05 & derived RFUAV & CFAR design point \\
+Window (slots) & 40--150 & assumed & scenario \\
+LFSR length & 5--9 & assumed & recce prior \\
+Weak-seed keyspace & 64--4096 & assumed & recce prior \\
+\bottomrule
+\end{tabular}
+\end{table}

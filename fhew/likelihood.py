@@ -63,6 +63,8 @@ class NaiveEmission(EmissionModel):
         detected = obs.detection_mask()
         log_e = np.full(obs.n_channels, self.log_eps, dtype=np.float64)
         log_e[detected] = 0.0
+        if obs.blanked:
+            log_e[list(obs.blanked)] = 0.0
         return log_e
 
 

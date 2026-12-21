@@ -1,0 +1,397 @@
+{
+  "sensors": {
+    "strong": {
+      "meta": {
+        "M": 16,
+        "window": 140,
+        "n_seeds": 30,
+        "p_d": 0.95,
+        "p_fa": 0.01,
+        "alpha": 0.1,
+        "target_coverage": 0.9,
+        "gamma": 0.03,
+        "chance": 0.0625,
+        "pool": [
+          "lfsr",
+          "lcg",
+          "markov",
+          "lagged_fib",
+          "csprng"
+        ],
+        "metric": "conformal next-channel coverage + set size (tones)"
+      },
+      "calibration": {
+        "target": [
+          0.6,
+          0.7,
+          0.8,
+          0.9,
+          0.95
+        ],
+        "conformal": [
+          0.8518905472636815,
+          0.8909452736318407,
+          0.9284577114427861,
+          0.9660199004975124,
+          0.9846268656716419
+        ],
+        "top1": 0.6622388059701493,
+        "top3": 0.7340796019900496
+      },
+      "operating_point": {
+        "lfsr": {
+          "coverage": 0.9997512437810945,
+          "mean_set_size": 1.0552238805970149,
+          "kappa": 0.9448386040972612,
+          "jam_hit_rate": 0.9997512437810945,
+          "top3_coverage": 1.0,
+          "conf_tones_coverage": 1.0,
+          "conf_tones_mean": 2.0970149253731343,
+          "group": "in_bank"
+        },
+        "weak_seed": {
+          "coverage": 0.9997512437810946,
+          "mean_set_size": 1.0552238805970149,
+          "kappa": 0.9441120636632737,
+          "jam_hit_rate": 0.9997512437810946,
+          "top3_coverage": 1.0,
+          "conf_tones_coverage": 1.0,
+          "conf_tones_mean": 2.096019900497512,
+          "group": "in_bank"
+        },
+        "lcg": {
+          "coverage": 0.9997512437810945,
+          "mean_set_size": 1.048009950248756,
+          "kappa": 0.9445506458628,
+          "jam_hit_rate": 0.9997512437810945,
+          "top3_coverage": 1.0,
+          "conf_tones_coverage": 1.0,
+          "conf_tones_mean": 2.0890547263681594,
+          "group": "in_bank"
+        },
+        "logistic": {
+          "coverage": 0.9477611940298506,
+          "mean_set_size": 2.5405472636815913,
+          "kappa": 0.6085299408451635,
+          "jam_hit_rate": 0.9477611940298506,
+          "top3_coverage": 0.9552238805970148,
+          "conf_tones_coverage": 0.9992537313432837,
+          "conf_tones_mean": 6.8706467661691555,
+          "group": "in_bank"
+        },
+        "markov": {
+          "coverage": 0.9236318407960198,
+          "mean_set_size": 13.339552238805968,
+          "kappa": 0.0522840993528021,
+          "jam_hit_rate": 0.9236318407960198,
+          "top3_coverage": 0.48731343283582085,
+          "conf_tones_coverage": 0.9853233830845771,
+          "conf_tones_mean": 15.258955223880598,
+          "group": "in_bank"
+        },
+        "lagged_fib": {
+          "coverage": 0.9995024875621891,
+          "mean_set_size": 1.304726368159204,
+          "kappa": 0.92487958415482,
+          "jam_hit_rate": 0.9995024875621891,
+          "top3_coverage": 0.9955223880597015,
+          "conf_tones_coverage": 0.9997512437810946,
+          "conf_tones_mean": 2.336318407960199,
+          "group": "new_algorithm"
+        },
+        "quadratic_cg": {
+          "coverage": 0.9995024875621891,
+          "mean_set_size": 1.1696517412935323,
+          "kappa": 0.9324172976452275,
+          "jam_hit_rate": 0.9995024875621891,
+          "top3_coverage": 0.9985074626865671,
+          "conf_tones_coverage": 1.0,
+          "conf_tones_mean": 2.2179104477611933,
+          "group": "new_algorithm"
+        },
+        "sine_map": {
+          "coverage": 0.8992537313432835,
+          "mean_set_size": 4.495273631840797,
+          "kappa": 0.518829665329345,
+          "jam_hit_rate": 0.8992537313432835,
+          "top3_coverage": 0.8333333333333333,
+          "conf_tones_coverage": 0.9763681592039803,
+          "conf_tones_mean": 8.222885572139303,
+          "group": "new_algorithm"
+        },
+        "csprng": {
+          "coverage": 0.9074626865671641,
+          "mean_set_size": 14.363930348258707,
+          "kappa": 0.009469309406745424,
+          "jam_hit_rate": 0.9074626865671641,
+          "top3_coverage": 0.18756218905472638,
+          "conf_tones_coverage": 0.9925373134328359,
+          "conf_tones_mean": 15.883582089552242,
+          "group": "control"
+        }
+      }
+    },
+    "typical": {
+      "meta": {
+        "M": 16,
+        "window": 140,
+        "n_seeds": 30,
+        "p_d": 0.8,
+        "p_fa": 0.02,
+        "alpha": 0.1,
+        "target_coverage": 0.9,
+        "gamma": 0.03,
+        "chance": 0.0625,
+        "pool": [
+          "lfsr",
+          "lcg",
+          "markov",
+          "lagged_fib",
+          "csprng"
+        ],
+        "metric": "conformal next-channel coverage + set size (tones)"
+      },
+      "calibration": {
+        "target": [
+          0.6,
+          0.7,
+          0.8,
+          0.9,
+          0.95
+        ],
+        "conformal": [
+          0.8416417910447761,
+          0.8812935323383084,
+          0.922089552238806,
+          0.9622388059701492,
+          0.9829353233830846
+        ],
+        "top1": 0.6307960199004975,
+        "top3": 0.695771144278607
+      },
+      "operating_point": {
+        "lfsr": {
+          "coverage": 1.0,
+          "mean_set_size": 1.5589552238805966,
+          "kappa": 0.912048571862866,
+          "jam_hit_rate": 1.0,
+          "top3_coverage": 0.9997512437810945,
+          "conf_tones_coverage": 1.0,
+          "conf_tones_mean": 2.4599502487562193,
+          "group": "in_bank"
+        },
+        "weak_seed": {
+          "coverage": 0.9997512437810946,
+          "mean_set_size": 1.531840796019901,
+          "kappa": 0.9135839983907474,
+          "jam_hit_rate": 0.9997512437810946,
+          "top3_coverage": 1.0,
+          "conf_tones_coverage": 1.0,
+          "conf_tones_mean": 2.4572139303482587,
+          "group": "in_bank"
+        },
+        "lcg": {
+          "coverage": 0.9997512437810945,
+          "mean_set_size": 1.5184079601990048,
+          "kappa": 0.9135980185268362,
+          "jam_hit_rate": 0.9997512437810945,
+          "top3_coverage": 1.0,
+          "conf_tones_coverage": 1.0,
+          "conf_tones_mean": 2.462189054726368,
+          "group": "in_bank"
+        },
+        "logistic": {
+          "coverage": 0.9776119402985075,
+          "mean_set_size": 3.787810945273633,
+          "kappa": 0.5335199117698706,
+          "jam_hit_rate": 0.9776119402985075,
+          "top3_coverage": 0.9124378109452738,
+          "conf_tones_coverage": 0.9977611940298508,
+          "conf_tones_mean": 8.005472636815918,
+          "group": "in_bank"
+        },
+        "markov": {
+          "coverage": 0.9199004975124379,
+          "mean_set_size": 13.960696517412936,
+          "kappa": 0.03147110599123777,
+          "jam_hit_rate": 0.9199004975124379,
+          "top3_coverage": 0.3480099502487563,
+          "conf_tones_coverage": 0.9843283582089554,
+          "conf_tones_mean": 15.595522388059699,
+          "group": "in_bank"
+        },
+        "lagged_fib": {
+          "coverage": 0.992039800995025,
+          "mean_set_size": 2.8328358208955224,
+          "kappa": 0.8230890756804183,
+          "jam_hit_rate": 0.992039800995025,
+          "top3_coverage": 0.9460199004975125,
+          "conf_tones_coverage": 0.9957711442786069,
+          "conf_tones_mean": 3.7639303482587065,
+          "group": "new_algorithm"
+        },
+        "quadratic_cg": {
+          "coverage": 0.9997512437810945,
+          "mean_set_size": 1.86318407960199,
+          "kappa": 0.8834150642721745,
+          "jam_hit_rate": 0.9997512437810945,
+          "top3_coverage": 0.9845771144278607,
+          "conf_tones_coverage": 0.9997512437810945,
+          "conf_tones_mean": 2.870149253731343,
+          "group": "new_algorithm"
+        },
+        "sine_map": {
+          "coverage": 0.9296019900497513,
+          "mean_set_size": 6.467910447761194,
+          "kappa": 0.420675584266318,
+          "jam_hit_rate": 0.9296019900497513,
+          "top3_coverage": 0.7470149253731343,
+          "conf_tones_coverage": 0.9751243781094527,
+          "conf_tones_mean": 9.698258706467664,
+          "group": "new_algorithm"
+        },
+        "csprng": {
+          "coverage": 0.8995024875621888,
+          "mean_set_size": 14.418407960199003,
+          "kappa": 0.010139603270860888,
+          "jam_hit_rate": 0.8995024875621888,
+          "top3_coverage": 0.18507462686567164,
+          "conf_tones_coverage": 0.9912935323383084,
+          "conf_tones_mean": 15.88283582089552,
+          "group": "control"
+        }
+      }
+    },
+    "contested": {
+      "meta": {
+        "M": 16,
+        "window": 140,
+        "n_seeds": 30,
+        "p_d": 0.6,
+        "p_fa": 0.05,
+        "alpha": 0.1,
+        "target_coverage": 0.9,
+        "gamma": 0.03,
+        "chance": 0.0625,
+        "pool": [
+          "lfsr",
+          "lcg",
+          "markov",
+          "lagged_fib",
+          "csprng"
+        ],
+        "metric": "conformal next-channel coverage + set size (tones)"
+      },
+      "calibration": {
+        "target": [
+          0.6,
+          0.7,
+          0.8,
+          0.9,
+          0.95
+        ],
+        "conformal": [
+          0.7927363184079602,
+          0.8459701492537314,
+          0.9007462686567165,
+          0.9566666666666664,
+          0.9812437810945274
+        ],
+        "top1": 0.5041293532338309,
+        "top3": 0.5960199004975124
+      },
+      "operating_point": {
+        "lfsr": {
+          "coverage": 0.9997512437810946,
+          "mean_set_size": 9.922636815920397,
+          "kappa": 0.832546903015092,
+          "jam_hit_rate": 0.9997512437810946,
+          "top3_coverage": 0.9920398009950249,
+          "conf_tones_coverage": 1.0,
+          "conf_tones_mean": 3.5432835820895523,
+          "group": "in_bank"
+        },
+        "weak_seed": {
+          "coverage": 0.9990049751243781,
+          "mean_set_size": 9.957462686567164,
+          "kappa": 0.836089678739303,
+          "jam_hit_rate": 0.9990049751243781,
+          "top3_coverage": 0.9935323383084577,
+          "conf_tones_coverage": 0.9997512437810946,
+          "conf_tones_mean": 3.514427860696517,
+          "group": "in_bank"
+        },
+        "lcg": {
+          "coverage": 0.9995024875621892,
+          "mean_set_size": 9.628855721393034,
+          "kappa": 0.8346842200147973,
+          "jam_hit_rate": 0.9995024875621892,
+          "top3_coverage": 0.9920398009950249,
+          "conf_tones_coverage": 0.9997512437810946,
+          "conf_tones_mean": 3.5358208955223884,
+          "group": "in_bank"
+        },
+        "logistic": {
+          "coverage": 0.9845771144278607,
+          "mean_set_size": 9.862686567164179,
+          "kappa": 0.32713291223917057,
+          "jam_hit_rate": 0.9845771144278607,
+          "top3_coverage": 0.7703980099502487,
+          "conf_tones_coverage": 0.9917910447761193,
+          "conf_tones_mean": 11.092786069651742,
+          "group": "in_bank"
+        },
+        "markov": {
+          "coverage": 0.9164179104477612,
+          "mean_set_size": 14.330845771144277,
+          "kappa": 0.03056603888406233,
+          "jam_hit_rate": 0.9164179104477612,
+          "top3_coverage": 0.22562189054726367,
+          "conf_tones_coverage": 0.9778606965174129,
+          "conf_tones_mean": 15.598009950248755,
+          "group": "in_bank"
+        },
+        "lagged_fib": {
+          "coverage": 0.9644278606965174,
+          "mean_set_size": 11.975124378109454,
+          "kappa": 0.30550463635173747,
+          "jam_hit_rate": 0.9644278606965174,
+          "top3_coverage": 0.5902985074626864,
+          "conf_tones_coverage": 0.9713930348258707,
+          "conf_tones_mean": 11.456716417910448,
+          "group": "new_algorithm"
+        },
+        "quadratic_cg": {
+          "coverage": 0.9828358208955223,
+          "mean_set_size": 9.312437810945276,
+          "kappa": 0.5610317208477891,
+          "jam_hit_rate": 0.9828358208955223,
+          "top3_coverage": 0.7820895522388062,
+          "conf_tones_coverage": 0.972139303482587,
+          "conf_tones_mean": 7.621890547263683,
+          "group": "new_algorithm"
+        },
+        "sine_map": {
+          "coverage": 0.9509950248756218,
+          "mean_set_size": 11.54353233830846,
+          "kappa": 0.21270476915064468,
+          "jam_hit_rate": 0.9509950248756218,
+          "top3_coverage": 0.5711442786069652,
+          "conf_tones_coverage": 0.9718905472636815,
+          "conf_tones_mean": 12.82786069651741,
+          "group": "new_algorithm"
+        },
+        "csprng": {
+          "coverage": 0.903233830845771,
+          "mean_set_size": 14.479601990049748,
+          "kappa": 0.01901188741820799,
+          "jam_hit_rate": 0.903233830845771,
+          "top3_coverage": 0.1800995024875622,
+          "conf_tones_coverage": 0.9855721393034824,
+          "conf_tones_mean": 15.766666666666667,
+          "group": "control"
+        }
+      }
+    }
+  }
+}

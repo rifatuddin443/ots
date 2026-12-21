@@ -28,6 +28,36 @@ from experiments import (
     exp9_eprocess_bound,
     exp10_calibration,
     exp11_stopping_law,
+    exp12_full_bank_confusion,
+    exp13_coverage,
+    exp14_next_channel_prediction,
+    exp15_regime_switch,
+    exp16_allocation,
+    exp17_feasibility,
+    exp18_switch_tracking,
+    exp19_sequence_coverage,
+    exp20_conformal_sets,
+    exp21_identification_converse,
+    exp22_id_baselines,
+    exp23_prediction_baselines,
+    exp24_denial,
+    exp25_runtime,
+    exp26_evasion,
+    exp27_deception,
+    exp28_psro_exploitability,
+    exp29_rl_jammer,
+    exp30_neural_expert,
+    exp31_allocator_exact,
+    exp32_active_probing,
+    exp33_rl_adversaries,
+    exp34_emitter_sorting,
+    exp35_theory_checks,
+    exp36_scaling,
+    exp37_headline_statistics,
+    exp38_sensitivity,
+    exp39_learner_identification,
+    exp40_inverse_game,
+    exp41_online_conformal,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -46,7 +76,48 @@ EXPERIMENTS = {
     "exp9": exp9_eprocess_bound,
     "exp10": exp10_calibration,
     "exp11": exp11_stopping_law,
+    "exp12": exp12_full_bank_confusion,
+    "exp13": exp13_coverage,
+    "exp14": exp14_next_channel_prediction,
+    "exp15": exp15_regime_switch,
+    "exp16": exp16_allocation,
+    "exp17": exp17_feasibility,
+    "exp18": exp18_switch_tracking,
+    "exp19": exp19_sequence_coverage,
+    "exp20": exp20_conformal_sets,
+    "exp21": exp21_identification_converse,
+    "exp22": exp22_id_baselines,
+    "exp23": exp23_prediction_baselines,
+    "exp24": exp24_denial,
+    "exp25": exp25_runtime,
+    "exp26": exp26_evasion,
+    "exp27": exp27_deception,
+    "exp28": exp28_psro_exploitability,
+    "exp29": exp29_rl_jammer,
+    "exp30": exp30_neural_expert,
+    "exp31": exp31_allocator_exact,
+    "exp32": exp32_active_probing,
+    "exp33": exp33_rl_adversaries,
+    "exp34": exp34_emitter_sorting,
+    "exp35": exp35_theory_checks,
+    "exp36": exp36_scaling,
+    "exp37": exp37_headline_statistics,
+    "exp38": exp38_sensitivity,
+    "exp39": exp39_learner_identification,
+    "exp40": exp40_inverse_game,
+    "exp41": exp41_online_conformal,
 }
+
+# RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
+# slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
+# standalone). Pretrained next-hop networks are cached in results/models/. exp23's
+# LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
+_RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
+                   "exp34", "exp36", "exp39", "exp40"}
+
+# The comprehensive full-bank experiments get their own (larger) seed floors so
+# the "huge, varied, all-types" dataset stays big even on a default run.
+_SEED_FLOOR = {"exp12": 40, "exp13": 50}
 
 
 def main(argv=None) -> None:
@@ -57,7 +128,8 @@ def main(argv=None) -> None:
     args = p.parse_args(argv)
 
     n_seeds = args.n_seeds if args.n_seeds is not None else (8 if args.quick else 30)
-    chosen = args.only or list(EXPERIMENTS)
+    # Default sweep excludes the (slow) RL experiments; request them explicitly.
+    chosen = args.only or [e for e in EXPERIMENTS if e not in _RL_EXPERIMENTS]
 
     C.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     C.FIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -77,7 +149,8 @@ def main(argv=None) -> None:
     for name in chosen:
         mod = EXPERIMENTS[name]
         t0 = time.time()
-        results = mod.compute(n_seeds=n_seeds)
+        seeds = n_seeds if args.quick else max(n_seeds, _SEED_FLOOR.get(name, 0))
+        results = mod.compute(n_seeds=seeds)
         save_json(results, C.RESULTS_DIR / f"{mod.NAME}.json")
         mod.plot(results, C.FIG_DIR / f"{mod.NAME}.png")
         summary[mod.NAME] = _headline(name, results)
@@ -111,6 +184,123 @@ def _headline(name: str, r: dict) -> dict:
         if name == "exp11":
             return {"r2_log_inv_delta": r["panelA_delta"]["r2"],
                     "r2_inv_pd": r["panelB_pd"]["r2"]}
+        if name == "exp12":
+            return r["per_generator_family_accuracy"]
+        if name == "exp13":
+            return {"n_episodes": r["n_episodes"],
+                    **{g: {"acc": a["accuracy"], "hard_false_id": a["hard_false_id_rate"]}
+                       for g, a in r["aggregate_by_type"].items()}}
+        if name == "exp14":
+            per = r["operating_point"]
+            return {g: {"proposed_top1": d["proposed_steady"],
+                        "id_only_top1": d["id_only_steady"]}
+                    for g, d in per.items() if d["group"] == "new_algorithm"}
+        if name == "exp15":
+            return {m: {f"recovery@a{row['alpha']}": row["mean_recovery"] for row in rows}
+                    for m, rows in r["series"].items()} | {"detection": r["detection"]}
+        if name == "exp16":
+            kn = r["panelA"]["allocators"]["greedy_knapsack"]
+            cs = r["panelB"]["series"]["csprng"]["knapsack_reactive"]
+            return {"knapsack_reward_by_predictability":
+                        {k: round(v["mean"], 3) for k, v in
+                         zip(r["panelA"]["predictability"], kn)},
+                    "csprng_reactive_reward_by_dwell":
+                        {row["dwell"]: round(row["mean"], 3) for row in cs}}
+        if name == "exp17":
+            gA = r["panelA"]["grid"]
+            regions = r["meta"]["regions"]
+            flat = [v for row in gA for v in row]
+            return {"panelA_region_fraction":
+                        {regions[i]: round(flat.count(i) / len(flat), 3)
+                         for i in sorted(set(flat))}}
+        if name == "exp18":
+            return {k: {f: v[f] for f in ("detect_rate", "delay_median", "false_alarms_per_100_hops",
+                                          "final_exact", "final_soft", "dangerous_locks_per_regime")}
+                    for k, v in r["sensors"].items()}
+        if name == "exp19":
+            return {k: {g: {"before": round(d["before_top1"], 3), "after": round(d["after_top1"], 3),
+                            "lock_after": d["after_lock"]} for g, d in per.items()}
+                    for k, per in r["sensors"].items()}
+        if name == "exp20":
+            per = r["operating_point"]
+            return {"target_coverage": r["meta"]["target_coverage"],
+                    "calibration_top3": r["calibration"]["top3"],
+                    **{g: {"coverage": d["coverage"], "tones": round(d["mean_set_size"], 2),
+                           "jam_hit": d["jam_hit_rate"]} for g, d in per.items()}}
+        if name == "exp21":
+            return {"efficiency_mean": r["efficiency"]["mean"],
+                    "at_or_above_bound": r["efficiency"]["all_at_or_above_bound"],
+                    "r2_note": "see exp11 for the linear fits"}
+        if name == "exp28":
+            return {"exploitability_start": r["exploitability"][0],
+                    "exploitability_end": r["exploitability"][-1],
+                    "meta_denial_end": r["meta_value"][-1],
+                    "csprng_floor": r["csprng_floor_vs_meta_jammer"]}
+        if name == "exp29":
+            return {g: {k: d[k]["denied_mean"] for k in ("ots_pipeline", "rl_jammer")}
+                    for g, d in r["panelA"].items()}
+        if name == "exp30":
+            return {"best_arch": r["meta"]["best_arch"],
+                    "ablation": {a: {k: round(v[k], 3) for k in ("lib_strong", "held_strong")}
+                                 for a, v in r["ablation"].items()},
+                    "top1": {g: {m: round(d["top1"][m]["mean"], 3) for m in d["top1"]}
+                             for g, d in r["generators"].items()}}
+        if name == "exp31":
+            return {a: {"mean_ratio": d["mean"], "p05": d["p05"],
+                        "ms": r["seconds_per_call"][a] * 1e3}
+                    for a, d in r["overall"].items()}
+        if name == "exp32":
+            return {p: {f"{b}/{t}": d[b][t]["accuracy"] for b in d for t in d[b]}
+                    for p, d in r["rows"].items()}
+        if name == "exp33":
+            return {h: row["ots_pipeline"]["denied_mean"] for h, row in r["table"].items()}
+        if name == "exp35":
+            A, B = r["panelA"], r["panelB"]
+            return {"prop1_holds_all": all(v["holds_frac"] == 1.0 for d in A.values()
+                                           for v in d["rows"].values()),
+                    "thm2_holds_all": all(v["holds_data_frac"] == 1.0 for d in B.values()
+                                          for v in d["rows"].values()),
+                    "thm2_naive_violation_max": max(1 - v["naive_holds_frac"] for d in B.values()
+                                                    for v in d["rows"].values()),
+                    "thm3": {M: {"ceiling": d["ceiling"], **{k: v["mean"] for k, v in d["denial"].items()}}
+                             for M, d in r["panelC"].items()}}
+        if name == "exp36":
+            return {M: {g: round(v["mean"], 3) for g, v in d.items()} for M, d in r["B"].items()}
+        if name == "exp37":
+            return {row["comparison"]: {"diff": row["diff"], "ci": row["ci"],
+                                        "p_holm": row["p_holm"],
+                                        "significant": row["significant"]}
+                    for row in r["table"]}
+        if name == "exp40":
+            return {"mle_consistency": {k: {g: v[str(max(int(x) for x in v))]["mean"]
+                                            for g, v in d.items()}
+                                        for k, d in r["A"].items()},
+                    "rademacher_holds": {k: v["holds_frac"] for k, v in r["B"].items()},
+                    "monotone_ivi_eigmin": r["D"]["lmi"]["eigmin"]["mean"],
+                    "monotone_ivi_pred_err": r["D"]["lmi"]["pred_err"]["mean"]}
+        if name == "exp39":
+            return {"diag": {t: d["diag"] for t, d in r["A"].items()},
+                    "hedge_excited_vs_null": {
+                        e: {"reactive": r["B"]["hedge"]["reactive"][e]["exact"]["mean"],
+                            "null": r["B"]["hedge"]["null"][e]["exact"]["mean"]}
+                        for e in r["B"]["hedge"]["reactive"]}}
+        if name == "exp38":
+            return {"h0_prior": {k: v["oob_unknown"]["mean"] for k, v in r["C"].items()},
+                    "fixed_share_post_switch": {k: v["post_switch_top1"]["mean"]
+                                                for k, v in r["B"].items()}}
+        if name == "exp41":
+            A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
+            return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)
+                                                  for m, v in d.items()} for k, d in A.items()},
+                    "crc_vs_cdt_loss": {k: {"crc": round(d["crc_loss"], 3),
+                                            "cdt": round(d["cdt_loss"], 3)}
+                                        for k, d in B.items()},
+                    "look_through_tones": {g: {a: round(v["mean_tones"], 2)
+                                               for a, v in d.items()} for g, d in Cc.items()}}
+        if name == "exp34":
+            return {"false_id": {m: [x["hard_false_id"] for x in rows]
+                                 for m, rows in r["panelC"].items()},
+                    "gat_close_fp": r["panelA"]["close_fp_decoy"]["GAT sorter"]}
     except Exception as exc:  # pragma: no cover
         return {"note": f"headline extraction failed: {exc}"}
     return {}

@@ -1,0 +1,822 @@
+[
+  {
+    "id": 1,
+    "title": "Sequential design of experiments",
+    "authors": "H. Chernoff",
+    "year": "1959",
+    "venue": "Ann. Math. Stat.",
+    "citations": null,
+    "url": "https://doi.org/10.1214/aoms/1177706205",
+    "notes": "**Seminal.** Origin of active hypothesis testing. Comp. 1"
+  },
+  {
+    "id": 2,
+    "title": "Active sequential hypothesis testing",
+    "authors": "M. Naghshvar, T. Javidi",
+    "year": "2013",
+    "venue": "Annals of Statistics",
+    "citations": 298,
+    "url": "https://consensus.app/papers/details/w:44524ea0-865e-402c-9336-e0645c696dd6/?utm_source=claude_desktop",
+    "notes": "**Seminal.** Info-acquisition-rate bounds. Comp. 1"
+  },
+  {
+    "id": 3,
+    "title": "On Cost-Aware Designs for Sequential Hypothesis Testing",
+    "authors": "G. Vershinin et al.",
+    "year": "2025",
+    "venue": "arXiv",
+    "citations": 1,
+    "url": "https://consensus.app/papers/details/w:9628ccc1-c7af-4d16-9bce-ed8cfd9bb829/?utm_source=claude_desktop",
+    "notes": "Optimal policy maximises *expected info gain / expected cost*; this is the principle behind V = I − λc. Comp. 1"
+  },
+  {
+    "id": 4,
+    "title": "Active Sequential Hypothesis Testing With Non-Homogeneous Costs",
+    "authors": "G. Vershinin et al.",
+    "year": "2026",
+    "venue": "ICASSP",
+    "citations": 4,
+    "url": "https://consensus.app/papers/details/w:b5f8bc20-ef07-4f53-9c91-8773028e0589/?utm_source=claude_desktop",
+    "notes": "Shows the per-step \"bit-per-buck\" rule (the V_probe form) can be suboptimal; use the ratio of expectations. Comp. 1"
+  },
+  {
+    "id": 5,
+    "title": "Evasive Active Hypothesis Testing",
+    "authors": "M.-C. Chang et al.",
+    "year": "2021",
+    "venue": "IEEE JSAIT",
+    "citations": 9,
+    "url": "https://consensus.app/papers/details/w:40fa8973-a030-4beb-a98e-34988a393522/?utm_source=claude_desktop",
+    "notes": "Formalises the cost of an adversary learning from your sensing actions, i.e. the λc exposure term. Comp. 1"
+  },
+  {
+    "id": 6,
+    "title": "Identifying Intelligent Processes via Online Sequential Testing",
+    "authors": "A. Das et al.",
+    "year": "2026",
+    "venue": "arXiv",
+    "citations": 1,
+    "url": "https://consensus.app/papers/details/w:a86de414-7aa1-4b7f-b5e4-a968e3302b3a/?utm_source=claude_desktop",
+    "notes": "Probe design + sequential identification of a hidden model (LLMs); probe library as weighted set cover. Comp. 1"
+  },
+  {
+    "id": 7,
+    "title": "Active Hypothesis Testing in Unknown Environments Using RNNs and Model-Free RL",
+    "authors": "G. Stamatelis et al.",
+    "year": "2023",
+    "venue": "EUSIPCO",
+    "citations": 10,
+    "url": "https://consensus.app/papers/details/w:67f68774-1c26-4bfb-9167-08e72cab7a0a/?utm_source=claude_desktop",
+    "notes": "Learned (DRL) probing policy for active testing. Comp. 1"
+  },
+  {
+    "id": 8,
+    "title": "Identifying Cognitive Radars – Inverse RL using Revealed Preferences",
+    "authors": "V. Krishnamurthy, D. Angley, R. Evans, B. Moran",
+    "year": "2020",
+    "venue": "IEEE TSP",
+    "citations": null,
+    "url": "https://arxiv.org/abs/1912.00331",
+    "notes": "**Closest precedent for #1.** \"Us\" actively probes an adversary radar to test whether it is cognitive (a constrained utility maximiser)"
+  },
+  {
+    "id": 9,
+    "title": "Adversarial Radar Inference: Inverse Tracking, Identifying Cognition and Designing Smart Interference",
+    "authors": "V. Krishnamurthy et al.",
+    "year": "2020",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2008.01559",
+    "notes": "Extends #8 to designing interference that reveals cognition. Comp. 1"
+  },
+  {
+    "id": 10,
+    "title": "How can a Cognitive Radar Mask its Cognition?",
+    "authors": "K. Pattanayak, V. Krishnamurthy, C. Berry",
+    "year": "2022",
+    "venue": "ICASSP",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2110.08608",
+    "notes": "Origin of the \"cognition-masking\" adversary in red-team #8. Comp. 1, 8"
+  },
+  {
+    "id": 11,
+    "title": "How can a Radar Mask its Cognition? (journal)",
+    "authors": "K. Pattanayak, V. Krishnamurthy, C. Berry",
+    "year": "2022",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2210.11444",
+    "notes": "Small deliberate sub-optimality defeats the revealed-preference detector. Comp. 8"
+  },
+  {
+    "id": 12,
+    "title": "Radar Intelligent Game Anti-Jamming Strategy Optimisation Based on Jamming Behaviour Inference and Active Induction",
+    "authors": "Y. Wang, X. Fu, J. Dong, Z. Zhao",
+    "year": "2025",
+    "venue": "IET RSN",
+    "citations": null,
+    "url": "https://ietresearch.onlinelibrary.wiley.com/doi/10.1049/rsn2.70021",
+    "notes": "Radar emits \"inductive\" cover pulses to infer and steer a jammer's decisions: active probing of an adaptive opponent. Comp. 1"
+  },
+  {
+    "id": 13,
+    "title": "Deception Against Reactive Jammer: DRL for Adaptive Anti-Jamming",
+    "authors": "X. Cao et al.",
+    "year": "2026",
+    "venue": "ICC",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:4544e5f3-fcac-4067-82c9-254fc67b17f6/?utm_source=claude_desktop",
+    "notes": "DQN picks a deception window, *observes the jammer's reaction*, then picks a mode. A probe → reaction loop, aimed at throughput rather than identification. Comp. 1"
+  },
+  {
+    "id": 14,
+    "title": "Detection of Jamming Attacks via Source Separation and Causal Inference",
+    "authors": "L. Arcangeloni et al.",
+    "year": "2023",
+    "venue": "IEEE TCOM",
+    "citations": 26,
+    "url": "https://consensus.app/papers/details/w:bd2e8a8d-3fc7-424d-88a9-11cfae619d47/?utm_source=claude_desktop",
+    "notes": "**Passive** causal (transfer-entropy) detection of reactive jammers; the natural passive baseline for #1"
+  },
+  {
+    "id": 15,
+    "title": "Reactive Jamming Detection Based on Hidden Markov Model",
+    "authors": "L. Zhang et al.",
+    "year": "2022",
+    "venue": "ICCC",
+    "citations": 6,
+    "url": "https://consensus.app/papers/details/w:8bd3f1ce-ddc5-4d17-bac0-ba72a72c59d4/?utm_source=claude_desktop",
+    "notes": "Passive HMM reactive-jammer detection. Comp. 1"
+  },
+  {
+    "id": 16,
+    "title": "Proactive Behavior-Aware Anti-Jamming: SAC against Reactive Jammers",
+    "authors": "H. Tang et al.",
+    "year": "2026",
+    "venue": "PIMRC",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:4565215c-f555-4329-a3a0-c11c8ca844d9/?utm_source=claude_desktop",
+    "notes": "Learns a reactive jammer's sensing behaviour implicitly. Comp. 1"
+  },
+  {
+    "id": 17,
+    "title": "Co-Evolving Zero-Day Jamming: Adaptive Attack Synthesis and GAT-Based Online Detection",
+    "authors": "G. Aissou et al.",
+    "year": "2026",
+    "venue": "arXiv",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:19225920-f696-4825-890d-3f4ef7f5e7fa/?utm_source=claude_desktop",
+    "notes": "RL jammer infers detector state *by hypothesis testing* (the mirror image of #1); GAT detector. Comp. 1, 4, 8"
+  },
+  {
+    "id": 18,
+    "title": "A Unified Game-Theoretic Approach to Multiagent RL (PSRO)",
+    "authors": "M. Lanctot et al.",
+    "year": "2017",
+    "venue": "NeurIPS",
+    "citations": null,
+    "url": "https://arxiv.org/abs/1711.00832",
+    "notes": "**Seminal.** PSRO. Comp. 3"
+  },
+  {
+    "id": 19,
+    "title": "Anytime PSRO for Two-Player Zero-Sum Games",
+    "authors": "S. McAleer et al.",
+    "year": "2022",
+    "venue": "arXiv",
+    "citations": 37,
+    "url": "https://consensus.app/papers/details/w:67b228af-24bd-4cfe-a1e1-7f536cb4fc63/?utm_source=claude_desktop",
+    "notes": "Exploitability can rise between DO iterations; ADO/APSRO fix this. Comp. 3"
+  },
+  {
+    "id": 20,
+    "title": "Policy Space Response Oracles: A Survey",
+    "authors": "A. Bighashdel et al.",
+    "year": "2024",
+    "venue": "IJCAI",
+    "citations": 40,
+    "url": "https://consensus.app/papers/details/w:2a63c8e2-0e75-4363-ac47-07fba68e7484/?utm_source=claude_desktop",
+    "notes": "Survey; lists no EW application. Comp. 3"
+  },
+  {
+    "id": 21,
+    "title": "Global Policy-Space Response Oracles for Two-Player Zero-Sum Games",
+    "authors": "J. Zhang et al.",
+    "year": "2026",
+    "venue": "arXiv",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:53b7ed25-9f2e-499b-99c8-345bb7a6d469/?utm_source=claude_desktop",
+    "notes": "Population-exploitability-driven expansion (\"Global PSRO\" is now a taken name). Comp. 3"
+  },
+  {
+    "id": 22,
+    "title": "Reevaluating Policy Gradient Methods for Imperfect-Information Games",
+    "authors": "M. Rudolph et al.",
+    "year": "2025",
+    "venue": "ICLR",
+    "citations": 17,
+    "url": "https://consensus.app/papers/details/w:d0eb7611-2ff0-484c-a13a-9823ca5a0896/?utm_source=claude_desktop",
+    "notes": "Plain PPO matches FP/DO/CFR-based DRL on exact exploitability, so self-play PPO must be included as a baseline. Comp. 3, 9"
+  },
+  {
+    "id": 23,
+    "title": "Counterfactual Regret Minimization for Anti-Jamming Game of Frequency Agile Radar",
+    "authors": "H. Li et al.",
+    "year": "2022",
+    "venue": "IEEE SAM",
+    "citations": 24,
+    "url": "https://consensus.app/papers/details/w:e8258c84-6d04-4153-bcec-184f8b88a644/?utm_source=claude_desktop",
+    "notes": "Radar–jammer extensive-form game solved by deep CFR; **uses exploitability** as its metric. Comp. 3"
+  },
+  {
+    "id": 24,
+    "title": "Neural Fictitious Self-Play for Radar Antijamming Dynamic Game With Imperfect Information",
+    "authors": "K. Li et al.",
+    "year": "2022",
+    "venue": "IEEE TAES",
+    "citations": 65,
+    "url": "https://consensus.app/papers/details/w:ecaa91c3-2cf2-4ad6-acda-8f95e96d61b1/?utm_source=claude_desktop",
+    "notes": "Approximate NE strategies via NFSP in EW. Comp. 3"
+  },
+  {
+    "id": 25,
+    "title": "Radar and Jammer Intelligent Game under Jamming Power Dynamic Allocation",
+    "authors": "J. Geng et al.",
+    "year": "2023",
+    "venue": "Remote Sensing",
+    "citations": 44,
+    "url": "https://consensus.app/papers/details/w:3b65254a-3ef9-472a-9fd7-3fb557bf11f0/?utm_source=claude_desktop",
+    "notes": "NFSP; jammer *power allocation* in the game. Comp. 3, 6"
+  },
+  {
+    "id": 26,
+    "title": "Multiagent RL for Antijamming Game of Frequency-Agile Radar",
+    "authors": "J. Geng et al.",
+    "year": "2024",
+    "venue": "IEEE GRSL",
+    "citations": 28,
+    "url": "https://consensus.app/papers/details/w:66fa04b9-2660-4128-b927-fffef4020003/?utm_source=claude_desktop",
+    "notes": "NFSP-DDPG; multi-channel jammer power. Comp. 3"
+  },
+  {
+    "id": 27,
+    "title": "Equilibrium Approximating and Online Learning for Anti-Jamming Game of Satellite Communication Power Allocation",
+    "authors": "M. Zou et al.",
+    "year": "2022",
+    "venue": "Electronics",
+    "citations": 10,
+    "url": "https://consensus.app/papers/details/w:e9bfd44c-ab08-412e-8977-a605f082cbaa/?utm_source=claude_desktop",
+    "notes": "**Double oracle (DO-SINR)** in an anti-jamming Blotto game. Comp. 3"
+  },
+  {
+    "id": 28,
+    "title": "Know Thy Enemy: Opponent Modeling-Based Anti-Intelligent Jamming Beyond Equilibrium",
+    "authors": "W. Li et al.",
+    "year": "2022",
+    "venue": "IEEE WCL",
+    "citations": 19,
+    "url": "https://consensus.app/papers/details/w:51462f2e-e884-4db7-99ae-c1fc8e030603/?utm_source=claude_desktop",
+    "notes": "Best response vs NE against an adaptive jammer. Comp. 1, 3"
+  },
+  {
+    "id": 29,
+    "title": "Learning an Opponent-aware Anti-jamming Strategy via Online Convex Optimization",
+    "authors": "L. Liu, W. Pu, Y. Li, Z.-Q. Luo",
+    "year": "2026",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2604.11016",
+    "notes": "History-dependent jammer modelling with regret bounds. Comp. 1, 3, 10"
+  },
+  {
+    "id": 30,
+    "title": "Game Theory and RL for Anti-Jamming Defense: Current Research, Challenges, Solutions",
+    "authors": "L. Jia et al.",
+    "year": "2024",
+    "venue": "IEEE COMST",
+    "citations": 99,
+    "url": "https://consensus.app/papers/details/w:0496a5bf-2fd2-42c1-8402-3005fd22ea32/?utm_source=claude_desktop",
+    "notes": "Survey; mentions no PSRO, exploitability or conformal methods. Comp. 2, 3, 9"
+  },
+  {
+    "id": 31,
+    "title": "Cooperative Jamming Over DRL-Based Frequency Hopping: One-Leader Multi-Follower Stackelberg",
+    "authors": "J. Zhang et al.",
+    "year": "2025",
+    "venue": "IEEE TIFS",
+    "citations": 8,
+    "url": "https://consensus.app/papers/details/w:d1f06e77-bf4d-4c2a-8b33-f91b0be02120/?utm_source=claude_desktop",
+    "notes": "Learned (HDRL) jammers vs DRL FH users. Comp. 9, DL/RL-2"
+  },
+  {
+    "id": 32,
+    "title": "Intelligent Jamming Strategy for Wireless Communications Based on Game Theory",
+    "authors": "Y. Li et al.",
+    "year": "2024",
+    "venue": "IEEE Access",
+    "citations": 14,
+    "url": "https://consensus.app/papers/details/w:3cff7197-5a9f-4b5b-88bb-5fff19bb3581/?utm_source=claude_desktop",
+    "notes": "DQN jammer from ACK/modulation observations. Comp. 9"
+  },
+  {
+    "id": 33,
+    "title": "Joint Power and Hopping Rate Adaption Against Follower Jammer Based on DRL",
+    "authors": "R. Wang et al.",
+    "year": "2022",
+    "venue": "Trans. ETT",
+    "citations": 7,
+    "url": "https://consensus.app/papers/details/w:ec9a7ccc-8f73-4ca1-8acc-5ef09511c5f5/?utm_source=claude_desktop",
+    "notes": "DRL FH vs follower jammer. DL/RL-2"
+  },
+  {
+    "id": 34,
+    "title": "Avoiding Jammers: A Reinforcement Learning Approach",
+    "authors": "S. Ak, S. Brüggenwirth",
+    "year": "2019",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/1911.08874",
+    "notes": "DQN/LSTM learned hoppers. DL/RL-2"
+  },
+  {
+    "id": 35,
+    "title": "How to Combat Reactive and Dynamic Jamming Attacks with RL",
+    "authors": "Y. Sagduyu et al.",
+    "year": "2025",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2510.02265",
+    "notes": "RL transmitter vs reactive jammer. DL/RL-2"
+  },
+  {
+    "id": 36,
+    "title": "Adaptive Conformal Inference Under Distribution Shift",
+    "authors": "I. Gibbs, E. Candès",
+    "year": "2021",
+    "venue": "NeurIPS",
+    "citations": 799,
+    "url": "https://consensus.app/papers/details/w:455f856a-ac3d-4ab7-ba55-e40a4e847dae/?utm_source=claude_desktop",
+    "notes": "**Seminal** ACI. Comp. 2"
+  },
+  {
+    "id": 37,
+    "title": "Conformal Inference for Online Prediction with Arbitrary Distribution Shifts (DtACI)",
+    "authors": "I. Gibbs, E. Candès",
+    "year": "2022/2024",
+    "venue": "arXiv / JMLR",
+    "citations": 269,
+    "url": "https://consensus.app/papers/details/w:a57df271-46ae-4b0d-b6cd-b695ed74faa3/?utm_source=claude_desktop",
+    "notes": "DtACI. Comp. 2"
+  },
+  {
+    "id": 38,
+    "title": "Improved Online Conformal Prediction via Strongly Adaptive Online Learning (SAOCP)",
+    "authors": "A. Bhatnagar et al.",
+    "year": "2023",
+    "venue": "ICML",
+    "citations": 143,
+    "url": "https://consensus.app/papers/details/w:6ce003b9-1393-42a0-99db-1da5c7ca2388/?utm_source=claude_desktop",
+    "notes": "SAOCP. Its own experiments already show the SAOCP-vs-ACI post-shift gain. Comp. 2"
+  },
+  {
+    "id": 39,
+    "title": "Classification with Valid and Adaptive Coverage (APS)",
+    "authors": "Y. Romano, M. Sesia, E. Candès",
+    "year": "2020",
+    "venue": "NeurIPS",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2006.02544",
+    "notes": "**Seminal** APS score. Comp. 2"
+  },
+  {
+    "id": 40,
+    "title": "Uncertainty Sets for Image Classifiers using Conformal Prediction (RAPS)",
+    "authors": "A. Angelopoulos et al.",
+    "year": "2021",
+    "venue": "ICLR",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2009.14193",
+    "notes": "**Seminal** RAPS score. Comp. 2"
+  },
+  {
+    "id": 41,
+    "title": "Conformal Risk Control",
+    "authors": "A. Angelopoulos et al.",
+    "year": "2024",
+    "venue": "ICLR",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2208.02814",
+    "notes": "CRC; the batch-CRC baseline of #9"
+  },
+  {
+    "id": 42,
+    "title": "Conformal Prediction Beyond Exchangeability",
+    "authors": "R. Foygel Barber et al.",
+    "year": "2023",
+    "venue": "Ann. Statist.",
+    "citations": 1015,
+    "url": "https://consensus.app/papers/details/w:dacd439b-71f0-4bb9-9e7e-2a5996b27fcf/?utm_source=claude_desktop",
+    "notes": "Coverage-loss bounds under drift; theory behind \"split-CP breaks under adaptation\". Comp. 2, 9"
+  },
+  {
+    "id": 43,
+    "title": "Multi-model Ensemble Conformal Prediction in Dynamic Environments",
+    "authors": "E. Hajihashemi et al.",
+    "year": "2024",
+    "venue": "NeurIPS",
+    "citations": 18,
+    "url": "https://consensus.app/papers/details/w:f772cbeb-1e55-4eda-b850-829101d2e136/?utm_source=claude_desktop",
+    "notes": "Online model selection inside CP with strongly adaptive regret; very close to \"SAOCP over a Fixed-Share mixture\". Comp. 2, 10"
+  },
+  {
+    "id": 44,
+    "title": "Calibrating AI Models for Wireless Communications via Conformal Prediction",
+    "authors": "K. Cohen, S. Park, O. Simeone et al.",
+    "year": "2023",
+    "venue": "IEEE TMLCN",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2212.07775",
+    "notes": "Wireless CP, including online/rolling CP. Comp. 2"
+  },
+  {
+    "id": 45,
+    "title": "Localized Adaptive Risk Control",
+    "authors": "M. Zecchin, O. Simeone",
+    "year": "2024",
+    "venue": "NeurIPS",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2405.07976",
+    "notes": "Online risk control applied to wireless beam selection. Comp. 2, 9"
+  },
+  {
+    "id": 46,
+    "title": "Calibrating AI Models for Few-Shot Demodulation via Conformal Prediction",
+    "authors": "K. Cohen et al.",
+    "year": "2023",
+    "venue": "ICASSP",
+    "citations": 62,
+    "url": "https://consensus.app/papers/details/w:f14b74cd-d833-48db-b382-7f7607275d92/?utm_source=claude_desktop",
+    "notes": "Set-valued demodulators. Comp. 2"
+  },
+  {
+    "id": 47,
+    "title": "Calibrating Wireless AI via Meta-Learned Context-Dependent Conformal Prediction",
+    "authors": "S. Yoo et al.",
+    "year": "2026",
+    "venue": "IEEE TSP",
+    "citations": 12,
+    "url": "https://consensus.app/papers/details/w:44202b3a-4bcb-4e95-9804-fb51dd08937a/?utm_source=claude_desktop",
+    "notes": "CP under calibration–test shift in O-RAN. Comp. 2"
+  },
+  {
+    "id": 48,
+    "title": "SNR-group Conformal Learning for Automatic Modulation Recognition",
+    "authors": "J. Pan et al.",
+    "year": "2026",
+    "venue": "PIMRC",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:4605695d-a872-4870-a391-702f0881f29e/?utm_source=claude_desktop",
+    "notes": "CP sets on RF signal classification. Comp. 2"
+  },
+  {
+    "id": 49,
+    "title": "Conformal Prediction: A Gentle Introduction",
+    "authors": "A. Angelopoulos, S. Bates",
+    "year": "2023",
+    "venue": "FnT ML",
+    "citations": 3468,
+    "url": "https://consensus.app/papers/details/w:0ecd3f50-2f27-46ae-a06a-534c7e829f8d/?utm_source=claude_desktop",
+    "notes": "Reference text. Comp. 2"
+  },
+  {
+    "id": 50,
+    "title": "Blind Deinterleaving of Radar Pulse Sequences based on a Graph U-Net",
+    "authors": "P. Caré et al.",
+    "year": "2026",
+    "venue": "IEEE RadarConf",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:95ff2f64-2637-4fea-af28-73a855c91948/?utm_source=claude_desktop",
+    "notes": "GNN separates pulses into emitter clusters (node and edge editing). Comp. 4"
+  },
+  {
+    "id": 51,
+    "title": "A Multi-View Attention Hypergraph Neural Network for Radar Emitter Signal Sorting",
+    "authors": "H. Chen et al.",
+    "year": "2025",
+    "venue": "IEEE SPL",
+    "citations": 4,
+    "url": "https://consensus.app/papers/details/w:8eed751e-eda8-417a-8783-70b8d71a22a2/?utm_source=claude_desktop",
+    "notes": "Attention hypergraph sorter, with a \"spatial\" view. Comp. 4"
+  },
+  {
+    "id": 52,
+    "title": "Radar Emitter Sorting Based on Multi-Head ResGAT",
+    "authors": "L. Qi et al.",
+    "year": "2025",
+    "venue": "Electronics Letters",
+    "citations": 4,
+    "url": "https://consensus.app/papers/details/w:1df04014-ff18-4b31-ad0a-24caedc55520/?utm_source=claude_desktop",
+    "notes": "**GAT** emitter sorting. Comp. 4"
+  },
+  {
+    "id": 53,
+    "title": "Radar Radiation Source Sorting Based on Spatio-Temporal GNN",
+    "authors": "F. Zhang et al.",
+    "year": "2026",
+    "venue": "GAIIS",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:8a7eda55-ffd2-4635-9493-c70b6b1d0d9a/?utm_source=claude_desktop",
+    "notes": "GAT + Bi-LSTM sorter. Comp. 4"
+  },
+  {
+    "id": 54,
+    "title": "TR-RAGCN-AFF-RESS: A Method for Radar Emitter Signal Sorting",
+    "authors": "Z. Zhang et al.",
+    "year": "2024",
+    "venue": "Remote Sensing",
+    "citations": 14,
+    "url": "https://consensus.app/papers/details/w:43660c7f-2dce-45ae-9950-1ea82be9ec8c/?utm_source=claude_desktop",
+    "notes": "Transformer + attention GCN sorter. Comp. 4"
+  },
+  {
+    "id": 55,
+    "title": "An Overview and Classification of ML Approaches for Radar Signal Deinterleaving",
+    "authors": "L. Lesieur et al.",
+    "year": "2025",
+    "venue": "IEEE Access",
+    "citations": 24,
+    "url": "https://consensus.app/papers/details/w:a6988b83-310f-4cd0-b6bd-d01a14954347/?utm_source=claude_desktop",
+    "notes": "Survey. Comp. 4"
+  },
+  {
+    "id": 56,
+    "title": "Physics-guided Deep Metric Learning for Open-World Radar Pulse De-interleaving",
+    "authors": "V. Agnihotri et al.",
+    "year": "2026",
+    "venue": "arXiv",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:e1410eef-7181-4197-9d57-629051127a1a/?utm_source=claude_desktop",
+    "notes": "Builds on Gunn et al.'s transformer metric learning; uses AoA continuity. Comp. 4, 5"
+  },
+  {
+    "id": 57,
+    "title": "FH network-station sorting with a neural network on FH description words",
+    "authors": "(IEEE Access)",
+    "year": "2021",
+    "venue": "IEEE Access",
+    "citations": null,
+    "url": "https://doaj.org/article/e15d01dd533940c89d04507e5860a878",
+    "notes": "FH-specific sorting, non-GNN. Comp. 4"
+  },
+  {
+    "id": 58,
+    "title": "Multi frequency-hopping network station sorting based on joint feature clustering",
+    "authors": "(Tongxin Xuebao)",
+    "year": "2023",
+    "venue": "J. on Communications",
+    "citations": null,
+    "url": "https://doaj.org/article/54acaa734b3841b292a2eaf1c97efec6",
+    "notes": "MeanShift clustering baseline for FH sorting. Comp. 4"
+  },
+  {
+    "id": 59,
+    "title": "Learning a Neural Solver for Multiple Object Tracking",
+    "authors": "G. Brasó, L. Leal-Taixé",
+    "year": "2020",
+    "venue": "CVPR",
+    "citations": null,
+    "url": "https://arxiv.org/abs/1912.07515",
+    "notes": "**Seminal** GNN edge classification for \"same track\" association. Comp. 4"
+  },
+  {
+    "id": 60,
+    "title": "MAMCA: Mamba-based Automatic Modulation Classification",
+    "authors": "Y. Zhang et al.",
+    "year": "2024",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2405.11263",
+    "notes": "First Mamba RF classifier. Comp. 5"
+  },
+  {
+    "id": 61,
+    "title": "ConvMamba (CNN + Mamba2) for long high-order modulation sequences",
+    "authors": "–",
+    "year": "2025",
+    "venue": "Applied Sciences",
+    "citations": null,
+    "url": "https://www.mdpi.com/2076-3417/15/17/9805",
+    "notes": "**Mamba-2** already used on RF. Comp. 5"
+  },
+  {
+    "id": 62,
+    "title": "Multi-scale Mamba for multi-band spectrum prediction",
+    "authors": "–",
+    "year": "2025",
+    "venue": "Electronics",
+    "citations": null,
+    "url": "https://mdpi.com/2079-9292/14/18/3708",
+    "notes": "Mamba for spectrum *prediction* (claims to be the first). Comp. 5"
+  },
+  {
+    "id": 63,
+    "title": "Mamba for Wireless Communications and Networking: Principles and Opportunities",
+    "authors": "–",
+    "year": "2025",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2508.00403",
+    "notes": "Survey. Comp. 5"
+  },
+  {
+    "id": 64,
+    "title": "Open-Set Radar Emitter Recognition via Deep Metric Autoencoder",
+    "authors": "C. Yang et al.",
+    "year": "2024",
+    "venue": "IEEE IoT-J",
+    "citations": 31,
+    "url": "https://consensus.app/papers/details/w:281ecc51-111f-4a33-b47b-217baa72b5ce/?utm_source=claude_desktop",
+    "notes": "Metric-learning open-set emitter recognition. Comp. 5, DL/RL-8"
+  },
+  {
+    "id": 65,
+    "title": "Recognition of Unknown Radar Emitters With Machine Learning",
+    "authors": "S. Apfeld et al.",
+    "year": "2021",
+    "venue": "IEEE TAES",
+    "citations": 34,
+    "url": "https://consensus.app/papers/details/w:e00b9700-a83f-4d23-8b7f-4a70f93d45a5/?utm_source=claude_desktop",
+    "notes": "Markov-chain vs LSTM unknown-emitter detection on emission sequences; very close to the H_0 vs learned-OOD question. DL/RL-8"
+  },
+  {
+    "id": 66,
+    "title": "Boundary-Aware Learning for Robust AMR (distance-based rejection)",
+    "authors": "Y. Li et al.",
+    "year": "2025",
+    "venue": "IET RSN",
+    "citations": 0,
+    "url": "https://consensus.app/papers/details/w:64505d83-c0a7-40c0-a048-c7d87019170e/?utm_source=claude_desktop",
+    "notes": "Embedding-distance rejection of unseen classes. DL/RL-8"
+  },
+  {
+    "id": 67,
+    "title": "(How) Can Transformers Predict Pseudo-Random Numbers?",
+    "authors": "T. Tao, D. Doshi, D. S. Kalra, T. He, M. Barkeshli",
+    "year": "2025",
+    "venue": "ICML",
+    "citations": null,
+    "url": "https://proceedings.mlr.press/v267/tao25a.html",
+    "notes": "**Pre-empts \"zero-shot\" neural PRNG/hop prediction.** In-context LCG prediction with unseen (a, c, m). Comp. 5, DL/RL-1"
+  },
+  {
+    "id": 68,
+    "title": "Learning Pseudorandom Numbers with Transformers: PCGs, Curricula, Interpretability",
+    "authors": "T. Tao, M. Barkeshli",
+    "year": "2026",
+    "venue": "ICLR",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2510.26792",
+    "notes": "Context length ∝ √m scaling law. DL/RL-1"
+  },
+  {
+    "id": 69,
+    "title": "LSTM-based Frequency Hopping Sequence Prediction",
+    "authors": "Li et al.",
+    "year": "2020",
+    "venue": "WCSP",
+    "citations": null,
+    "url": "https://ieeexplore.ieee.org/document/9299717",
+    "notes": "Neural FH prediction. DL/RL-1"
+  },
+  {
+    "id": 70,
+    "title": "Deep-Learning-Based Recovery of Frequency-Hopping Sequences for Anti-Jamming",
+    "authors": "Zhu et al.",
+    "year": "2023",
+    "venue": "Electronics",
+    "citations": null,
+    "url": "https://mdpi.com/2079-9292/12/3/496",
+    "notes": "CNN-GRU + transfer learning to new hoppers. DL/RL-1"
+  },
+  {
+    "id": 71,
+    "title": "TCN-GRU frequency hopping prediction",
+    "authors": "–",
+    "year": "2024",
+    "venue": "IEICE Trans. Fund.",
+    "citations": null,
+    "url": "https://www.jstage.jst.go.jp/article/transfun/E107.A/9/E107.A_2023EAL2095/_article/-char/en",
+    "notes": "Neural FH prediction. DL/RL-1"
+  },
+  {
+    "id": 72,
+    "title": "Predicting Jamming Systems Frequency Hopping Sequences Using ANNs",
+    "authors": "Strickland et al.",
+    "year": "2023",
+    "venue": "SoutheastCon",
+    "citations": null,
+    "url": "https://scholars.georgiasouthern.edu/en/publications/predicting-jamming-systems-frequency-hopping-sequences-using-arti/",
+    "notes": "Neural LFSR hop prediction + out-of-library decision. DL/RL-1"
+  },
+  {
+    "id": 73,
+    "title": "RFRL Gym: A RL Testbed for Cognitive Radio Applications",
+    "authors": "D. Rosen et al.",
+    "year": "2023",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2401.05406",
+    "notes": "**Gym-subclass RF env with jamming scenarios; the direct precedent for #7**"
+  },
+  {
+    "id": 74,
+    "title": "A Multi-Agent RL Testbed for Cognitive Radio Applications",
+    "authors": "–",
+    "year": "2025",
+    "venue": "IEEE CCNC",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2410.21521",
+    "notes": "Multi-agent RFRL Gym (RLlib). Comp. 7"
+  },
+  {
+    "id": 75,
+    "title": "Learning to Optimize: Training DNNs for Interference Management (arXiv title: \"...for Wireless Resource Management\")",
+    "authors": "H. Sun et al.",
+    "year": "2018",
+    "venue": "IEEE TSP",
+    "citations": null,
+    "url": "https://arxiv.org/abs/1705.09412",
+    "notes": "**Seminal** learned allocator. Comp. 6"
+  },
+  {
+    "id": 76,
+    "title": "Generalization of DRL for Jammer-Resilient Frequency and Power Allocation",
+    "authors": "S. Kafle et al.",
+    "year": "2023",
+    "venue": "arXiv",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2302.02250",
+    "notes": "Joint freq/power allocation under jamming. Comp. 6, 9"
+  },
+  {
+    "id": 77,
+    "title": "Towards Safe RL via Constraining Conditional Value-at-Risk (CVaR-PPO)",
+    "authors": "C. Ying et al.",
+    "year": "2022",
+    "venue": "IJCAI",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2206.04436",
+    "notes": "CVaR-PPO. Comp. 9"
+  },
+  {
+    "id": 78,
+    "title": "Tracking the Best Expert (Fixed-Share)",
+    "authors": "M. Herbster, M. Warmuth",
+    "year": "1998",
+    "venue": "Machine Learning",
+    "citations": null,
+    "url": "https://mlanthology.org/mlj/1998/herbster1998mlj-tracking",
+    "notes": "**Seminal.** The regret bound of #10. [link](https://mlanthology.org/mlj/1998/herbster1998mlj-tracking)"
+  },
+  {
+    "id": 79,
+    "title": "TD-MPC2: Scalable, Robust World Models for Continuous Control",
+    "authors": "N. Hansen, H. Su, X. Wang",
+    "year": "2024",
+    "venue": "ICLR",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2310.16828",
+    "notes": "Comp. 11"
+  },
+  {
+    "id": 80,
+    "title": "Transformers are SSMs (Mamba-2)",
+    "authors": "T. Dao, A. Gu",
+    "year": "2024",
+    "venue": "ICML",
+    "citations": null,
+    "url": "https://arxiv.org/abs/2405.21060",
+    "notes": "Comp. 5"
+  },
+  {
+    "id": 81,
+    "title": "Defeating Super-Reactive Jammers With Deception Strategy",
+    "authors": "N. V. Huynh et al.",
+    "year": "2022",
+    "venue": "IEEE TWC",
+    "citations": 31,
+    "url": "https://consensus.app/papers/details/w:7e700866-f070-4f76-b356-4f78e54a0840/?utm_source=claude_desktop",
+    "notes": "Deception vs reactive jammers. Comp. 8"
+  },
+  {
+    "id": 82,
+    "title": "Back-to-Back Coordination Learning for Deceiving Reactive Jammers",
+    "authors": "Y. Du et al.",
+    "year": "2024",
+    "venue": "IET Comms",
+    "citations": 1,
+    "url": "https://consensus.app/papers/details/w:9aea5de5-78c1-4170-989b-3ea0a5808e69/?utm_source=claude_desktop",
+    "notes": "Decoy-channel trapping. Comp. 8"
+  }
+]

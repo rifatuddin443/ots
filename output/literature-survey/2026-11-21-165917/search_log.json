@@ -1,0 +1,46 @@
+{
+  "generated_utc": "2026-11-21T16:59:17Z",
+  "topic": "Novelty check of 19 planned OTS/FH-EW components (Rev-3 list + DL/RL list)",
+  "note": "The skill's paper_search.py (arXiv, Semantic Scholar, DBLP) and bibtex_utils.py (+Crossref) were blocked by the environment's egress proxy (HTTP 403, host not allowed). Searches were run instead through Consensus (indexes Semantic Scholar + OpenAlex) and web search.",
+  "blocked_attempts": {
+    "tool": "paper_search.py --sources arxiv,s2,dblp --date-start 2014-01 --max-results 15",
+    "queries_attempted": 9,
+    "queries_planned": 33,
+    "results": 0,
+    "error": "ProxyError 403: export.arxiv.org, api.semanticscholar.org, dblp.org not allowed; api.crossref.org also refused"
+  },
+  "consensus_searches": [
+    {"query": "policy space response oracles or double oracle for anti-jamming or radar jamming game exploitability", "page_size": 20, "results": 20, "components": ["3", "DL/RL-7"]},
+    {"query": "online conformal prediction for wireless communication and spectrum under distribution shift", "page_size": 20, "results": 20, "components": ["2"]},
+    {"query": "active probing to detect whether a jammer or opponent is reactive or adaptive in wireless networks", "page_size": 20, "results": 20, "components": ["1", "DL/RL-3"]},
+    {"query": "Nash equilibrium exploitability deep reinforcement learning anti-jamming communication game between user and intelligent jammer", "page_size": 20, "results": 20, "components": ["3", "9", "DL/RL-2", "DL/RL-4"]},
+    {"query": "graph neural network radar pulse deinterleaving or emitter sorting and multi-emitter tracking", "page_size": 20, "results": 20, "components": ["4", "DL/RL-6"]},
+    {"query": "open-set recognition of radio emitters using deep metric learning embedding distance out-of-distribution detection", "page_size": 15, "results": 15, "components": ["5", "DL/RL-8"]},
+    {"query": "conformal prediction sets for automatic modulation classification, radar, or electronic warfare signal recognition", "page_size": 15, "results": 15, "components": ["2"]},
+    {"query": "active sequential hypothesis testing with costly probing actions to identify an adversary's type or strategy", "page_size": 15, "results": 15, "components": ["1"]},
+    {"query": "identifying cognitive radar via revealed preferences and adversarial probing", "page_size": 15, "results": 0, "error": "rate limited; covered by web search instead", "components": ["1"]}
+  ],
+  "web_searches": [
+    {"query": "PSRO policy space response oracles anti-jamming communication frequency hopping exploitability", "mode": "standard", "finding": "no PSRO x anti-jamming/FH paper"},
+    {"query": "Krishnamurthy identifying cognitive radars revealed preferences probing adversary", "mode": "standard", "finding": "arXiv 1912.00331 (IEEE TSP 2020), arXiv 2008.01559"},
+    {"query": "How can a cognitive radar mask its cognition", "mode": "standard", "finding": "arXiv 2110.08608, 2210.11444"},
+    {"query": "RFRL Gym reinforcement learning testbed cognitive radio jamming gymnasium environment", "mode": "standard", "finding": "arXiv 2401.05406, 2410.21521"},
+    {"query": "online conformal prediction wireless Simeone adaptive conformal inference localized risk control", "mode": "standard", "finding": "L-ARC (NeurIPS 2024), IM-OCP, wireless CP survey 2212.07775"},
+    {"query": "graph neural network frequency hopping signal sorting network station separation", "mode": "standard", "finding": "no GNN FH network-station sorter; radar GCN sorters; FH NN/clustering sorters"},
+    {"query": "Mamba state space model automatic modulation classification radio frequency signal 2024 2025", "mode": "standard", "finding": "MAMCA 2024, ConvMamba (Mamba2) 2025, AWMN 2025, TCN-Mamba 2025"},
+    {"query": "transformer frequency hopping sequence prediction deep learning next frequency", "mode": "standard", "finding": "LSTM, TCN-GRU, CNN-GRU, ANN (Strickland); no transformer next-hop paper"},
+    {"query": "arxiv 2509.25722 frequency hopping", "mode": "standard", "finding": "unresolved; not used"},
+    {"query": "conformal prediction jamming detection OR spectrum prediction OR frequency hopping prediction sets coverage", "mode": "standard", "finding": "no CP x FH/jamming paper"},
+    {"query": "double oracle OR PSRO frequency hopping jammer game learning population exploitability 2024 2025", "mode": "extended", "finding": "none in FH/EW"},
+    {"query": "gymnasium environment anti-jamming frequency hopping reinforcement learning open source jammer environment pip", "mode": "standard", "finding": "no Gymnasium FH anti-jamming package found"},
+    {"query": "Can Transformers Learn pseudo-random number generators ICML 2025 Tao Doshi Kalra LCG in-context", "mode": "standard", "finding": "Tao et al. ICML 2025; Tao & Barkeshli ICLR 2026"},
+    {"query": "active probing cognitive jammer radar behavior identification information gain electronic warfare probing adversary learning 2023 2024", "mode": "extended", "finding": "Wang et al. 2025 IET RSN active induction"},
+    {"query": "Jamming Behaviour Inference and Active Induction radar intelligent game anti-jamming IET 2025 abstract", "mode": "standard", "finding": "abstract confirmed"},
+    {"query": "electronic warfare reinforcement learning gym environment open source radar jamming simulator gym OR gymnasium OR PettingZoo", "mode": "standard", "finding": "RFRL Gym only RF gym; air-combat gyms"},
+    {"query": "Learning an Opponent-aware Anti-jamming Strategy via Online Convex Optimization arXiv 2604.11016", "mode": "standard", "finding": "Liu, Pu, Li, Luo 2026"},
+    {"query": "deep reinforcement learning jammer PPO multi-tone power allocation against frequency hopping intelligent jamming end-to-end", "mode": "standard", "finding": "no PPO multi-tone jammer paper; DRL anti-jamming allocation papers"},
+    {"query": "deep neural network learned approximation jamming power allocation optimization learning to optimize jammer resource allocation MILP comparison", "mode": "standard", "finding": "Sun et al. 2018 L2O; no jamming-specific MILP+DNN paper"},
+    {"query": "PSRO OR double oracle radar anti-jamming game exploitability frequency agile radar jammer 2023 2024 2025", "mode": "extended", "finding": "CFR FA-radar paper uses exploitability; no PSRO/DO radar paper"},
+    {"query": "Mamba state space model spectrum prediction OR frequency hopping prediction OR spectrum occupancy forecasting wireless", "mode": "standard", "finding": "Mamba spectrum prediction (Electronics 2025), CPMamba, MambaCSP; no FH"}
+  ]
+}

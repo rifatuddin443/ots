@@ -28,14 +28,55 @@ only :class:`~fhew.sensor.Observation` objects and its own recce config.
 
 from fhew.channels import ChannelSet
 from fhew.sensor import Detection, Observation, SensorModel
+from fhew.predict import ChannelPredictor, PredictionScore, predict_over_episode
 
 __all__ = [
     "ChannelSet",
     "SensorModel",
     "Observation",
     "Detection",
+    "ChannelPredictor",
+    "PredictionScore",
+    "predict_over_episode",
+    # Revision 3: confidence-adaptive mixture, regime monitor, allocation.
+    "FixedShareMixture",
+    "RegimeController",
+    "EffectModel",
+    "AllocationController",
+    # Revision 4: closed-loop adversary -- jammer evasion and counter-ID deception.
+    "AdaptiveEvasionGenerator",
+    "JammingFeedback",
+    "EvasionConfig",
+    "DeceptionEmitter",
+    "DeceptionConfig",
+    "OTSJammer",
+    "run_duel",
     "__version__",
 ]
+
+
+def __getattr__(name):
+    # Lazy re-exports so importing fhew stays light (scipy etc. load on demand).
+    if name in ("FixedShareMixture", "HypothesisExpert", "build_default_mixture"):
+        import fhew.mixture as m
+        return getattr(m, name)
+    if name in ("RegimeController", "make_detector", "recovery_time"):
+        import fhew.regime as r
+        return getattr(r, name)
+    if name in ("EffectModel", "AllocationController", "CDTController",
+                "greedy_knapsack", "tones_from_confidence", "predictability"):
+        import fhew.allocator as a
+        return getattr(a, name)
+    if name in ("AdaptiveEvasionGenerator", "JammingFeedback", "EvasionConfig"):
+        import fhew.evasion as e
+        return getattr(e, name)
+    if name in ("DeceptionEmitter", "DeceptionConfig", "make_deception_episode"):
+        import fhew.deception as d
+        return getattr(d, name)
+    if name in ("OTSJammer", "run_duel", "DuelResult"):
+        import fhew.duel as du
+        return getattr(du, name)
+    raise AttributeError(f"module 'fhew' has no attribute {name!r}")
 
 __version__ = "0.1.0"
 

@@ -38,12 +38,25 @@ class Expert(abc.ABC):
     def reset(self) -> None:
         """Return to the pre-engagement state."""
 
+    def forget(self, retain: float = 0.0) -> None:
+        """Exponentially forget learned context after a regime switch.
+
+        ``retain`` in ``[0, 1]`` is the fraction of accumulated evidence kept
+        (0 = flush to the pre-engagement prior, 1 = no forgetting). Stateless
+        experts need do nothing; online predictors shrink their count tables and
+        windowed context toward the prior (paper Section 6.4). This is the hook
+        the regime monitor calls so a switch flushes the *context model*, not
+        only the mixture weights.
+        """
+        return None
+
 # ---- merged from fhew/experts/hypothesis.py ----
 import abc
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.special import logsumexp
+from scipy.special import log_softmax, logsumexp
 
 from fhew.channels import ChannelSet
 from fhew.generators import make_generator
@@ -53,6 +66,12 @@ from fhew.likelihood import (
     ChannelHMMFilter,
     DeterministicTrajectoryFilter,
     StepResult,
+)
+from fhew.recovery import (
+    bits_to_channels,
+    channels_to_bits,
+    recover_and_predict,
+    run_lfsr_from_coeffs,
 )
 
 
@@ -72,6 +91,16 @@ class Hypothesis(abc.ABC):
     @abc.abstractmethod
     def reset(self) -> None:
         ...
+
+    def forget(self, retain: float = 0.0) -> None:
+        """Exponentially forget learned context (paper Section 6.4).
+
+        Default no-op for stateless / enumerated hypotheses (their candidate
+        posterior is already recovered by Fixed-Share on the mixture side).
+        Online predictors override this to shrink their context toward the
+        pre-engagement prior; see :meth:`Expert.forget`.
+        """
+        return None
 
     @property
     def n_particles(self) -> int:  # pragma: no cover - overridden
@@ -112,6 +141,10 @@ class DeterministicHypothesis(Hypothesis):
     def candidate_posterior(self) -> np.ndarray:
         return np.exp(self._filter.log_w)
 
+    def map_trajectory(self) -> np.ndarray:
+        """Channel trajectory of the most probable candidate."""
+        return self._filter.traj[self.map_candidate()]
+
 
 class MarkovHypothesis(Hypothesis):
     """First-order Markov hypothesis with an online-fitted transition matrix.
@@ -131,6 +164,14 @@ class MarkovHypothesis(Hypothesis):
 
     def reset(self) -> None:
         self.counts = np.full((self.M, self.M), self.alpha, dtype=np.float64)
+        self.prior = self.channels.uniform()
+        self._last_clean = None
+        self._last_predict = self.channels.uniform()
+
+    def forget(self, retain: float = 0.0) -> None:
+        retain = float(np.clip(retain, 0.0, 1.0))
+        # shrink the fitted transition evidence back toward the Laplace prior
+        self.counts = self.alpha + retain * (self.counts - self.alpha)
         self.prior = self.channels.uniform()
         self._last_clean = None
         self._last_predict = self.channels.uniform()
@@ -172,6 +213,1315 @@ class MarkovHypothesis(Hypothesis):
     @property
     def n_particles(self) -> int:
         return self.M
+
+
+# ======================================================================
+# Additional experts completing the thesis bank (Section 5 expert table).
+# Each is self-contained and plugs into the same forward-filter interface;
+# the registry/dispatch at the bottom wires them into build_hypothesis.
+# ======================================================================
+
+
+class BarrageHypothesis(Hypothesis):
+    """Prior-weighted barrage floor (the zero-hop expert, paper Section 5).
+
+    Assumes no structure: every slot it predicts the reconnaissance-weighted
+    barrage distribution over the effective channel set. It is the floor the
+    system falls back to when nothing is predictable; as an explicit expert it
+    lets the bank report "spread over the channel plan" as an outcome.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, floor: str = "barrage"):
+        self.label = label
+        self.channels = channels
+        self._floor = channels.barrage_floor() if floor == "barrage" else channels.uniform()
+        self.reset()
+
+    def reset(self) -> None:
+        self._last_predict = self._floor.copy()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        m = float(np.max(log_emission))
+        e = np.exp(log_emission - m)
+        tot = float((self._floor * e).sum())
+        loglik = m + float(np.log(tot)) if tot > 0 else m + float(np.log(np.finfo(float).tiny))
+        return StepResult(loglik=loglik, predict_next=self._floor.copy())
+
+    def predict_next(self) -> np.ndarray:
+        return self._floor.copy()
+
+    @property
+    def n_particles(self) -> int:
+        return self.channels.size
+
+
+class _PredictorHypothesis(Hypothesis):
+    """Base for online predictor experts that learn from the clean hop stream.
+
+    Shares the prequential pattern: ``step`` scores the current slot with a
+    one-step-ahead predictive formed from *earlier* clean channels, then
+    ``observe_clean`` ingests the slot's clean channel and refreshes the
+    prediction for the next slot. Gap-robust because it reads only clean
+    single-detection slots. Subclasses implement the model hooks.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet):
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self.reset()
+
+    def reset(self) -> None:
+        self._reset_model()
+        self.prior = self.channels.uniform()
+        self._last_predict = self.channels.uniform()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        m = float(np.max(log_emission))
+        e = np.exp(log_emission - m)
+        tot = float((self.prior * e).sum())
+        loglik = m + float(np.log(tot)) if tot > 0 else m + float(np.log(np.finfo(float).tiny))
+        self._last_predict = self.prior.copy()
+        return StepResult(loglik=loglik, predict_next=self.prior.copy())
+
+    def observe_clean(self, channel: int | None) -> None:
+        if channel is not None:
+            self._ingest(int(channel))
+        # self.prior now holds P(s_{t+1} | clean_{1:t}); surface it as the
+        # next-hop (step() could only offer the current-slot prediction, since it
+        # runs before this slot's clean channel is known).
+        self.prior = self._predict_next_dist()
+        self._last_predict = self.prior.copy()
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    def forget(self, retain: float = 0.0) -> None:
+        """Flush/window the learned context after a regime switch.
+
+        Delegates the model-specific shrink to :meth:`_forget_model`, then
+        rolls the predictive back to the prior. ``retain=0`` is a hard flush
+        (the context model's stale patterns are the gap flagged in Section 6.4);
+        ``retain`` in ``(0,1)`` is exponential forgetting.
+        """
+        retain = float(np.clip(retain, 0.0, 1.0))
+        self._forget_model(retain)
+        self.prior = self.channels.uniform()
+        self._last_predict = self.channels.uniform()
+
+    @property
+    def n_particles(self) -> int:
+        return self.M
+
+    # ---- subclass hooks ----
+    def _reset_model(self) -> None:  # pragma: no cover - overridden
+        ...
+
+    def _forget_model(self, retain: float) -> None:
+        """Shrink learned state toward the prior. Default: a hard reset when
+        flushing, otherwise leave the model (subclasses do proper decay)."""
+        if retain <= 0.0:
+            self._reset_model()
+
+    def _ingest(self, channel: int) -> None:  # pragma: no cover - overridden
+        ...
+
+    def _predict_next_dist(self) -> np.ndarray:  # pragma: no cover - overridden
+        return self.channels.uniform()
+
+
+class ContextMixingHypothesis(_PredictorHypothesis):
+    """Zero-shot, gap-robust in-context predictor (variable-order Markov mixture).
+
+    A training-free universal predictor (PPM / context-mixing style): count
+    models of orders ``0..max_order`` each predict the next channel from their
+    context, and the mixture weights them by recent predictive log-loss
+    (exponential weights). It adapts in-context across the whole adversary
+    library with no per-sequence training, standing in for the journal's
+    zero-shot neural expert without a deep-learning dependency. This is the
+    expert that lets the system **predict a generator it has no dedicated expert
+    for**: a variable-order rule (e.g. ``c_t = c_{t-1} + c_{t-2}``) is recovered
+    in-context even though no bank hypothesis targets it.
+
+    **Gap-robustness.** A context is only ever formed from a *contiguous run of
+    clean single-detection slots* ending at the slot before the one being
+    predicted. A missed hop or a false-alarm slot (which cannot be trusted as a
+    channel) breaks the run, so the predictor never learns or predicts from a
+    context that straddles a gap -- it falls back to lower orders until a clean
+    run rebuilds. This keeps the order-``k`` tables uncorrupted under a lossy
+    sensor, which is what makes it usable for exact deterministic rules through
+    missed detections.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, max_order: int = 3,
+                 eta: float = 0.5, laplace: float = 0.5):
+        self.max_order = int(max_order)
+        self.eta = float(eta)
+        self.laplace = float(laplace)
+        super().__init__(label, channels)
+
+    def _reset_model(self) -> None:
+        K = self.max_order
+        self.weights = np.full(K + 1, 1.0 / (K + 1))
+        self.tables = [dict() for _ in range(K + 1)]
+        # the current contiguous run of clean channels (most recent last); a gap
+        # or false-alarm slot clears it so no context ever straddles a gap.
+        self.run: list[int] = []
+
+    def _ctx(self, order: int) -> tuple | None:
+        """Context for ``order`` from the contiguous clean run, or None if short."""
+        if order == 0:
+            return ()
+        if len(self.run) >= order:
+            return tuple(self.run[-order:])
+        return None
+
+    def _order_pred(self, order: int) -> np.ndarray:
+        key = self._ctx(order)
+        counts = self.tables[order].get(key) if key is not None else None
+        if counts is None:
+            return self.channels.uniform()
+        sm = counts + self.laplace
+        return sm / sm.sum()
+
+    def observe_clean(self, channel: int | None) -> None:
+        if channel is None:
+            # a missed or false-alarm slot: the next channel cannot be predicted
+            # from a contiguous context, so break the run.
+            self.run = []
+        else:
+            self._ingest(int(channel))
+            self.run.append(int(channel))
+            if len(self.run) > self.max_order:
+                self.run.pop(0)
+        self.prior = self._predict_next_dist()
+        self._last_predict = self.prior.copy()
+
+    def _ingest(self, channel: int) -> None:
+        # `self.run` holds the contiguous clean channels immediately *before* this
+        # slot, so every (context -> channel) pair recorded here is genuine.
+        preds = [self._order_pred(o) for o in range(self.max_order + 1)]
+        losses = np.array([-math.log(max(float(p[channel]), 1e-12)) for p in preds])
+        self.weights = self.weights * np.exp(-self.eta * losses)
+        self.weights /= self.weights.sum()
+        for o in range(self.max_order + 1):
+            key = self._ctx(o)
+            if key is None:
+                continue
+            tab = self.tables[o]
+            if key not in tab:
+                tab[key] = np.zeros(self.M)
+            tab[key][channel] += 1.0
+
+    def _predict_next_dist(self) -> np.ndarray:
+        mix = np.zeros(self.M)
+        for o in range(self.max_order + 1):
+            mix += self.weights[o] * self._order_pred(o)
+        s = mix.sum()
+        return mix / s if s > 0 else self.channels.uniform()
+
+    def _forget_model(self, retain: float) -> None:
+        # Exponential forgetting of the context tables + a context-window flush.
+        # This is the specific fix for Section 6.4: the universal predictor's
+        # tables are full of the *old* generator's patterns right after a switch,
+        # so they must be shrunk (not just the mixture weights reset) or the
+        # predictor keeps mispredicting until they flush out on their own.
+        if retain <= 0.0:
+            self._reset_model()
+            return
+        for tab in self.tables:
+            for key in list(tab.keys()):
+                tab[key] *= retain
+        K = self.max_order
+        self.weights = np.full(K + 1, 1.0 / (K + 1))
+        self.run = []                    # window: drop the stale contiguous context
+
+    def map_order(self) -> int:
+        return int(np.argmax(self.weights))
+
+
+class NeuralPredictorHypothesis(_PredictorHypothesis):
+    """Pretrained zero-shot neural next-hop expert (GRU / Transformer / Mamba-2).
+
+    The trained counterpart of :class:`ContextMixingHypothesis`: a small sequence
+    network (:mod:`fhew.neural`) pretrained once across the adversary library, with
+    the sensor's ``P_d`` / ``P_fa`` randomised during pretraining so the same weights
+    serve every operating point. It enters the Fixed-Share mixture through the
+    ordinary hypothesis interface -- the mixture is untouched -- so adding it can
+    cost at most the mixture's ``log N`` regret over the best expert, and it earns
+    weight only on the slots where it actually predicts better.
+
+    Unlike the counting experts it reads the **whole** lossy observation, not the
+    clean-channel subsequence: ``step`` recovers the slot's detection mask from the
+    reduced emission vector (exact: the sensor-aware emission is two-valued) and the
+    network's carried state advances once per slot in :meth:`observe_clean`. It is
+    information-parity safe for the same reason every expert is -- it consumes only
+    the emission the bank already computes; the true channel and the generator label
+    were pretraining targets and are never seen at run time.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, *, net=None,
+                 arch: str = "mamba2", floor: float = 0.01, pretrain: dict | None = None):
+        if net is None:
+            from fhew.neural import pretrained
+            net = pretrained(arch, channels.size, **dict(pretrain or {}))
+        if net.M != channels.size:
+            raise ValueError(f"network was built for M={net.M}, channel set has "
+                             f"{channels.size}")
+        self.net = net
+        self.floor = float(floor)
+        super().__init__(label, channels)
+
+    def _reset_model(self) -> None:
+        self.state = self.net.init_state()
+        self._feat = None
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        from fhew.neural import mask_from_log_emission, slot_features
+        self._feat = slot_features(mask_from_log_emission(log_emission))
+        return super().step(log_emission)
+
+    def observe_clean(self, channel: int | None) -> None:
+        # The channel argument is ignored: the network already read this slot's
+        # full detection mask in step(). This hook is just "the slot has ended".
+        if self._feat is not None:
+            self.state, logits = self.net.step(self.state, self._feat)
+            self._feat = None
+            z = logits - logits.max()
+            p = np.exp(z)
+            p /= p.sum()
+            p = (1.0 - self.floor) * p + self.floor * self.channels.uniform()
+            self.prior = p
+            self._last_predict = p.copy()
+
+    def _forget_model(self, retain: float) -> None:
+        self.state = (self.net.scale_state(self.state, retain)
+                      if retain > 0.0 else self.net.init_state())
+        if self.state is None:
+            self.state = self.net.init_state()
+        self._feat = None
+
+
+class PhaseSpacePredictorHypothesis(_PredictorHypothesis):
+    """Short-horizon forecaster for unknown chaotic dynamics (paper Section 5).
+
+    Takens-style delay embedding + nearest-neighbour prediction: it embeds the
+    clean channel stream into ``dim``-dimensional delay vectors, finds the
+    ``k`` past states nearest the current one, and predicts their successors. It
+    needs no knowledge of the map family; it fails (error reaches uniform) when
+    the dynamics are not low-dimensional.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, dim: int = 3, k: int = 8):
+        self.dim = int(dim)
+        self.k = int(k)
+        super().__init__(label, channels)
+
+    def _reset_model(self) -> None:
+        self.hist: list[int] = []
+
+    def _forget_model(self, retain: float) -> None:
+        # Window the delay-embedding history: keep only the most recent fraction
+        # so neighbours come from the new regime's trajectory, not the old one.
+        if retain <= 0.0:
+            self.hist = []
+        else:
+            keep = int(round(retain * len(self.hist)))
+            self.hist = self.hist[-keep:] if keep > 0 else []
+
+    def _ingest(self, channel: int) -> None:
+        self.hist.append(channel)
+
+    def _predict_next_dist(self) -> np.ndarray:
+        h = self.hist
+        n = len(h)
+        d = self.dim
+        if n < d + 1:
+            return self.channels.uniform()
+        query = np.asarray(h[-d:], dtype=np.float64)
+        past = np.asarray(h, dtype=np.float64)
+        # delay vectors end at indices i in [d-1, n-2]; successor is h[i+1]
+        idx = np.arange(d - 1, n - 1)
+        vecs = np.stack([past[i - d + 1:i + 1] for i in idx])
+        dists = np.sum((vecs - query) ** 2, axis=1)
+        order = np.argsort(dists)[: self.k]
+        counts = np.full(self.M, 0.1)
+        for j in order:
+            counts[h[idx[j] + 1]] += 1.0
+        return counts / counts.sum()
+
+
+class BehaviourHypothesis(_PredictorHypothesis):
+    """Reduced reactive-behaviour predictor (stand-in for the journal TD-MPC2).
+
+    A recency-weighted first-order model: transition counts decay each step, so
+    the prediction tracks a drifting or reactive policy rather than a stationary
+    one. In the passive conference setting there are no own-actions to condition
+    on, so this is intentionally a reduced stand-in for the journal's model-based
+    behaviour expert; it degrades to uniform as a policy adapts away from its
+    recent statistics.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, decay: float = 0.9,
+                 laplace: float = 0.2):
+        self.decay = float(decay)
+        self.laplace = float(laplace)
+        super().__init__(label, channels)
+
+    def _reset_model(self) -> None:
+        self.counts = np.full((self.M, self.M), self.laplace)
+        self.last = None
+
+    def _forget_model(self, retain: float) -> None:
+        if retain <= 0.0:
+            self._reset_model()
+        else:
+            self.counts = self.laplace + retain * (self.counts - self.laplace)
+            self.last = None
+
+    def _ingest(self, channel: int) -> None:
+        if self.last is not None:
+            self.counts *= self.decay
+            self.counts[self.last, channel] += 1.0
+        self.last = channel
+
+    def _predict_next_dist(self) -> np.ndarray:
+        if self.last is None:
+            return self.channels.uniform()
+        row = self.counts[self.last]
+        return row / row.sum()
+
+
+class RecurrenceHypothesis(Hypothesis):
+    """Zero-shot learner of modular linear recurrences (a universal predictor).
+
+    Tests every rule ``c_t = a1 c_{t-1} + a2 c_{t-2} + b (mod M)`` at once, with
+    no knowledge of any particular generator: it covers additive lagged
+    generators, full-state LCGs and any other affine order-<=2 recurrence over
+    the channel set. Each rule carries its own belief of the last two channels:
+    a clean (single-detection) slot re-syncs it, any other slot advances it on
+    the rule's own prediction, so missed hops are bridged and a ghost corrupts
+    at most a couple of slots before the next clean ones heal it. Rules are
+    scored through the sensor-aware emission like the enumeration experts. The
+    context-mixing learner must have seen a context before it can predict; this
+    one pins such a rule down in a handful of hops.
+
+    For ``M > 32`` the multipliers are restricted to small magnitudes
+    (``|a| <= 8``) to keep the candidate set tractable.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet):
+        self.label = label
+        self.channels = channels
+        self.M = M = channels.size
+        vals = np.arange(M) if M <= 32 else np.array(sorted(set(range(9)) | {M - k for k in range(1, 9)}))
+        a1, a2, b = np.meshgrid(vals, vals, np.arange(M), indexing="ij")
+        self._a1, self._a2, self._b = a1.ravel(), a2.ravel(), b.ravel()
+        self.K = self._a1.size
+        self.reset()
+
+    def reset(self) -> None:
+        self._p1 = self._p2 = None          # each rule's belief of c_{t-1}, c_{t-2}
+        self._cur = None                    # each rule's prediction for the current slot
+        self._recent: list[int | None] = []
+        self.log_w = np.full(self.K, -np.log(self.K))
+        self._last_predict = self.channels.uniform()
+
+    def forget(self, retain: float = 0.0) -> None:
+        self.reset()
+
+    def _roll(self) -> np.ndarray:
+        return (self._a1 * self._p1 + self._a2 * self._p2 + self._b) % self.M
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        if self._p1 is None:
+            self._cur = None
+            loglik = float(logsumexp(log_emission) - np.log(self.M))
+            return StepResult(loglik=loglik, predict_next=self.channels.uniform())
+        self._cur = self._roll()
+        a = self.log_w + log_emission[self._cur]
+        loglik = float(logsumexp(a))
+        self.log_w = a - loglik
+        return StepResult(loglik=loglik, predict_next=self._last_predict)
+
+    def observe_clean(self, channel: int | None) -> None:
+        if self._p1 is None:
+            # start once two consecutive clean channels give every rule its state
+            self._recent = (self._recent + [channel])[-2:]
+            if len(self._recent) == 2 and None not in self._recent:
+                self._p2 = np.full(self.K, self._recent[0], dtype=np.int64)
+                self._p1 = np.full(self.K, self._recent[1], dtype=np.int64)
+        else:
+            new = np.full(self.K, channel, dtype=np.int64) if channel is not None else self._cur
+            self._p2, self._p1 = self._p1, new
+        if self._p1 is None:
+            self._last_predict = self.channels.uniform()
+        else:
+            dist = np.bincount(self._roll(), weights=np.exp(self.log_w), minlength=self.M) + 1e-9
+            self._last_predict = dist / dist.sum()
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return self.K
+
+
+class MixtureHMMHypothesis(Hypothesis):
+    """A posterior over candidate channel-transition models (used by chaos ID).
+
+    Holds one :class:`ChannelHMMFilter` per candidate transition matrix and a
+    posterior over candidates, updated by each candidate's one-step likelihood.
+    The marginal is the hypothesis likelihood; the winning candidate names the
+    recovered parameter.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, transitions: list,
+                 cand_labels: list | None = None):
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self._T = [np.asarray(T, dtype=np.float64) for T in transitions]
+        if not self._T:
+            raise ValueError(f"MixtureHMMHypothesis '{label}' needs >=1 transition")
+        self.cand_labels = cand_labels
+        self.reset()
+
+    def reset(self) -> None:
+        self._filters = [ChannelHMMFilter(T) for T in self._T]
+        self.log_w = np.full(len(self._T), -np.log(len(self._T)))
+        self._last_predict = self.channels.uniform()
+
+    def forget(self, retain: float = 0.0) -> None:
+        # Flatten the candidate posterior toward uniform and restart the HMM
+        # filters so a post-switch map lands fresh on the new regime.
+        retain = float(np.clip(retain, 0.0, 1.0))
+        for f in self._filters:
+            f.reset()
+        n = len(self._T)
+        self.log_w = retain * self.log_w + (1.0 - retain) * np.full(n, -np.log(n))
+        self.log_w -= logsumexp(self.log_w)
+        self._last_predict = self.channels.uniform()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        lls = np.empty(len(self._filters))
+        preds = np.empty((len(self._filters), self.M))
+        for i, f in enumerate(self._filters):
+            r = f.step(log_emission)
+            lls[i] = r.loglik
+            preds[i] = r.predict_next
+        a = self.log_w + lls
+        mix = float(logsumexp(a))
+        self.log_w = a - mix
+        w = np.exp(self.log_w)
+        predict_next = w @ preds
+        s = predict_next.sum()
+        predict_next = predict_next / s if s > 0 else self.channels.uniform()
+        self._last_predict = predict_next
+        return StepResult(loglik=mix, predict_next=predict_next)
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    def map_candidate(self):
+        i = int(np.argmax(self.log_w))
+        return self.cand_labels[i] if self.cand_labels else i
+
+    @property
+    def n_particles(self) -> int:
+        return len(self._T) * self.M
+
+
+def _induced_transition(family: str, kw: dict, M: int, n_sim: int = 6000,
+                        starts=(0.1, 0.4, 0.7), alpha: float = 1.0) -> np.ndarray:
+    """Estimate the quantised symbolic-dynamics transition matrix of a chaotic map.
+
+    Simulates the map (over several initial conditions) and bins consecutive
+    channels. Deterministic given ``(family, kw, M)``.
+    """
+    counts = np.full((M, M), alpha, dtype=np.float64)
+    for x0 in starts:
+        if family == "henon":
+            g = make_generator(family, M, x0=float(x0) - 0.4, y0=0.0, **kw)
+        else:
+            g = make_generator(family, M, x0=float(x0), **kw)
+        seq = g.sequence(n_sim)
+        flat = np.ravel_multi_index((seq[:-1], seq[1:]), (M, M))
+        np.add.at(counts.reshape(-1), flat, 1.0)
+    return counts / counts.sum(axis=1, keepdims=True)
+
+
+_DEFAULT_CHAOS_GRID = {
+    "logistic": [3.6, 3.7, 3.8, 3.9, 3.95, 4.0],
+    "tent": [1.9, 1.95, 1.99, 2.0],
+    "henon": [(1.4, 0.3), (1.2, 0.3), (1.3, 0.3)],
+}
+
+
+def _build_chaos_id(spec: "HypothesisSpec", channels: ChannelSet) -> MixtureHMMHypothesis:
+    grid = spec.grid or _DEFAULT_CHAOS_GRID
+    n_sim = int(spec.options.get("n_sim", 6000))
+    transitions, labels = [], []
+    for family, params in grid.items():
+        for p in params:
+            if family == "logistic":
+                kw = {"r": float(p)}
+            elif family == "tent":
+                kw = {"mu": float(p)}
+            elif family == "henon":
+                a, b = p if isinstance(p, (list, tuple)) else (1.4, 0.3)
+                kw = {"a": float(a), "b": float(b)}
+            else:
+                continue
+            transitions.append(_induced_transition(family, kw, channels.size, n_sim=n_sim))
+            labels.append((family, p))
+    return MixtureHMMHypothesis(spec.label, channels, transitions, labels)
+
+
+def _longest_clean_run(clean: dict):
+    """Return ``(start_slot, [channels])`` for the longest run of consecutive
+    clean slots, or ``None`` if empty."""
+    if not clean:
+        return None
+    slots = sorted(clean)
+    best_start, best = slots[0], [clean[slots[0]]]
+    cur_start, cur = slots[0], [clean[slots[0]]]
+    for prev, s in zip(slots, slots[1:]):
+        if s == prev + 1:
+            cur.append(clean[s])
+        else:
+            if len(cur) > len(best):
+                best_start, best = cur_start, cur
+            cur_start, cur = s, [clean[s]]
+    if len(cur) > len(best):
+        best_start, best = cur_start, cur
+    return best_start, best
+
+
+class AlgebraicLFSRHypothesis(Hypothesis):
+    """Plain Berlekamp-Massey expert: collapse an LFSR from clean *consecutive*
+    outputs (paper Section 5).
+
+    Unlike the gap-robust state-filtered variant (the enumeration
+    :class:`DeterministicHypothesis`), this needs a run of consecutive clean
+    slots of length about ``2L`` to recover the recurrence; any missed detection
+    inside the run breaks it. Once recovered it rolls the register forward across
+    gaps and predicts deterministically. This realises the brittle "Berlekamp-
+    Massey" row distinct from "State-filtered BM".
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, max_length: int = 9,
+                 min_run: int | None = None):
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self.b = _bits_per_channel(self.M)
+        self.max_length = int(max_length)
+        self.min_run = int(min_run) if min_run else (2 * self.max_length + 4)
+        self.reset()
+
+    def reset(self) -> None:
+        self.t = 0
+        self._clean = {}
+        self._recovered = False
+        self._coeffs = None
+        self._L = None
+        self._s = None
+        self._bits = None
+        self._last_predict = self.channels.uniform()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        if self._recovered:
+            ch = self._channel_at(self.t)                 # current slot: for loglik
+            loglik = float(log_emission[ch])
+            nxt = self._channel_at(self.t + 1)            # next slot: for the predictive
+            pred = np.zeros(self.M)
+            pred[nxt] = 1.0
+        else:
+            pred = self.channels.uniform()
+            m = float(np.max(log_emission))
+            e = np.exp(log_emission - m)
+            loglik = m + float(np.log(float((pred * e).sum())))
+        self._last_predict = pred
+        self.t += 1
+        return StepResult(loglik=loglik, predict_next=pred)
+
+    def observe_clean(self, channel: int | None) -> None:
+        if channel is not None:
+            self._clean[self.t - 1] = int(channel)
+            if not self._recovered:
+                self._try_recover()
+        self._sync_predict()
+
+    def _sync_predict(self) -> None:
+        """Report the predictive the next ``step`` will actually score with.
+
+        Recovery happens inside ``observe_clean``, after this slot's ``step`` already
+        reported a uniform next-hop; without this sync the expert would score the next
+        slot with the recovered point mass while the mixture still read uniform from it
+        -- a one-slot mismatch between the likelihood an expert is weighted by and the
+        prediction it reports (the consistency Theorem 2 in docs/theory.md requires).
+        """
+        if self._recovered:
+            pred = np.zeros(self.M)
+            pred[self._channel_at(self.t)] = 1.0
+            self._last_predict = pred
+        else:
+            self._last_predict = self.channels.uniform()
+
+    def _try_recover(self) -> None:
+        run = _longest_clean_run(self._clean)
+        if run is None or len(run[1]) < self.min_run:
+            return
+        s, chans = run
+        res = recover_and_predict(chans, b=self.b, horizon=1, max_length=self.max_length)
+        if not res.recovered:
+            return
+        self._coeffs = res.coeffs
+        self._L = res.length
+        self._s = s
+        self._bits = list(int(x) for x in channels_to_bits(np.asarray(chans), self.b))
+        self._recovered = True
+
+    def _channel_at(self, slot: int) -> int:
+        need = (slot - self._s + 1) * self.b
+        while len(self._bits) < need:
+            self._bits.append(run_lfsr_from_coeffs(self._bits, self._coeffs, self._L))
+        off = (slot - self._s) * self.b
+        v = 0
+        for k in range(self.b):
+            v = (v << 1) | int(self._bits[off + k])
+        return v
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return 1
+
+
+def recover_lcg_full(outputs, m: int):
+    """Recover ``(a, c)`` of a full-state LCG from consecutive outputs mod ``m``.
+
+    Uses ``a = (x2 - x1)(x1 - x0)^{-1} mod m`` over a usable triple, then
+    verifies against the whole run. Returns ``None`` if no consistent parameters
+    are found (the "lattice reduction finds nothing" failure of Section 5).
+    """
+    xs = [int(v) for v in outputs]
+    n = len(xs)
+    if n < 4:
+        return None
+    for i in range(n - 2):
+        d0 = (xs[i + 1] - xs[i]) % m
+        d1 = (xs[i + 2] - xs[i + 1]) % m
+        if math.gcd(d0, m) != 1:
+            continue
+        a = (d1 * pow(d0, -1, m)) % m
+        c = (xs[i + 1] - a * xs[i]) % m
+        if all((a * xs[j] + c) % m == xs[j + 1] for j in range(n - 1)):
+            return a, c
+    return None
+
+
+class LCGCryptanalysisHypothesis(Hypothesis):
+    """Algebraic LCG cryptanalysis expert (paper Section 5).
+
+    Targets a full-state LCG (``lcg_full``) whose channel is the state itself.
+    From a few consecutive clean outputs it recovers the multiplier and increment
+    algebraically (modulus = M known), then predicts the future deterministically
+    from the last known state -- robust to gaps once recovered. Distinct from the
+    seed-search LCG hypothesis, which attacks the high-bit-truncated generator.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, min_run: int = 6):
+        # min_run >= 6 keeps the chance of a spurious consistent (a,c) on a
+        # non-LCG run negligible (~ M**-(min_run-3)), so this expert almost never
+        # makes a false algebraic claim.
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self.min_run = int(min_run)
+        self.reset()
+
+    def reset(self) -> None:
+        self.t = 0
+        self._clean = {}
+        self._recovered = False
+        self._a = None
+        self._c = None
+        self._last_known_slot = None
+        self._last_known_state = None
+        self._last_predict = self.channels.uniform()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        if self._recovered and self._last_known_slot is not None:
+            state = self._last_known_state
+            for _ in range(self.t - self._last_known_slot):
+                state = (self._a * state + self._c) % self.M   # state at current slot t
+            loglik = float(log_emission[state])
+            nxt = (self._a * state + self._c) % self.M         # state at slot t+1
+            pred = np.zeros(self.M)
+            pred[nxt] = 1.0
+        else:
+            pred = self.channels.uniform()
+            m = float(np.max(log_emission))
+            e = np.exp(log_emission - m)
+            loglik = m + float(np.log(float((pred * e).sum())))
+        self._last_predict = pred
+        self.t += 1
+        return StepResult(loglik=loglik, predict_next=pred)
+
+    def observe_clean(self, channel: int | None) -> None:
+        if channel is None:
+            return
+        slot = self.t - 1
+        self._clean[slot] = int(channel)
+        if not self._recovered:
+            self._last_known_slot = slot
+            self._last_known_state = int(channel)
+            run = _longest_clean_run(self._clean)
+            if run is not None and len(run[1]) >= self.min_run:
+                # Drop leading outputs that do not fit: a run that starts just
+                # before the generator came on air (another emitter's last hop)
+                # must not block recovery for good.
+                for k in range(len(run[1]) - self.min_run + 1):
+                    res = recover_lcg_full(run[1][k:], self.M)
+                    if res is not None:
+                        self._a, self._c = res
+                        self._recovered = True
+                        break
+        elif self._last_known_slot is not None:
+            # Already recovered: only re-anchor when the clean channel agrees with
+            # the recurrence. A lone false-alarm detection would otherwise corrupt
+            # the anchor; keep rolling from the last trusted state instead.
+            predicted = self._last_known_state
+            for _ in range(slot - self._last_known_slot):
+                predicted = (self._a * predicted + self._c) % self.M
+            if int(channel) == predicted:
+                self._last_known_slot = slot
+                self._last_known_state = int(channel)
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return 1
+
+
+# ------------------------------------------------- structured-sequence experts
+#
+# Three experts that close the gaps in the sequence-type coverage table:
+#
+# * RuleSearchHypothesis -- Bayesian program search over a library of rule
+#   families (affine / polynomial / bilinear / quadratic / bitwise recurrences
+#   and lag-P table rules). Covers arithmetic progressions, polynomial
+#   sequences, linear and nonlinear recurrences, periodic lookup tables and the
+#   hybrids built from them, in close to the minimum number of hops.
+# * SeedBeamHypothesis -- a pruned seed search over a *full* keyspace, so a
+#   weak-seed PRNG or a truncated LCG is still cracked when its secret is far
+#   outside the narrow recce range the enumeration experts cover.
+# * AdaptiveBMHypothesis -- Berlekamp-Massey that fires as soon as the clean run
+#   is long enough for the linear complexity it finds, so LFSRs (and any
+#   GF(2)-linear generator) up to length 32 are predicted, not just 5-7.
+
+
+def _coef_set(M: int, full_upto: int) -> np.ndarray:
+    """Every multiplier when ``M`` is small, else a small set of likely ones."""
+    if M <= full_upto:
+        return np.arange(M, dtype=np.int32)
+    return np.unique(np.array([0, 1, 2, 3, M - 1, M - 2, M - 3], dtype=np.int32) % M)
+
+
+def _grid(**axes) -> dict[str, np.ndarray]:
+    """Cartesian product of parameter axes, flattened to aligned 1-D arrays."""
+    names = list(axes)
+    mesh = np.meshgrid(*[np.asarray(axes[n], dtype=np.int32) for n in names], indexing="ij")
+    return {n: m.ravel() for n, m in zip(names, mesh)}
+
+
+def _known(*cs: np.ndarray) -> np.ndarray:
+    # channels are non-negative and "unknown" is -1, so the OR is negative iff
+    # any input is unknown
+    acc = cs[0]
+    for c in cs[1:]:
+        acc = acc | c
+    return acc >= 0
+
+
+@dataclass
+class RuleFamily:
+    """A vectorised family of hop rules ``c_t = f_theta(c_{t-1}, .., c_{t-W})``.
+
+    ``params`` holds aligned 1-D parameter arrays (one entry per rule) and
+    ``fn(get, params, M)`` returns every rule's next channel, or ``-1`` where a
+    channel it reads is still unknown; ``get(j)`` gives ``c_{t-j}`` per rule
+    (``j`` may be an array, for per-rule lags). ``width`` is the deepest lag read.
+    """
+
+    name: str
+    width: int
+    params: dict
+    fn: object
+
+    @property
+    def K(self) -> int:
+        return int(next(iter(self.params.values())).size)
+
+
+def _f_affine1(get, p, M):
+    c1 = get(1)
+    return np.where(c1 >= 0, (p["a"] * c1 + p["b"]) % M, -1)
+
+
+def _f_affine2(get, p, M):
+    c1, c2 = get(1), get(2)
+    return np.where(_known(c1, c2), (p["a1"] * c1 + p["a2"] * c2 + p["b"]) % M, -1)
+
+
+def _f_affine3(get, p, M):
+    c1, c2, c3 = get(1), get(2), get(3)
+    out = (p["a1"] * c1 + p["a2"] * c2 + p["a3"] * c3 + p["b"]) % M
+    return np.where(_known(c1, c2, c3), out, -1)
+
+
+def _f_poly(get, p, M):
+    # c_t = sum_i w_i c_{t-i}: the finite-difference rule of a degree-d polynomial
+    out = np.zeros(p["deg"].size, dtype=np.int32)
+    ok = np.ones(p["deg"].size, dtype=bool)
+    for i in range(1, _POLY_MAX_DEG + 2):
+        w = p[f"w{i}"]
+        ci = get(i)
+        use = w != 0
+        ok &= ~use | (ci >= 0)
+        out = out + w * ci
+    return np.where(ok, out % M, -1)
+
+
+def _f_lag(get, p, M):
+    c = get(p["lag"])
+    return np.where(c >= 0, (p["a"] * c + p["b"]) % M, -1)
+
+
+def _f_quad1(get, p, M):
+    c1 = get(1)
+    return np.where(c1 >= 0, (p["a"] * c1 * c1 + p["b"] * c1 + p["e"]) % M, -1)
+
+
+def _f_bilinear2(get, p, M):
+    c1, c2 = get(1), get(2)
+    out = (p["a"] * c1 * c2 + p["b"] * c1 + p["e"] * c2 + p["d"]) % M
+    return np.where(_known(c1, c2), out, -1)
+
+
+def _f_xor2(get, p, M):
+    c1, c2 = get(1), get(2)
+    return np.where(_known(c1, c2), (c1 ^ c2 ^ p["k"]) % M, -1)
+
+
+def _f_rotxor1(get, p, M):
+    c1 = get(1)
+    nb = M.bit_length() - 1
+    r = p["r"]
+    rot = ((c1 << r) | (c1 >> ((nb - r) % nb))) & (M - 1)
+    return np.where(c1 >= 0, rot ^ p["k"], -1)
+
+
+_POLY_MAX_DEG = 5
+
+
+def default_rule_library(M: int, max_lag: int = 64, heavy: bool = True) -> list[RuleFamily]:
+    """The rule families searched by :class:`RuleSearchHypothesis`.
+
+    Sized for ``M = 16`` at roughly 140k rules; for larger ``M`` the
+    multipliers of the higher-order families shrink to a small likely set so
+    the search stays tractable. ``heavy=False`` drops the two 65k-rule
+    families (order-3 affine, order-2 bilinear) for callers that run many
+    copies at once, such as the switch tracker's segments (~10k rules).
+    """
+    fams = [
+        RuleFamily("affine1", 1, _grid(a=_coef_set(M, 256), b=np.arange(M)), _f_affine1),
+        RuleFamily("affine2", 2, _grid(a1=_coef_set(M, 32), a2=_coef_set(M, 32), b=np.arange(M)),
+                   _f_affine2),
+        RuleFamily("quad1", 1, _grid(a=_coef_set(M, 32), b=_coef_set(M, 32), e=np.arange(M)),
+                   _f_quad1),
+    ]
+    if heavy:
+        fams += [
+            RuleFamily("affine3", 3, _grid(a1=_coef_set(M, 16), a2=_coef_set(M, 16),
+                                           a3=_coef_set(M, 16), b=np.arange(M)), _f_affine3),
+            RuleFamily("bilinear2", 2, _grid(a=_coef_set(M, 16), b=_coef_set(M, 16),
+                                             e=_coef_set(M, 16), d=np.arange(M)), _f_bilinear2),
+        ]
+    fams += [
+        RuleFamily("lag", int(max_lag),
+                   _grid(lag=np.arange(1, int(max_lag) + 1), a=np.ones(1),
+                         b=np.arange(M)), _f_lag),
+    ]
+    # finite-difference rules for polynomials of degree 0.._POLY_MAX_DEG
+    deg = np.arange(_POLY_MAX_DEG + 1)
+    poly = {"deg": deg}
+    for i in range(1, _POLY_MAX_DEG + 2):
+        poly[f"w{i}"] = np.array([((-1) ** (i + 1)) * math.comb(d + 1, i) if i <= d + 1 else 0
+                                  for d in deg], dtype=np.int32)
+    fams.append(RuleFamily("poly", _POLY_MAX_DEG + 1, poly, _f_poly))
+    if M & (M - 1) == 0 and M >= 4:          # bitwise rules need a power-of-two M
+        nb = M.bit_length() - 1
+        fams.append(RuleFamily("xor2", 2, {"k": np.arange(M, dtype=np.int32)}, _f_xor2))
+        fams.append(RuleFamily("rotxor1", 1, _grid(r=np.arange(nb), k=np.arange(M)), _f_rotxor1))
+    return fams
+
+
+class RuleSearchHypothesis(Hypothesis):
+    """Zero-shot Bayesian program search over hop rules (fastest structured lock).
+
+    Every rule of every family in the library (:func:`default_rule_library`) is
+    run in parallel. Each rule keeps its own short history of channels: a clean
+    slot writes the observed channel, any other slot writes the rule's own
+    prediction, so gaps are bridged exactly as in :class:`RecurrenceHypothesis`.
+    A rule that still needs an unseen channel (a lag-32 table rule after 10
+    hops) predicts uniformly instead of guessing, so it loses nothing while it
+    waits. Rules are scored through the sensor-aware emission and weighted by a
+    prior that gives every *family* the same mass (an Occam prior: a family
+    with 16 rules is not drowned by one with 65k), so the posterior is the
+    Bayes-optimal next-hop forecast for the library. That makes it lock in
+    close to the information-theoretic minimum (channels observed before every
+    later prediction is right, perfect sensor): three for an arithmetic
+    progression (two steps tell ``c + d`` apart from ``a c + b``), about
+    ``d + 3`` for a degree-``d`` polynomial, ``P + 1`` for a period-``P``
+    table.
+
+    **Re-sync.** When a clean channel is certain (no false alarms possible) a
+    rule that predicted something else re-syncs its history to it, so after a
+    random jump it predicts the next hop from where the emitter actually is.
+    When false alarms are possible a lone detection may be a ghost, so a rule
+    keeps its own prediction and lets the likelihood judge it, re-syncing only
+    when two clean hops in a row disagree with it.
+
+    **Pruning and restart.** A rule more than ``prune`` nats behind the best is
+    dropped, so after a few clean hops only the handful of consistent rules is
+    still evaluated. When the emitter changes rule (a hybrid or re-keyed hopper)
+    the survivors stop predicting the clean channels; ``restart_after``
+    surprises with no confident hit in between, after the search had locked,
+    re-open the whole library seeded from the channels since the first
+    surprise, so the new rule is found in a few hops. A lone surprise (a random
+    jump, a ghost) followed by a hit does not.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, max_lag: int = 64,
+                 prune: float = 18.0, families: list[RuleFamily] | None = None,
+                 heavy: bool = True,
+                 restart_after: int = 2, surprise_p: float = 1e-3):
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self.prune = float(prune)
+        self.restart_after = int(restart_after)
+        self.surprise_p = float(surprise_p)
+        self.families = (families if families is not None
+                         else default_rule_library(self.M, max_lag, heavy=heavy))
+        F = len(self.families)
+        self._log_prior = [-np.log(F) - np.log(f.K) for f in self.families]
+        self._width = max(f.width for f in self.families)
+        self.K = sum(f.K for f in self.families)
+        self.reset()
+
+    # ------------------------------------------------------------------ state
+    def reset(self) -> None:
+        self.t = 0
+        self._obs: list[int] = []          # observed clean channel per slot, -1 if none
+        self._streak = 0                   # surprises since the last confident hit
+        self._streak_start = 0             # slot of the first surprise in that run
+        self._hits = 0                     # confident hits since the last restart
+        self._certain = False
+        self.restarts = 0
+        self._restart()
+
+    def forget(self, retain: float = 0.0) -> None:
+        # an external regime alarm: the old channels belong to the old rule
+        if retain < 1.0:
+            self._restart(since=self.t)
+
+    def _restart(self, since: int = 0, carry: bool = False) -> None:
+        """Re-open every rule, seeding its history from the channels seen since ``since``.
+
+        Only post-switch channels are used: a lag rule that reached back across
+        the switch would be refuted by the *old* rule's channels and pruned
+        before its own period came round. With ``carry`` the current survivors
+        are kept alongside the fresh library, with their own histories and half
+        the mass: if the surprises were sensor noise (a ghost, a jump) the old
+        lock simply carries on, and if the emitter really switched the data
+        refutes it within a hop or two.
+        """
+        old = (self._params, self._hist, self._lw, self._miss) if carry else None
+        self._params, self._hist, self._lw, self._miss = [], [], [], []
+        recent = self._obs[since:][-self._width:]
+        for f, lp in zip(self.families, self._log_prior):
+            h = np.full((f.K, f.width), -1, dtype=np.int32)
+            for j in range(1, min(f.width, len(recent)) + 1):
+                h[:, (self.t - j) % f.width] = recent[-j]
+            self._params.append(dict(f.params))
+            self._hist.append(h)
+            self._lw.append(np.full(f.K, lp))
+            self._miss.append(np.zeros(f.K, dtype=bool))
+        if old is not None:
+            self._normalise()
+            z_old = float(logsumexp([logsumexp(lw) for lw in old[2] if lw.size]))
+            for i, (p, h, lw, miss) in enumerate(zip(*old)):
+                self._lw[i] += np.log(0.5)
+                if not lw.size:
+                    continue
+                self._params[i] = {k: np.concatenate([v, p[k]]) for k, v in self._params[i].items()}
+                self._hist[i] = np.concatenate([self._hist[i], h])
+                self._miss[i] = np.concatenate([self._miss[i], miss])
+                self._lw[i] = np.concatenate([self._lw[i], lw - z_old + np.log(0.5)])
+        self._normalise()
+        self._cur = self._predict_all()
+        self._last_predict = self._mix()
+
+    def _normalise(self) -> float:
+        z = float(logsumexp([logsumexp(lw) for lw in self._lw if lw.size]))
+        for lw in self._lw:
+            lw -= z
+        return z
+
+    def _predict_all(self) -> list[np.ndarray]:
+        out = []
+        t = self.t
+        for f, p, h in zip(self.families, self._params, self._hist):
+            W = f.width
+            rows = np.arange(h.shape[0])
+
+            def get(j, h=h, rows=rows, W=W):
+                if np.isscalar(j):
+                    return h[:, (t - int(j)) % W]
+                return h[rows, (t - j) % W]
+
+            out.append(f.fn(get, p, self.M) if h.shape[0] else np.empty(0, dtype=np.int32))
+        return out
+
+    def _mix(self) -> np.ndarray:
+        dist = np.full(self.M, 1e-12)
+        for cur, lw in zip(self._cur, self._lw):
+            if not cur.size:
+                continue
+            w = np.exp(lw)
+            known = cur >= 0
+            dist += np.bincount(cur[known], weights=w[known], minlength=self.M)
+            dist += float(w[~known].sum()) / self.M
+        return dist / dist.sum()
+
+    # ------------------------------------------------------------- hypothesis
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        # A deterministic rule's likelihood is one of only M + 1 values (the
+        # emission of the channel it names, or the uniform average while it is
+        # still waiting), so index a short table: -1 (unknown) picks the tail.
+        unknown_ll = float(logsumexp(log_emission) - np.log(self.M))
+        ll_ext = np.append(log_emission, unknown_ll)
+        # a lone detection is certain when no other channel could explain it
+        # (P_fa = 0 puts every other channel ~20 nats down; P_fa > 0 only ~6)
+        top2 = np.partition(log_emission, -2)[-2:]
+        self._certain = bool(top2[1] - top2[0] > 12.0)
+        for cur, lw in zip(self._cur, self._lw):
+            lw += ll_ext[cur]
+        loglik = self._normalise()
+        best = max(float(lw.max()) for lw in self._lw if lw.size)
+        for i, lw in enumerate(self._lw):
+            keep = lw >= best - self.prune
+            if not keep.all():
+                self._params[i] = {k: v[keep] for k, v in self._params[i].items()}
+                self._hist[i] = self._hist[i][keep]
+                self._miss[i] = self._miss[i][keep]
+                self._lw[i] = lw[keep]
+                self._cur[i] = self._cur[i][keep]
+        return StepResult(loglik=loglik, predict_next=self._last_predict)
+
+    def observe_clean(self, channel: int | None) -> None:
+        self._obs.append(-1 if channel is None else int(channel))
+        if channel is not None:
+            p = float(self._last_predict[int(channel)])
+            if p < self.surprise_p:
+                if self._streak == 0:
+                    self._streak_start = self.t
+                self._streak += 1
+            elif p >= 0.5:
+                self._streak = 0
+                self._hits += 1
+        for i, (f, h, cur) in enumerate(zip(self.families, self._hist, self._cur)):
+            if channel is None:
+                h[:, self.t % f.width] = cur
+            elif self._certain:
+                h[:, self.t % f.width] = channel
+            else:
+                # one disagreement may be a ghost: keep the rule's own channel;
+                # a second in a row means the emitter really jumped: re-sync
+                miss = (cur >= 0) & (cur != channel)
+                h[:, self.t % f.width] = np.where((cur < 0) | (miss & self._miss[i]), channel, cur)
+                self._miss[i] = miss
+        self.t += 1
+        # Restart only once the search had locked (a run of surprises while it
+        # is still learning just means it has not found the rule yet), with a
+        # long surprise run as the fallback so it can never stay stuck.
+        if self._streak >= self.restart_after and (self._hits >= 2 or self._streak >= 4):
+            self._streak = self._hits = 0
+            self.restarts += 1
+            self._restart(since=self._streak_start, carry=True)
+            return
+        self._cur = self._predict_all()
+        self._last_predict = self._mix()
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return int(sum(lw.size for lw in self._lw))
+
+    def family_posterior(self) -> dict[str, float]:
+        """Posterior mass per rule family (diagnostic: *which kind* of rule)."""
+        return {f.name: float(np.exp(lw).sum()) for f, lw in zip(self.families, self._lw)}
+
+    def map_rule(self) -> tuple[str, dict]:
+        """The single most probable surviving rule, as ``(family, params)``."""
+        i = max((k for k in range(len(self._lw)) if self._lw[k].size),
+                key=lambda k: float(self._lw[k].max()))
+        j = int(np.argmax(self._lw[i]))
+        return self.families[i].name, {n: int(v[j]) for n, v in self._params[i].items()}
+
+
+def _splitmix64_vec(x: np.ndarray) -> np.ndarray:
+    """Vectorised :func:`fhew.generators._splitmix64` over ``uint64`` arrays."""
+    with np.errstate(over="ignore"):
+        x = x + np.uint64(0x9E3779B97F4A7C15)
+        z = (x ^ (x >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        z = (z ^ (z >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        return z ^ (z >> np.uint64(31))
+
+
+class SeedBeamHypothesis(Hypothesis):
+    """Pruned seed search over a whole keyspace (weak-seed PRNG or truncated LCG).
+
+    The enumeration experts precompute a trajectory per candidate secret, which
+    caps them at a few thousand seeds. This expert instead keeps the live
+    candidates as arrays, scores each through the sensor-aware emission, and
+    drops any whose log-weight falls more than ``prune`` nats behind the best.
+    A clean slot leaves about ``1/M`` of the candidates, so even ``2**18`` seeds
+    collapse to one in about ``log_M(keyspace)`` clean hops -- the minimum the
+    information allows -- while a lone false alarm costs the true seed only a
+    few nats, far inside the pruning margin.
+
+    ``family="weak_seed"`` attacks :class:`~fhew.generators.WeakSeedGenerator`
+    with seeds in ``[0, keyspace)``; ``family="lcg"`` attacks the default
+    :class:`~fhew.generators.LCGGenerator` over *every* seed of its modulus.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, family: str = "weak_seed",
+                 keyspace: int = 2 ** 18, prune: float = 25.0):
+        if family not in ("weak_seed", "lcg"):
+            raise ValueError(f"unknown seed-beam family '{family}'")
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self.family = family
+        self.prune = float(prune)
+        if family == "lcg":
+            from fhew.generators import LCGGenerator
+            g = LCGGenerator.create(self.M, np.random.default_rng(0), seed=0)
+            self._m, self._a, self._c, self._shift = g.m, g.a, g.c, g.shift
+            keyspace = g.m
+        self.keyspace = int(keyspace)
+        self.reset()
+
+    def reset(self) -> None:
+        self.t = 0
+        self._state = np.arange(self.keyspace, dtype=np.uint64 if self.family == "weak_seed" else np.int64)
+        self.log_w = np.full(self.keyspace, -np.log(self.keyspace))
+        self._next = self._channels_at(0, self._state)     # every candidate's channel this slot
+        self._last_predict = self.channels.uniform()
+
+    def _channels_at(self, t: int, state: np.ndarray) -> np.ndarray:
+        if self.family == "weak_seed":
+            v = _splitmix64_vec((state << np.uint64(20)) ^ np.uint64(t))
+            return (v % np.uint64(self.M)).astype(np.int64)
+        nxt = (self._a * state + self._c) % self._m
+        return (nxt >> self._shift) % self.M
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        a = self.log_w + log_emission[self._next]
+        loglik = float(logsumexp(a))
+        a -= loglik
+        keep = a >= a.max() - self.prune
+        if not keep.all():
+            self._state, a = self._state[keep], a[keep]
+        self.log_w = a - logsumexp(a)
+        if self.family == "lcg":
+            self._state = (self._a * self._state + self._c) % self._m
+        self.t += 1
+        self._next = self._channels_at(self.t, self._state)
+        dist = np.bincount(self._next, weights=np.exp(self.log_w), minlength=self.M) + 1e-12
+        self._last_predict = dist / dist.sum()
+        return StepResult(loglik=loglik, predict_next=self._last_predict)
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return int(self.log_w.size)
+
+
+class AdaptiveBMHypothesis(AlgebraicLFSRHypothesis):
+    """Berlekamp-Massey that adapts its window to the linear complexity it finds.
+
+    The plain BM expert waits for a fixed ``2 * max_length + 4`` clean slots.
+    This one tries recovery on the current clean run from ``min_run`` slots on
+    (using at most the last ``~(8/3) * max_length`` bits), so a length-``L``
+    register is predicted after about ``(8/3) L / b`` clean hops -- 11 hops for
+    ``L = 16`` at 16 channels -- and a long register is still covered. A
+    recovered recurrence that two clean slots contradict is dropped and the
+    search restarts, so a spurious fit on random data cannot stick.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, max_length: int = 32,
+                 min_run: int = 8):
+        super().__init__(label, channels, max_length=max_length, min_run=min_run)
+        self.max_window = math.ceil(8 * self.max_length / (3 * self.b)) + 2
+
+    def reset(self) -> None:
+        super().reset()
+        self._run: list[int] = []
+        self._misses = 0
+
+    def observe_clean(self, channel: int | None) -> None:
+        self._observe_clean(channel)
+        self._sync_predict()
+
+    def _observe_clean(self, channel: int | None) -> None:
+        slot = self.t - 1
+        if channel is None:
+            self._run = []
+            return
+        ch = int(channel)
+        if self._recovered:
+            if self._channel_at(slot) == ch:
+                self._misses = 0
+                return
+            self._misses += 1
+            if self._misses < 2:
+                return
+            self._recovered, self._misses, self._run = False, 0, []
+        self._run.append(ch)
+        if len(self._run) < self.min_run:
+            return
+        window = self._run[-self.max_window:]
+        res = recover_and_predict(window, b=self.b, horizon=1, max_length=self.max_length)
+        if res.recovered:
+            self._coeffs, self._L = res.coeffs, res.length
+            self._s = slot - len(window) + 1
+            self._bits = [int(x) for x in channels_to_bits(np.asarray(window), self.b)]
+            self._recovered = True
 
 
 # ----------------------------------------------------------------- spec / build
@@ -251,10 +1601,39 @@ def _generic_grid_trajectories(family, channels, horizon, grid, max_particles):
     return np.asarray(out, dtype=np.int64), labels
 
 
+def _filtered_lfsr_trajectories(channels, horizon, grid, max_particles):
+    """Correlation-attack expert: enumerate register states of a *known* filtered
+    LFSR family and score each through the sensor-aware filter.
+
+    This is the Bayesian-optimal analogue of a correlation attack on a
+    nonlinearly-filtered LFSR: the recce supplies the filter family
+    ``(length, taps, filter_taps)`` and we marginalise over the register state,
+    recovering it under gaps where plain Berlekamp-Massey fails.
+    """
+    M = channels.size
+    lengths = grid.get("length", [9])
+    ft_list = grid.get("filter_taps") or [tuple(range(7))]
+    ft_list = [tuple(ft) for ft in ft_list]
+    out, labels = [], []
+    for L in lengths:
+        taps = grid.get("taps", {}).get(L, _PRIMITIVE_TAPS[L]) if isinstance(
+            grid.get("taps"), dict) else _PRIMITIVE_TAPS[L]
+        for ft in ft_list:
+            for state in range(1, 1 << L):
+                g = make_generator("filtered_lfsr", M, length=L, taps=taps,
+                                   state=state, filter_taps=ft)
+                out.append(g.sequence(horizon))
+                labels.append(("filtered_lfsr", L, ft, state))
+                if len(out) >= max_particles:
+                    return np.asarray(out, dtype=np.int64), labels
+    return np.asarray(out, dtype=np.int64), labels
+
+
 _TRAJ_BUILDERS = {
     "lfsr": _lfsr_trajectories,
     "weak_seed": _weak_seed_trajectories,
     "lcg": _lcg_trajectories,
+    "filtered_lfsr": _filtered_lfsr_trajectories,
 }
 
 
@@ -266,6 +1645,50 @@ def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
                             floor=spec.options.get("floor", "uniform"), label=spec.label)
     if spec.kind == "markov":
         return MarkovHypothesis(spec.label, channels, alpha=spec.options.get("alpha", 1.0))
+    if spec.kind == "barrage":
+        return BarrageHypothesis(spec.label, channels,
+                                 floor=spec.options.get("floor", "barrage"))
+    if spec.kind == "context_mixing":
+        return ContextMixingHypothesis(spec.label, channels,
+                                       max_order=spec.options.get("max_order", 3),
+                                       eta=spec.options.get("eta", 0.5))
+    if spec.kind == "neural":
+        return NeuralPredictorHypothesis(spec.label, channels,
+                                         net=spec.options.get("net"),
+                                         arch=spec.options.get("arch", "mamba2"),
+                                         floor=spec.options.get("floor", 0.01),
+                                         pretrain=spec.options.get("pretrain"))
+    if spec.kind == "phase_space":
+        return PhaseSpacePredictorHypothesis(spec.label, channels,
+                                             dim=spec.options.get("dim", 3),
+                                             k=spec.options.get("k", 8))
+    if spec.kind == "recurrence":
+        return RecurrenceHypothesis(spec.label, channels)
+    if spec.kind == "rule_search":
+        return RuleSearchHypothesis(spec.label, channels,
+                                    max_lag=spec.options.get("max_lag", 64),
+                                    prune=spec.options.get("prune", 18.0),
+                                    heavy=spec.options.get("heavy", True))
+    if spec.kind == "seed_beam":
+        return SeedBeamHypothesis(spec.label, channels,
+                                  family=spec.options.get("family", "weak_seed"),
+                                  keyspace=spec.options.get("keyspace", 2 ** 18),
+                                  prune=spec.options.get("prune", 25.0))
+    if spec.kind == "bm_adaptive":
+        return AdaptiveBMHypothesis(spec.label, channels,
+                                    max_length=spec.options.get("max_length", 32),
+                                    min_run=spec.options.get("min_run", 8))
+    if spec.kind == "behaviour":
+        return BehaviourHypothesis(spec.label, channels,
+                                   decay=spec.options.get("decay", 0.9))
+    if spec.kind == "chaos_id":
+        return _build_chaos_id(spec, channels)
+    if spec.kind == "bm":
+        return AlgebraicLFSRHypothesis(spec.label, channels,
+                                       max_length=spec.options.get("max_length", 9))
+    if spec.kind == "lcg_crypto":
+        return LCGCryptanalysisHypothesis(spec.label, channels,
+                                          min_run=spec.options.get("min_run", 6))
     if spec.kind == "deterministic":
         builder = _TRAJ_BUILDERS.get(spec.family)
         if builder is not None:
@@ -320,6 +1743,12 @@ class _OccupancyFloor:
             self.counts[channel] += 1.0
             self._dist = self.counts / self.counts.sum()
 
+    def forget(self, retain: float = 0.0) -> None:
+        retain = float(np.clip(retain, 0.0, 1.0))
+        self.counts = self.alpha + retain * (self.counts - self.alpha)
+        self._dist = self.counts / self.counts.sum()
+        self.last_predict = self._dist.copy()
+
 
 class H0Hypothesis(Hypothesis):
     """None-of-the-above class (pluggable likelihood, paper Section 4.5 / 5).
@@ -371,6 +1800,13 @@ class H0Hypothesis(Hypothesis):
 
     def reset(self) -> None:
         self._backend().reset()
+        self._last_predict = self._floor.copy()
+
+    def forget(self, retain: float = 0.0) -> None:
+        backend = self._backend()
+        forget = getattr(backend, "forget", None)
+        if forget is not None:
+            forget(retain)
         self._last_predict = self._floor.copy()
 
     @property
@@ -432,6 +1868,7 @@ class HypothesisBank(Expert):
         stopping: StoppingRule | None = None,
         prior: np.ndarray | None = None,
         h0_floor: float = 0.1,
+        min_clean: int = 0,
     ):
         if emission is None:
             if sensor is None:
@@ -440,6 +1877,12 @@ class HypothesisBank(Expert):
         self.channels = channels
         self.emission = emission
         self.stopping = stopping or MSPRT(delta=0.05)
+        # Minimum-evidence gate: never declare before this many clean detections. A
+        # deterministic family with K candidates matches n clean hops of a foreign
+        # emitter by chance with probability ~K / M^n, and at large M a single chance
+        # match of two hops already carries a likelihood ratio of ~M^2 / K against a
+        # competitor that has not yet learned its law (exp36). 0 disables the gate.
+        self.min_clean = int(min_clean)
         # Ordered hypothesis list: H_0 first.
         self._hyps: list[Hypothesis] = [h0] + list(hypotheses)
         self.labels = [h.label for h in self._hyps]
@@ -474,6 +1917,21 @@ class HypothesisBank(Expert):
         self.declared_index: int | None = None
         self.tau_stop: int | None = None
         self._stop_score = float("nan")
+        self._n_clean = 0
+        self._next_hops = np.tile(self.channels.uniform(), (self.n, 1))
+
+    def forget(self, retain: float = 0.0) -> None:
+        """Re-flatten the bank after a regime alarm (paper Section 6.4).
+
+        Shrinks the cumulative evidence toward zero (so the posterior relaxes
+        back to the prior and a previously-losing generator can win again) and
+        forgets each sub-hypothesis's online-fitted context. Stopping state is
+        left untouched; the regime controller decides whether to re-open it.
+        """
+        retain = float(np.clip(retain, 0.0, 1.0))
+        self.cum_loglik *= retain
+        for h in self._hyps:
+            h.forget(retain)
         self._next_hops = np.tile(self.channels.uniform(), (self.n, 1))
 
     def update(self, obs: Observation) -> float:
@@ -483,16 +1941,22 @@ class HypothesisBank(Expert):
         for k, h in enumerate(self._hyps):
             res = h.step(log_e)
             self.cum_loglik[k] += res.loglik
-            self._next_hops[k] = res.predict_next
             # Feed online-fitted hypotheses (Markov / learned H_0) *after* scoring.
             observe_clean = getattr(h, "observe_clean", None)
             if observe_clean is not None:
                 observe_clean(clean)
+            # Read the next-hop AFTER observe_clean: the online predictor experts
+            # can only form the genuine P(s_{t+1} | o_{1:t}) once they have ingested
+            # this slot's clean channel. Deterministic/Markov/H_0 set predict_next
+            # in step() and observe_clean leaves it untouched, so this is correct
+            # and uniform across every expert.
+            self._next_hops[k] = h.predict_next()
         self.t += 1
         # Bank's one-step mixture predictive log-likelihood (for a log-loss mixer).
         new_logpost = self.log_prior + self.cum_loglik
         bank_loglik = float(logsumexp(new_logpost) - logsumexp(prev_logpost))
-        if not self.declared:
+        self._n_clean += int(clean is not None)
+        if not self.declared and self._n_clean >= self.min_clean:
             decision = self.stopping.decide(self.log_prior, self.cum_loglik)
             self._stop_score = decision.score
             if decision.stop:
@@ -507,6 +1971,11 @@ class HypothesisBank(Expert):
         p_hat = post @ self._next_hops
         s = p_hat.sum()
         return p_hat / s if s > 0 else self.channels.uniform()
+
+    @property
+    def hypotheses(self) -> list[Hypothesis]:
+        """The bank's hypotheses aligned with :attr:`labels` (index 0 = H_0)."""
+        return list(self._hyps)
 
     # --------------------------------------------------------------- posterior
     def posterior(self) -> np.ndarray:
@@ -547,6 +2016,165 @@ class HypothesisBank(Expert):
             return None
         return (UNKNOWN_LABEL if self.declared_index == H0_INDEX
                 else self.labels[self.declared_index])
+
+    @staticmethod
+    def _clean_channel(obs: Observation) -> int | None:
+        if len(obs.detections) == 1:
+            return obs.detections[0].channel
+        return None
+
+# ---- the Fixed-Share expert mixture: the next-channel predictor (thesis §4.2) ----
+
+
+class FixedShareMixture(Expert):
+    r"""Weights every expert by its *recent* next-channel predictive skill.
+
+    This is the thesis Section 4.2 combiner, and the object the system uses to
+    **predict the next channel**. It differs from :class:`HypothesisBank` in what
+    it optimises: the bank accumulates likelihood to *identify* a generator and
+    can only predict well once an in-bank hypothesis wins; the mixture instead
+    tracks whichever expert is predicting best *right now*, so it keeps producing
+    a sharp next-hop distribution even when no identification expert matches ---
+    the universal (context-mixing) expert then carries the prediction.
+
+    Weights update multiplicatively on each expert's per-slot sensor-aware
+    predictive log-likelihood ``\ell_t(i)`` (information-parity safe: it is the
+    log-likelihood of the *observation*, never the hidden channel), followed by a
+    Fixed-Share floor so a newly-relevant expert recovers in a logarithmic number
+    of steps after a regime switch:
+
+        w_{t+1}(i) \propto w_t(i) \exp(\eta\,\ell_t(i)),
+        w_{t+1} \leftarrow (1-\alpha)\,w_{t+1} + \alpha/N.
+
+    The per-slot additive constant that the reduced emission drops is identical
+    across experts, so it cancels in the weight normalisation; the mixture is
+    therefore invariant to it.
+    """
+
+    label = "mixture"
+
+    def __init__(
+        self,
+        channels: ChannelSet,
+        experts: list[Hypothesis],
+        *,
+        emission: EmissionModel | None = None,
+        sensor: SensorModel | None = None,
+        eta: float = 1.0,
+        alpha: float = 0.02,
+        labels: list[str] | None = None,
+    ):
+        if not experts:
+            raise ValueError("FixedShareMixture needs at least one expert")
+        if emission is None:
+            if sensor is None:
+                raise ValueError("pass either an emission model or a sensor")
+            emission = SensorAwareEmission(sensor)
+        if not 0.0 <= alpha < 1.0:
+            raise ValueError("alpha (share floor) must be in [0, 1)")
+        if eta <= 0.0:
+            raise ValueError("eta must be positive")
+        self.channels = channels
+        self.M = channels.size
+        self.emission = emission
+        self.experts = list(experts)
+        self.n = len(self.experts)
+        self.eta = float(eta)
+        self.alpha = float(alpha)
+        self.labels = list(labels) if labels is not None else [
+            getattr(h, "label", f"expert{i}") for i, h in enumerate(self.experts)
+        ]
+        self.reset()
+
+    # ------------------------------------------------------------------ Expert
+    def reset(self) -> None:
+        for h in self.experts:
+            h.reset()
+        self.log_w = np.full(self.n, -np.log(self.n))
+        self.t = 0
+        self._next_hops = np.tile(self.channels.uniform(), (self.n, 1))
+        self._last_predict = self.channels.uniform()
+
+    def update(self, obs: Observation) -> float:
+        log_e = self.emission.log_emission(obs)
+        clean = self._clean_channel(obs)
+        # Score every expert by the forecast it *reported* for this slot (the one the
+        # mixture's own prediction was built from): ll_k = log sum_s p_k(s) e_t(s).
+        # This is the prequential score Fixed-Share's regret bound is stated for
+        # (docs/theory.md, Theorem 2), and it holds for any expert -- including ones
+        # that update internal state in observe_clean and so score a slot with a
+        # predictive they never reported.
+        m = float(np.max(log_e))
+        lls = np.log(np.maximum(self._next_hops @ np.exp(log_e - m), 1e-300)) + m
+        for k, h in enumerate(self.experts):
+            h.step(log_e)
+            observe_clean = getattr(h, "observe_clean", None)
+            if observe_clean is not None:
+                observe_clean(clean)
+            # read the next-hop AFTER observe_clean so online predictors surface
+            # the genuine P(s_{t+1} | o_{1:t}) (same convention as HypothesisBank).
+            self._next_hops[k] = h.predict_next()
+        # mixture predictive log-likelihood for this slot (before the weight step)
+        mix_loglik = float(logsumexp(self.log_w + lls))
+        # Fixed-Share weight update (multiplicative weights + share floor).
+        a = self.log_w + self.eta * lls
+        a -= logsumexp(a)
+        w = np.exp(a)
+        w = (1.0 - self.alpha) * w + self.alpha / self.n
+        self.log_w = np.log(w)
+        self.t += 1
+        self._last_predict = self._mix_next_hop()
+        return mix_loglik
+
+    def _mix_next_hop(self) -> np.ndarray:
+        w = np.exp(self.log_w)
+        p = w @ self._next_hops
+        s = p.sum()
+        return p / s if s > 0 else self.channels.uniform()
+
+    def predict(self) -> np.ndarray:
+        """The posterior-over-experts weighted next-channel distribution."""
+        return self._last_predict.copy()
+
+    # ------------------------------------------------------------- prediction API
+    def predict_topk(self, k: int = 1) -> list[int]:
+        """The ``k`` most probable next channels, most likely first."""
+        p = self.predict()
+        return [int(c) for c in np.argsort(p)[::-1][:k]]
+
+    def predict_argmax(self) -> int:
+        return int(np.argmax(self.predict()))
+
+    def weights(self) -> np.ndarray:
+        return np.exp(self.log_w)
+
+    def dominant_label(self) -> str:
+        """Label of the expert currently carrying the most weight (diagnostic)."""
+        return self.labels[int(np.argmax(self.log_w))]
+
+    def predictability(self) -> float:
+        """kappa = 1 - H(predict)/log M, in [0, 1]: how sharp the prediction is."""
+        p = self.predict()
+        nz = p[p > 0]
+        H = float(-(nz * np.log(nz)).sum())
+        return float(1.0 - H / np.log(self.M))
+
+    def forget(self, retain: float = 0.0) -> None:
+        """Flush the mixture after a regime alarm (thesis Section 6.4).
+
+        Re-flattens the expert weights toward uniform and forgets each expert's
+        learned context (every expert implements ``forget``). The share floor
+        alone lets a dead expert recover, but the universal predictor's context
+        tables are still full of the *old* generator's patterns; forgetting them
+        is what makes the re-point fast rather than drawn out.
+        """
+        retain = float(np.clip(retain, 0.0, 1.0))
+        for h in self.experts:
+            h.forget(retain)
+        self.log_w = retain * self.log_w + (1.0 - retain) * np.full(self.n, -np.log(self.n))
+        self.log_w -= logsumexp(self.log_w)
+        self._next_hops = np.tile(self.channels.uniform(), (self.n, 1))
+        self._last_predict = self.channels.uniform()
 
     @staticmethod
     def _clean_channel(obs: Observation) -> int | None:

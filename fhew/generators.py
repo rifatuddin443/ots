@@ -67,11 +67,27 @@ def register(name: str) -> Callable[[type[Generator]], type[Generator]]:
     return deco
 
 
+#: Generators that live in optional submodules and register on first import. The
+#: lookup imports the owning module lazily so ``make_generator("rl_hopper")`` works
+#: without the caller importing ``fhew.rl`` first (and without a circular import at
+#: ``fhew.generators`` load time).
+_LAZY_MODULES = {"rl_hopper": "fhew.rl.hopper", "rl_dqn_hopper": "fhew.rl.dqn",
+                 "rl_ppo_hopper": "fhew.rl.dqn", "rl_reactive_hopper": "fhew.rl.dqn"}
+
+
 def get_generator_cls(name: str) -> type[Generator]:
     try:
         return _REGISTRY[name]
-    except KeyError as exc:  # pragma: no cover - defensive
-        raise KeyError(f"unknown generator '{name}'; registered: {sorted(_REGISTRY)}") from exc
+    except KeyError:
+        pass
+    mod = _LAZY_MODULES.get(name)
+    if mod is not None:
+        import importlib
+
+        importlib.import_module(mod)        # registers the class as a side effect
+        if name in _REGISTRY:
+            return _REGISTRY[name]
+    raise KeyError(f"unknown generator '{name}'; registered: {sorted(_REGISTRY)}")
 
 
 def make_generator(name: str, n_channels: int, rng: np.random.Generator | None = None,
@@ -127,6 +143,7 @@ _PRIMITIVE_TAPS = {
     10: 0b1000000100,
     11: 0b10000000010,
     12: 0b100000101001,
+    16: 0b110100000000001,
 }
 
 
@@ -445,3 +462,820 @@ class CSPRNGGenerator(Generator):
 
     def describe(self) -> dict:
         return {"name": self.name, "n_channels": self.n_channels, "keyed": True}
+
+
+@register("entropy_max")
+class EntropyMaxGenerator(Generator):
+    """Entropy-maximising hopper (red-team adversary, thesis Section 11).
+
+    Draws each hop uniformly at random over the effective channel set, so its
+    next-hop distribution is as flat as possible. This is the adversary that
+    *should* defeat prediction: it pins the predictability score kappa near
+    zero and forces the barrage floor. Combined with a short dwell (see
+    ``fhew.scenarios.with_dwell``) it is the corner that defeats the reactive /
+    follower jammer too -- the thesis' true predictability boundary.
+
+    Statistically indistinguishable from a keyed CSPRNG for prediction, but
+    cheap and seed-reproducible, and it exposes an explicit ``blacklist`` so the
+    spread can be confined to a channel plan.
+    """
+
+    def __init__(self, n_channels: int, seed: int, blacklist: tuple[int, ...] = ()):
+        super().__init__(n_channels)
+        self._seed = int(seed)
+        self.blacklist = tuple(int(b) for b in blacklist)
+        self._allowed = np.array([c for c in range(n_channels) if c not in set(self.blacklist)],
+                                 dtype=np.int64)
+        if self._allowed.size == 0:
+            raise ValueError("entropy_max blacklist removed every channel")
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               seed: int | None = None, blacklist: tuple[int, ...] = ()):
+        rng = rng or np.random.default_rng()
+        if seed is None:
+            seed = int(rng.integers(0, 2 ** 31 - 1))
+        return cls(n_channels=n_channels, seed=seed, blacklist=blacklist)
+
+    def reset(self) -> None:
+        self._rng = np.random.default_rng(self._seed)
+
+    def next_channel(self) -> int:
+        return int(self._rng.choice(self._allowed))
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "effective_channels": int(self._allowed.size)}
+
+# ---- chaotic map generators (for the parametric-chaos-ID and phase-space experts) ----
+
+
+def _chaos_channel(x: float, n_channels: int) -> int:
+    """Quantise a map state ``x in [0,1)`` to a channel index (symbolic dynamics)."""
+    c = int(x * n_channels)
+    if c < 0:
+        return 0
+    if c >= n_channels:
+        return n_channels - 1
+    return c
+
+
+@register("logistic")
+class LogisticMapGenerator(Generator):
+    """Logistic map ``x <- r x (1 - x)`` quantised to channels.
+
+    Chaotic for ``r`` in roughly ``[3.57, 4]`` (fully chaotic at ``r = 4``). The
+    hidden parameters are the map parameter ``r`` and the initial condition
+    ``x0``. The parametric-chaos-ID expert recovers ``r``; the phase-space
+    predictor forecasts short-horizon without knowing the family.
+    """
+
+    def __init__(self, n_channels: int, r: float, x0: float, burn_in: int = 64):
+        super().__init__(n_channels)
+        self.r = float(r)
+        self._x0 = float(x0)
+        self.burn_in = int(burn_in)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               r: float = 3.95, x0: float | None = None, burn_in: int = 64):
+        rng = rng or np.random.default_rng()
+        if x0 is None:
+            x0 = float(rng.uniform(0.05, 0.95))
+        return cls(n_channels=n_channels, r=r, x0=x0, burn_in=burn_in)
+
+    def reset(self) -> None:
+        x = self._x0
+        for _ in range(self.burn_in):  # discard the transient
+            x = self.r * x * (1.0 - x)
+        self.x = x
+
+    def next_channel(self) -> int:
+        self.x = self.r * self.x * (1.0 - self.x)
+        return _chaos_channel(self.x, self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "r": self.r}
+
+
+@register("tent")
+class TentMapGenerator(Generator):
+    """Tent map ``x <- mu * min(x, 1 - x)`` quantised to channels.
+
+    Chaotic for ``mu`` near 2 (fully chaotic at ``mu = 2``). Parameter ``mu``.
+    """
+
+    def __init__(self, n_channels: int, mu: float, x0: float, burn_in: int = 64):
+        super().__init__(n_channels)
+        self.mu = float(mu)
+        self._x0 = float(x0)
+        self.burn_in = int(burn_in)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               mu: float = 1.99, x0: float | None = None, burn_in: int = 64):
+        rng = rng or np.random.default_rng()
+        if x0 is None:
+            x0 = float(rng.uniform(0.05, 0.95))
+        return cls(n_channels=n_channels, mu=mu, x0=x0, burn_in=burn_in)
+
+    def _map(self, x: float) -> float:
+        return self.mu * (x if x < 0.5 else 1.0 - x)
+
+    def reset(self) -> None:
+        x = self._x0
+        for _ in range(self.burn_in):
+            x = self._map(x)
+        self.x = min(max(x, 0.0), 1.0 - 1e-12)
+
+    def next_channel(self) -> int:
+        self.x = min(max(self._map(self.x), 0.0), 1.0 - 1e-12)
+        return _chaos_channel(self.x, self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "mu": self.mu}
+
+
+@register("henon")
+class HenonMapGenerator(Generator):
+    """Hénon map ``x <- 1 - a x^2 + y, y <- b x`` with the x-coordinate quantised.
+
+    Chaotic at the classic ``a = 1.4, b = 0.3``. The x-coordinate (roughly in
+    ``[-1.5, 1.5]``) is affinely mapped to ``[0, 1)`` before quantisation.
+    """
+
+    X_LO, X_HI = -1.5, 1.5
+
+    def __init__(self, n_channels: int, a: float, b: float, x0: float, y0: float,
+                 burn_in: int = 64):
+        super().__init__(n_channels)
+        self.a = float(a)
+        self.b = float(b)
+        self._x0 = float(x0)
+        self._y0 = float(y0)
+        self.burn_in = int(burn_in)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               a: float = 1.4, b: float = 0.3, x0: float | None = None,
+               y0: float | None = None, burn_in: int = 64):
+        rng = rng or np.random.default_rng()
+        if x0 is None:
+            x0 = float(rng.uniform(-0.3, 0.3))
+        if y0 is None:
+            y0 = float(rng.uniform(-0.3, 0.3))
+        return cls(n_channels=n_channels, a=a, b=b, x0=x0, y0=y0, burn_in=burn_in)
+
+    def reset(self) -> None:
+        x, y = self._x0, self._y0
+        for _ in range(self.burn_in):
+            x, y = 1.0 - self.a * x * x + y, self.b * x
+        self.x, self.y = x, y
+
+    def next_channel(self) -> int:
+        self.x, self.y = 1.0 - self.a * self.x * self.x + self.y, self.b * self.x
+        u = (self.x - self.X_LO) / (self.X_HI - self.X_LO)
+        return _chaos_channel(min(max(u, 0.0), 1.0 - 1e-12), self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "a": self.a, "b": self.b}
+
+# ---- full-state LCG (for the algebraic LCG-cryptanalysis expert) ----
+
+
+@register("lcg_full")
+class FullStateLCGGenerator(Generator):
+    """LCG whose modulus equals the channel count, so the channel IS the state.
+
+    ``x <- (a x + c) mod M`` with the channel reported as ``x`` itself. Because
+    the full state is observed, the algebraic LCG-cryptanalysis expert can
+    recover ``(a, c)`` from a few consecutive clean outputs (unlike the
+    high-bit-truncated :class:`LCGGenerator`, which hides the low bits and is
+    attacked by seed search instead). Defaults give a full-period generator for a
+    power-of-two ``M`` (Hull-Dobell: ``a = 1 mod 4``, ``c`` odd).
+    """
+
+    def __init__(self, n_channels: int, mult: int, incr: int, seed: int):
+        super().__init__(n_channels)
+        self.m = int(n_channels)
+        self.a = int(mult) % self.m
+        self.c = int(incr) % self.m
+        self._seed = int(seed) % self.m
+        self.x = self._seed
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               mult: int = 5, incr: int = 3, seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        if seed is None:
+            seed = int(rng.integers(0, n_channels))
+        return cls(n_channels=n_channels, mult=mult, incr=incr, seed=seed)
+
+    def reset(self) -> None:
+        self.x = self._seed
+
+    def next_channel(self) -> int:
+        self.x = (self.a * self.x + self.c) % self.m
+        return self.x
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "modulus": self.m, "mult": self.a, "incr": self.c}
+
+# ---- "new algorithm" generators: held OUT of every expert bank ----------------
+# These exist to test the *prediction* claim rather than the identification claim:
+# the system has no dedicated expert for any of them, so the only thing that can
+# predict their next channel is the zero-shot universal predictor inside the
+# Fixed-Share mixture. They are never added to a bank's hypothesis list; the
+# prediction benchmark (experiments/exp14) draws them as unseen adversaries.
+
+
+@register("lagged_fib")
+class LaggedFibonacciGenerator(Generator):
+    """Additive lagged generator ``c_t = (c_{t-1} + c_{t-k}) mod M``.
+
+    The flagship "new algorithm". With the default lag ``k = 2`` the next channel
+    is a deterministic function of the *last two* channels, so a first-order
+    Markov expert sees it as near-uniform (for a fixed ``c_{t-1}`` the output
+    still ranges over all ``c_{t-2}``) and cannot predict it. A variable-order
+    (context-mixing) predictor recovers the order-``k`` rule in-context, which is
+    exactly the capability the limited bank lacks. Deterministic and gap-robust:
+    once the predictor has the rule it rolls forward across missed detections.
+    """
+
+    def __init__(self, n_channels: int, lag: int, seed_state: tuple[int, ...]):
+        super().__init__(n_channels)
+        self.lag = int(lag)
+        if len(seed_state) != self.lag:
+            raise ValueError("seed_state length must equal lag")
+        self._seed = tuple(int(s) % n_channels for s in seed_state)
+        self.hist = list(self._seed)
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               lag: int = 2, seed_state: tuple[int, ...] | None = None):
+        rng = rng or np.random.default_rng()
+        if seed_state is None:
+            seed_state = tuple(int(rng.integers(0, n_channels)) for _ in range(int(lag)))
+            if all(s == 0 for s in seed_state):  # avoid the all-zero fixed point
+                seed_state = (1,) + seed_state[1:]
+        return cls(n_channels=n_channels, lag=int(lag), seed_state=seed_state)
+
+    def reset(self) -> None:
+        self.hist = list(self._seed)
+
+    def next_channel(self) -> int:
+        c = (self.hist[-1] + self.hist[-self.lag]) % self.n_channels
+        self.hist.append(c)
+        return c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "lag": self.lag}
+
+
+@register("quadratic_cg")
+class QuadraticCongruentialGenerator(Generator):
+    """Nonlinear (quadratic) congruential generator ``x <- (a x^2 + b x + c) mod m``.
+
+    ``state_bits=None`` (default): ``m = M`` and the channel is the full state -- a
+    deterministic order-1 map (a period-``M`` permutation cycle) that a strong predictor
+    learns after one period. ``state_bits=s``: a hidden ``s``-bit state (``m = 2^s``)
+    whose top bits are the channel, ``floor(x M / 2^s)`` -- no longer a function of the
+    previous channel, with period ``2^s``: the harder, truncated variant.
+
+    The coefficients are drawn at random per instance (unless given) from the
+    full-period set -- for a power-of-two modulus ``a`` even, ``b = a + 1 (mod 4)``, ``c``
+    odd (Knuth, TAOCP 2, 3.2.2 ex. 8); otherwise by rejection on the period -- minus the
+    ``a`` with ``2 a = 0 (mod m)``, for which the map is an LCG (:meth:`is_affine`). (An
+    earlier version also drew ``a = 0`` and ``a = m / 2``, so about one instance in eight
+    at ``M = 16`` was literally an LCG and the bank's "lcg" answer on it was scored as a
+    false identification. An earlier
+    version fixed ``a, b, c = 14, 15, 5``, so every instance was the *same* 16-cycle up
+    to phase -- a single period-16 lookup table, i.e. a member of the ``lookup_table``
+    family the neural expert is pretrained on, which made it no test of a held-out
+    family.)
+    """
+
+    def __init__(self, n_channels: int, a: int, b: int, c: int, seed: int,
+                 state_bits: int | None = None):
+        super().__init__(n_channels)
+        self.state_bits = None if state_bits is None else int(state_bits)
+        self.m = n_channels if self.state_bits is None else 1 << self.state_bits
+        self.a = int(a) % self.m; self.b = int(b) % self.m; self.c = int(c) % self.m
+        self._seed = int(seed) % self.m
+        self.x = self._seed
+
+    @staticmethod
+    def _period(a: int, b: int, c: int, m: int) -> int:
+        x0 = x = 0
+        for k in range(1, m + 1):
+            x = (a * x * x + b * x + c) % m
+            if x == x0:
+                return k
+        return m + 1                      # not a pure cycle through 0
+
+    @staticmethod
+    def is_affine(a: int, m: int) -> bool:
+        """Whether ``a x^2 (mod m)`` is affine in ``x``, i.e. the map is really an LCG.
+
+        ``a x^2 - a x = a x (x - 1)`` and the values of ``x (x - 1)`` have gcd 2, so
+        ``a x^2 = a x (mod m)`` for every ``x`` exactly when ``2 a = 0 (mod m)``; the
+        recurrence is then the LCG ``x <- (a + b) x + c``. (Any affine identity
+        ``a x^2 = alpha x + beta`` forces ``beta = 0`` at ``x = 0`` and ``alpha = a`` at
+        ``x = 1``, so this is the only case.)
+        """
+        return (2 * int(a)) % int(m) == 0
+
+    @classmethod
+    def full_period_params(cls, m: int, rng: np.random.Generator) -> tuple[int, int, int]:
+        """Random full-period ``(a, b, c)`` with a genuinely quadratic term.
+
+        ``a`` with ``2 a = 0 (mod m)`` is excluded: there the generator collapses to an
+        LCG (``a = 0``; or ``a = m / 2``, since ``x (x - 1)`` is always even), so such an
+        instance is a member of the ``lcg`` family, not a held-out new algorithm.
+        """
+        if m & (m - 1) == 0 and m >= 8:
+            a_set = [a for a in range(2, m, 2) if not cls.is_affine(a, m)]
+            a = a_set[int(rng.integers(0, len(a_set)))]
+            b = (a + 1 + 4 * int(rng.integers(0, m // 4))) % m
+            c = 2 * int(rng.integers(0, m // 2)) + 1
+            return a, b, c
+        for _ in range(500):
+            a, b, c = (int(v) for v in rng.integers(0, m, size=3))
+            if not cls.is_affine(a, m) and cls._period(a, b, c, m) == m:
+                return a, b, c
+        return 14 % m, 15 % m, 5 % m
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               a: int | None = None, b: int | None = None, c: int | None = None,
+               seed: int | None = None, state_bits: int | None = None):
+        rng = rng or np.random.default_rng()
+        m = n_channels if state_bits is None else 1 << int(state_bits)
+        if a is None or b is None or c is None:
+            ra, rb, rc = cls.full_period_params(m, rng)
+            a = ra if a is None else a
+            b = rb if b is None else b
+            c = rc if c is None else c
+        if seed is None:
+            seed = int(rng.integers(0, m))
+        return cls(n_channels=n_channels, a=a, b=b, c=c, seed=seed, state_bits=state_bits)
+
+    def reset(self) -> None:
+        self.x = self._seed
+
+    def next_channel(self) -> int:
+        self.x = (self.a * self.x * self.x + self.b * self.x + self.c) % self.m
+        if self.state_bits is None:
+            return self.x
+        return (self.x * self.n_channels) >> self.state_bits
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "a": self.a, "b": self.b, "c": self.c, "state_bits": self.state_bits}
+
+
+@register("quadratic_cg_trunc")
+class TruncatedQuadraticCGGenerator(QuadraticCongruentialGenerator):
+    """Quadratic congruential generator with a hidden state; channel = its top bits.
+
+    The truncated variant (default 12-bit state at ``M = 16``, period 4096): the next
+    channel is not a function of the last one, so neither a lookup table nor an order-1
+    model captures it. The held-out "new algorithm" of the neural-expert ablation.
+    """
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               state_bits: int | None = None, **kw):
+        if state_bits is None:
+            state_bits = max(12, int(np.ceil(np.log2(max(n_channels, 2)))) + 8)
+        return super().create(n_channels, rng, state_bits=state_bits, **kw)
+
+
+@register("sine_map")
+class SineMapGenerator(Generator):
+    """Chaotic sine map ``x <- r * sin(pi * x)`` quantised to channels.
+
+    A chaotic family deliberately *not* in the parametric-chaos-ID grid (which
+    knows only logistic/tent/Hénon), so there is no expert tuned to it. Its
+    next channel is predictable above chance only through the model-free
+    predictors (phase-space / context-mixing), showing the universal path
+    generalises to unseen chaotic dynamics too.
+    """
+
+    def __init__(self, n_channels: int, r: float, x0: float, burn_in: int = 64):
+        super().__init__(n_channels)
+        self.r = float(r)
+        self._x0 = float(x0)
+        self.burn_in = int(burn_in)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               r: float = 0.99, x0: float | None = None, burn_in: int = 64):
+        rng = rng or np.random.default_rng()
+        if x0 is None:
+            x0 = float(rng.uniform(0.05, 0.95))
+        return cls(n_channels=n_channels, r=r, x0=x0, burn_in=burn_in)
+
+    def reset(self) -> None:
+        import math as _m
+        x = self._x0
+        for _ in range(self.burn_in):
+            x = self.r * _m.sin(_m.pi * x)
+        self.x = x
+
+    def next_channel(self) -> int:
+        import math as _m
+        self.x = self.r * _m.sin(_m.pi * self.x)
+        u = min(max(self.x, 0.0), 1.0 - 1e-12)
+        return _chaos_channel(u, self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "r": self.r}
+
+
+# ---- structured sequence families (arithmetic, polynomial, recurrences, tables, hybrids) ----
+#
+# Each family below is a textbook way to build a hop sequence that the original
+# bank had no dedicated expert for. They are the test set for the rule-search
+# predictor (`fhew.experts.RuleSearchHypothesis`).
+
+
+def _lively(seq, n_channels: int, min_distinct: int = 4) -> bool:
+    """True if a drawn sequence visits enough channels to be a real hopper.
+
+    Random affine / bilinear coefficients sometimes collapse onto a fixed point
+    or a 2-cycle; such draws are rejected so the test set is not trivially easy.
+    """
+    return len(set(int(c) for c in seq)) >= min(min_distinct, n_channels)
+
+
+@register("arithmetic")
+class ArithmeticProgressionGenerator(Generator):
+    """Arithmetic progression ``c_t = (c_0 + d*t) mod M``.
+
+    The simplest structured hopper (constant channel step). It is an order-1
+    affine recurrence ``c_t = c_{t-1} + d``, so two clean hops pin it down.
+    """
+
+    def __init__(self, n_channels: int, start: int, step: int):
+        super().__init__(n_channels)
+        self._start = int(start) % n_channels
+        self.step = int(step) % n_channels
+        self.c = self._start
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               start: int | None = None, step: int | None = None):
+        rng = rng or np.random.default_rng()
+        if start is None:
+            start = int(rng.integers(0, n_channels))
+        if step is None:
+            step = int(rng.integers(1, n_channels))
+        return cls(n_channels=n_channels, start=start, step=step)
+
+    def reset(self) -> None:
+        self.c = self._start
+
+    def next_channel(self) -> int:
+        self.c = (self.c + self.step) % self.n_channels
+        return self.c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "step": self.step}
+
+
+@register("polynomial")
+class PolynomialGenerator(Generator):
+    """Polynomial sequence ``c_t = p(t + t_0) mod M`` of a given degree.
+
+    A degree-``d`` polynomial has a vanishing ``(d+1)``-th finite difference, so
+    it obeys the fixed linear recurrence
+    ``c_t = sum_{i=1}^{d+1} (-1)^{i+1} C(d+1, i) c_{t-i}`` whatever its
+    coefficients: ``d + 2`` clean hops are enough to predict it.
+    """
+
+    def __init__(self, n_channels: int, coeffs: tuple[int, ...], t0: int):
+        super().__init__(n_channels)
+        self.coeffs = tuple(int(a) % n_channels for a in coeffs)
+        self._t0 = int(t0)
+        self.t = self._t0
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               degree: int = 2, coeffs: tuple[int, ...] | None = None, t0: int | None = None):
+        rng = rng or np.random.default_rng()
+        if t0 is None:
+            t0 = int(rng.integers(0, 10_000))
+        if coeffs is None:
+            for _ in range(64):
+                coeffs = tuple(int(rng.integers(0, n_channels)) for _ in range(int(degree) + 1))
+                if coeffs[-1] == 0:
+                    continue
+                if _lively(cls(n_channels, coeffs, t0).sequence(48), n_channels):
+                    break
+        return cls(n_channels=n_channels, coeffs=coeffs, t0=t0)
+
+    def reset(self) -> None:
+        self.t = self._t0
+
+    def next_channel(self) -> int:
+        self.t += 1
+        v = 0
+        for a in reversed(self.coeffs):      # Horner; coeffs[k] multiplies t**k
+            v = (v * self.t + a) % self.n_channels
+        return v
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "degree": len(self.coeffs) - 1}
+
+
+class _RecurrenceGenerator(Generator):
+    """Shared state handling for generators driven by the last few channels."""
+
+    order = 1
+
+    def __init__(self, n_channels: int, seed_state: tuple[int, ...]):
+        super().__init__(n_channels)
+        if len(seed_state) != self.order:
+            raise ValueError(f"seed_state needs {self.order} channels")
+        self._seed = tuple(int(s) % n_channels for s in seed_state)
+        self.hist = list(self._seed)
+
+    def reset(self) -> None:
+        self.hist = list(self._seed)
+
+    def _rule(self, hist: list[int]) -> int:  # pragma: no cover - overridden
+        raise NotImplementedError
+
+    def next_channel(self) -> int:
+        c = int(self._rule(self.hist)) % self.n_channels
+        self.hist = (self.hist + [c])[-self.order:]
+        return c
+
+    @staticmethod
+    def _draw_lively(n_channels, make):
+        """Redraw ``make()`` until the generator is not a short degenerate cycle."""
+        g = make()
+        for _ in range(200):
+            if _lively(g.sequence(64), n_channels, min_distinct=6):
+                break
+            g = make()
+        g.reset()
+        return g
+
+
+@register("linear_rec")
+class LinearRecurrenceGenerator(_RecurrenceGenerator):
+    """Affine linear recurrence ``c_t = a_1 c_{t-1} + .. + a_k c_{t-k} + b (mod M)``.
+
+    The default order 3 (a "tribonacci-style" generator) is beyond the order-2
+    rules of the original recurrence expert and needs order-3 contexts that the
+    context-mixing learner sees only rarely in a short window.
+    """
+
+    def __init__(self, n_channels: int, coeffs: tuple[int, ...], offset: int,
+                 seed_state: tuple[int, ...]):
+        self.order = len(coeffs)
+        super().__init__(n_channels, seed_state)
+        self.coeffs = tuple(int(a) % n_channels for a in coeffs)
+        self.offset = int(offset) % n_channels
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               order: int = 3, coeffs: tuple[int, ...] | None = None,
+               offset: int | None = None, seed_state: tuple[int, ...] | None = None):
+        rng = rng or np.random.default_rng()
+        k = len(coeffs) if coeffs is not None else int(order)
+
+        def make():
+            a = coeffs if coeffs is not None else tuple(int(rng.integers(0, n_channels)) for _ in range(k))
+            b = offset if offset is not None else int(rng.integers(0, n_channels))
+            s = seed_state if seed_state is not None else tuple(int(rng.integers(0, n_channels)) for _ in range(k))
+            return cls(n_channels, a, b, s)
+
+        return cls._draw_lively(n_channels, make)
+
+    def _rule(self, hist):
+        # hist[-1] is c_{t-1}; coeffs[0] multiplies it
+        return sum(a * hist[-1 - i] for i, a in enumerate(self.coeffs)) + self.offset
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "order": self.order}
+
+
+@register("nonlinear_rec")
+class NonlinearRecurrenceGenerator(_RecurrenceGenerator):
+    """Bilinear order-2 recurrence ``c_t = a c_{t-1} c_{t-2} + b c_{t-1} + e c_{t-2} + d (mod M)``.
+
+    A genuinely nonlinear rule over two past channels (the product term), the
+    order-2 analogue of the quadratic congruential generator.
+    """
+
+    order = 2
+
+    def __init__(self, n_channels: int, a: int, b: int, e: int, d: int,
+                 seed_state: tuple[int, int]):
+        super().__init__(n_channels, seed_state)
+        self.a, self.b, self.e, self.d = (int(v) % n_channels for v in (a, b, e, d))
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               params: tuple[int, int, int, int] | None = None,
+               seed_state: tuple[int, int] | None = None):
+        rng = rng or np.random.default_rng()
+
+        def make():
+            if params is not None:
+                a, b, e, d = params
+            else:
+                a = int(rng.integers(1, n_channels))          # keep the product term
+                b, e, d = (int(rng.integers(0, n_channels)) for _ in range(3))
+            s = seed_state if seed_state is not None else tuple(int(rng.integers(0, n_channels)) for _ in range(2))
+            return cls(n_channels, a, b, e, d, s)
+
+        return cls._draw_lively(n_channels, make)
+
+    def _rule(self, hist):
+        c1, c2 = hist[-1], hist[-2]
+        return self.a * c1 * c2 + self.b * c1 + self.e * c2 + self.d
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels}
+
+
+@register("lookup_table")
+class LookupTableGenerator(Generator):
+    """Periodic lookup table ``c_t = T[(t + phase) mod P]`` (with an optional drift).
+
+    The commonest hopper in fielded systems: a stored hop table cycled by a slot
+    counter (e.g. TSCH-style ``table[(ASN + offset) mod N]``). Channels may
+    repeat inside the table, so a short context does not identify the position;
+    the sequence is pinned by ``c_t = c_{t-P}``. With ``drift != 0`` the table
+    is also shifted by ``drift`` per slot (see :class:`HybridSumGenerator`),
+    which obeys ``c_t = c_{t-P} + P*drift``.
+    """
+
+    def __init__(self, n_channels: int, table: tuple[int, ...], phase: int, drift: int = 0):
+        super().__init__(n_channels)
+        self.table = tuple(int(c) % n_channels for c in table)
+        self.period = len(self.table)
+        self._phase = int(phase) % self.period
+        self.drift = int(drift) % n_channels
+        self.t = self._phase
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               period: int | None = None, table: tuple[int, ...] | None = None,
+               phase: int | None = None, drift: int = 0):
+        rng = rng or np.random.default_rng()
+        if table is None:
+            P = int(period) if period is not None else int(rng.integers(8, 33))
+            table = tuple(int(c) for c in rng.integers(0, n_channels, size=P))
+        if phase is None:
+            phase = int(rng.integers(0, len(table)))
+        return cls(n_channels=n_channels, table=table, phase=phase, drift=drift)
+
+    def reset(self) -> None:
+        self.t = self._phase
+
+    def next_channel(self) -> int:
+        c = (self.table[self.t % self.period] + self.drift * self.t) % self.n_channels
+        self.t += 1
+        return c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "period": self.period, "drift": self.drift}
+
+
+@register("hybrid_sum")
+class HybridSumGenerator(LookupTableGenerator):
+    """Hybrid of a periodic table and an arithmetic drift: ``T[t mod P] + d*t``."""
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               period: int | None = None, table: tuple[int, ...] | None = None,
+               phase: int | None = None, drift: int | None = None):
+        rng = rng or np.random.default_rng()
+        if drift is None:
+            drift = int(rng.integers(1, n_channels))
+        return super().create(n_channels, rng, period=period, table=table,
+                              phase=phase, drift=drift)
+
+
+@register("hybrid_switch")
+class HybridSwitchGenerator(Generator):
+    """Piecewise hopper that changes its rule every ``segment`` slots.
+
+    Each segment draws a fresh rule -- an arithmetic step, an order-2 affine
+    recurrence, or a short lookup table -- and continues from the current
+    channels. It models emitters that re-key or change mode on a schedule; the
+    predictor has to notice the switch and re-lock quickly.
+    """
+
+    def __init__(self, n_channels: int, segment: int, seed: int):
+        super().__init__(n_channels)
+        self.segment = int(segment)
+        self._seed = int(seed)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               segment: int = 40, seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        if seed is None:
+            seed = int(rng.integers(0, 2 ** 31))
+        return cls(n_channels=n_channels, segment=segment, seed=seed)
+
+    def reset(self) -> None:
+        self._rng = np.random.default_rng(self._seed)
+        self.t = 0
+        self.hist = [int(c) for c in self._rng.integers(0, self.n_channels, size=2)]
+        self._new_rule()
+
+    def _new_rule(self) -> None:
+        M = self.n_channels
+        kind = ("step", "affine2", "table")[int(self._rng.integers(0, 3))]
+        if kind == "step":
+            self.rule = ("step", int(self._rng.integers(1, M)))
+        elif kind == "affine2":
+            for _ in range(200):
+                a1, a2, b = (int(v) for v in self._rng.integers(0, M, size=3))
+                h = list(self.hist)
+                for _ in range(48):
+                    h.append((a1 * h[-1] + a2 * h[-2] + b) % M)
+                if _lively(h[2:], M, min_distinct=6):
+                    break
+            self.rule = ("affine2", a1, a2, b)
+        else:
+            P = int(self._rng.integers(5, 13))
+            self.rule = ("table", tuple(int(c) for c in self._rng.integers(0, M, size=P)))
+
+    def next_channel(self) -> int:
+        if self.t > 0 and self.t % self.segment == 0:
+            self._new_rule()
+        M = self.n_channels
+        r = self.rule
+        if r[0] == "step":
+            c = (self.hist[-1] + r[1]) % M
+        elif r[0] == "affine2":
+            c = (r[1] * self.hist[-1] + r[2] * self.hist[-2] + r[3]) % M
+        else:
+            c = r[1][self.t % len(r[1])]
+        self.hist = [self.hist[-1], c]
+        self.t += 1
+        return c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "segment": self.segment}
+
+
+@register("noisy_rule")
+class NoisyRuleGenerator(Generator):
+    """Stochastic hopper with structure: an affine rule plus random jumps.
+
+    ``c_t = a c_{t-1} + b`` with probability ``1 - eps``, otherwise a uniformly
+    random channel. The best achievable top-1 is about ``1 - eps + eps/M``: the
+    jumps are pure entropy no predictor can beat, the rule part is learnable.
+    """
+
+    def __init__(self, n_channels: int, a: int, b: int, eps: float, start: int, seed: int):
+        super().__init__(n_channels)
+        self.a, self.b = int(a) % n_channels, int(b) % n_channels
+        self.eps = float(eps)
+        self._start, self._seed = int(start) % n_channels, int(seed)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               eps: float = 0.1, a: int | None = None, b: int | None = None,
+               start: int | None = None):
+        rng = rng or np.random.default_rng()
+        if a is None:   # a unit multiplier permutes the channels, so no collapse
+            a = int(rng.choice([x for x in range(1, n_channels) if math.gcd(x, n_channels) == 1]))
+        if b is None:
+            b = int(rng.integers(1, n_channels))
+        if start is None:
+            start = int(rng.integers(0, n_channels))
+        return cls(n_channels, a, b, eps, start, int(rng.integers(0, 2 ** 31)))
+
+    def reset(self) -> None:
+        self._rng = np.random.default_rng(self._seed)
+        self.c = self._start
+
+    def next_channel(self) -> int:
+        if self._rng.random() < self.eps:
+            self.c = int(self._rng.integers(0, self.n_channels))
+        else:
+            self.c = (self.a * self.c + self.b) % self.n_channels
+        return self.c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "eps": self.eps}

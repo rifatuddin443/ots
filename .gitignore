@@ -14,8 +14,17 @@ data/*.json
 
 # Keep the data/ directory itself
 !data/.gitkeep
+# Vendored dataset provenance (RFUAV Table 4) is source, not generated output
+!data/rfuav_table4.source.json
 
 # venv / tooling
 .venv/
 venv/
 .DS_Store
+ots_website.zip
+
+# LaTeX build files
+docs/paper/**/*.aux
+docs/paper/**/*.log
+docs/paper/**/*.out
+ots_conference_paper_ieee.zip
