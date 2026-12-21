@@ -979,6 +979,8 @@ tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
 tests/test_private_learners.py    16 tests for the DP hoppers, accounting, exact-replay and ridge invariance
 tests/test_pvm.py                 12 tests for Propose→Verify→Mix (1 torch test skips if absent)
+tests/test_extended_generators.py 35 tests for the 16 extended FH families (coding-theory, hard keyed, new schemes)
+tests/test_extended_experts.py   13 tests for the pary_bm / without_replacement / subband experts
 tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
 tests/test_rl.py                  22 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay, random-barrage floor)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
@@ -1068,5 +1070,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 366 tests
+python -m pytest        # 442 tests (1 skips without torch)
 ```

@@ -1279,3 +1279,962 @@ class NoisyRuleGenerator(Generator):
 
     def describe(self) -> dict:
         return {"name": self.name, "n_channels": self.n_channels, "eps": self.eps}
+
+
+# =====================================================================
+# Extended hop families (added for the "other frequency-hopping algorithms"
+# survey). Three groups:
+#
+#   A. Classic coding-theory FH sequence families (Welch-Costas exponential,
+#      Reed-Solomon / geometric, p-ary Lempel-Greenberger m-sequences).
+#   B. Keyed generators built to resist the *current* cryptanalysis experts
+#      (Geffe combiner, irregularly clocked LFSRs, xorshift128, PCG,
+#      inversive-congruential, multiply-with-carry, Blum-Blum-Shub).
+#   C. Hopping *schemes* that change the mechanism rather than the PRNG
+#      (per-frame permutation, adaptive remapping, message-driven/differential,
+#      uncoordinated, two-level sub-band, pseudo-random dwell timing).
+#
+# None of these has a dedicated identification expert, so a correct bank routes
+# them to "unknown" (H_0); they exist to stress *next-channel prediction* and
+# the cryptanalysis experts, exactly like the existing "new algorithm" set.
+# =====================================================================
+
+
+def _is_prime(n: int) -> bool:
+    n = int(n)
+    if n < 2:
+        return False
+    if n % 2 == 0:
+        return n == 2
+    if n % 3 == 0:
+        return n == 3
+    i = 5
+    while i * i <= n:
+        if n % i == 0 or n % (i + 2) == 0:
+            return False
+        i += 6
+    return True
+
+
+def _largest_prime_leq(n: int) -> int:
+    n = int(n)
+    while n >= 2:
+        if _is_prime(n):
+            return n
+        n -= 1
+    raise ValueError(f"no prime <= {n}")
+
+
+def _smallest_prime_geq(n: int) -> int:
+    n = max(2, int(n))
+    while not _is_prime(n):
+        n += 1
+    return n
+
+
+def _prime_factors(m: int) -> set:
+    m = int(m)
+    factors = set()
+    d = 2
+    while d * d <= m:
+        if m % d == 0:
+            factors.add(d)
+            while m % d == 0:
+                m //= d
+        d += 1 if d == 2 else 2
+    if m > 1:
+        factors.add(m)
+    return factors
+
+
+def _primitive_root(p: int) -> int:
+    """Smallest primitive root modulo a prime ``p``."""
+    if p == 2:
+        return 1
+    phi = p - 1
+    factors = _prime_factors(phi)
+    for g in range(2, p):
+        if all(pow(g, phi // f, p) != 1 for f in factors):
+            return g
+    raise ValueError(f"no primitive root for {p}")  # pragma: no cover
+
+
+class _BitLFSR:
+    """Minimal Fibonacci LFSR over GF(2): one output bit (lsb) per clock.
+
+    Same convention as :class:`LFSRGenerator` (output = low bit, feedback =
+    parity of ``state & taps`` shifted into the high bit), factored out so the
+    combination / clock-controlled generators can drive several registers.
+    """
+
+    def __init__(self, length: int, taps: int, state: int):
+        self.length = int(length)
+        self.taps = int(taps)
+        self.mask = (1 << self.length) - 1
+        self._init = (int(state) & self.mask) or 1
+        self.state = self._init
+
+    def reset(self) -> None:
+        self.state = self._init
+
+    def clock(self) -> int:
+        out = self.state & 1
+        fb = _parity(self.state & self.taps)
+        self.state = (self.state >> 1) | (fb << (self.length - 1))
+        return out
+
+
+# --------------------------------------------- A. coding-theory FH families ----
+@register("welch_costas")
+class WelchCostasGenerator(Generator):
+    """Welch construction (exponential) Costas array: ``c_t = g^t mod p`` - 1.
+
+    For a prime ``p`` and primitive root ``g``, the exponentials ``g^t mod p``
+    run through every residue ``1..p-1`` exactly once per period ``p-1`` -- a
+    full-band permutation with the Costas (one-coincidence) autocorrelation that
+    makes it a textbook FH code. With ``M = 16`` the prime is ``p = 17`` so the
+    pattern is a clean length-16 permutation of all channels. It has no dedicated
+    expert; the universal / rule-search predictor sees it as a period-``(p-1)``
+    permutation.
+    """
+
+    def __init__(self, n_channels: int, prime: int, root: int, phase: int):
+        super().__init__(n_channels)
+        self.p = int(prime)
+        self.g = int(root) % self.p
+        self._phase = int(phase) % (self.p - 1)
+        self.t = self._phase
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               prime: int | None = None, root: int | None = None, phase: int | None = None):
+        rng = rng or np.random.default_rng()
+        p = int(prime) if prime is not None else _largest_prime_leq(n_channels + 1)
+        g = int(root) if root is not None else _primitive_root(p)
+        if phase is None:
+            phase = int(rng.integers(0, p - 1))
+        return cls(n_channels=n_channels, prime=p, root=g, phase=phase)
+
+    def reset(self) -> None:
+        self.t = self._phase
+
+    def next_channel(self) -> int:
+        self.t += 1
+        e = pow(self.g, self.t, self.p)          # in 1..p-1
+        return (e - 1) % self.n_channels
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "prime": self.p, "root": self.g, "period": self.p - 1}
+
+
+@register("reed_solomon")
+class ReedSolomonFHGenerator(Generator):
+    """Reed-Solomon / geometric FH: ``c_t = sum_j a_j (alpha^t)^j mod p``.
+
+    A polynomial evaluated at *powers of a primitive element* ``alpha^t`` (a
+    geometric argument), unlike :class:`PolynomialGenerator`, which evaluates a
+    polynomial in ``t`` itself. Degree 1 (the default) is the classic RS coset
+    ``k*alpha^t + b``; higher degrees give the general RS hop codeword. The
+    rule-search library (which knows finite-difference rules in ``t``) does not
+    match the geometric recurrence, so it is a genuine out-of-library target.
+    """
+
+    def __init__(self, n_channels: int, prime: int, root: int,
+                 coeffs: tuple[int, ...], phase: int):
+        super().__init__(n_channels)
+        self.p = int(prime)
+        self.g = int(root) % self.p
+        self.coeffs = tuple(int(a) % self.p for a in coeffs)
+        self._phase = int(phase) % (self.p - 1)
+        self.t = self._phase
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               degree: int = 1, prime: int | None = None, root: int | None = None,
+               coeffs: tuple[int, ...] | None = None, phase: int | None = None):
+        rng = rng or np.random.default_rng()
+        p = int(prime) if prime is not None else _largest_prime_leq(n_channels)
+        g = int(root) if root is not None else _primitive_root(p)
+        if coeffs is None:
+            d = int(degree)
+            coeffs = [int(rng.integers(0, p)) for _ in range(d + 1)]
+            coeffs[-1] = int(rng.integers(1, p))        # leading coefficient nonzero
+        if phase is None:
+            phase = int(rng.integers(0, p - 1))
+        return cls(n_channels=n_channels, prime=p, root=g, coeffs=tuple(coeffs), phase=phase)
+
+    def reset(self) -> None:
+        self.t = self._phase
+
+    def next_channel(self) -> int:
+        x = pow(self.g, self.t, self.p)
+        self.t += 1
+        c, xp = 0, 1
+        for a in self.coeffs:
+            c = (c + a * xp) % self.p
+            xp = (xp * x) % self.p
+        return c % self.n_channels
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "prime": self.p, "degree": len(self.coeffs) - 1}
+
+
+@register("lempel_greenberger")
+class LempelGreenbergerGenerator(Generator):
+    """p-ary Lempel-Greenberger m-sequence: a linear recurrence over GF(p).
+
+    The p-ary generalisation of the binary :class:`LFSRGenerator`:
+    ``s_t = (sum_i c_i s_{t-i}) mod p`` with a *primitive* connection, so the
+    symbol stream has maximal period ``p^n - 1`` and flat (ideal) hit
+    autocorrelation -- the standard way to build many-user FH sets. Defaults use
+    the largest prime ``<= M`` and order 2; the channel is the output symbol in
+    ``[0, p)``. Binary Berlekamp-Massey (GF(2)) cannot recover a GF(p) recurrence.
+    """
+
+    def __init__(self, n_channels: int, prime: int, coeffs: tuple[int, ...],
+                 state: tuple[int, ...]):
+        super().__init__(n_channels)
+        self.p = int(prime)
+        self.coeffs = tuple(int(c) % self.p for c in coeffs)      # c_1 .. c_n
+        self.order = len(self.coeffs)
+        self._init = tuple(int(s) % self.p for s in state)
+        if len(self._init) != self.order:
+            raise ValueError("state length must equal recurrence order")
+        self.hist = list(self._init)
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               order: int = 2, prime: int | None = None,
+               coeffs: tuple[int, ...] | None = None, state: tuple[int, ...] | None = None):
+        rng = rng or np.random.default_rng()
+        p = int(prime) if prime is not None else _largest_prime_leq(n_channels)
+        n = len(coeffs) if coeffs is not None else int(order)
+
+        def period_ok(cf: tuple[int, ...]) -> bool:
+            target = p ** n - 1
+            start = tuple([0] * (n - 1) + [1])
+            cur = list(start)
+            for k in range(1, target + 1):
+                nxt = sum(cf[i] * cur[-1 - i] for i in range(n)) % p
+                cur = (cur + [nxt])[-n:]
+                if tuple(cur) == start:
+                    return k == target
+            return False
+
+        if coeffs is None:
+            for _ in range(5000):
+                cf = tuple(int(rng.integers(0, p)) for _ in range(n))
+                if cf[-1] == 0:                               # c_n must be nonzero
+                    continue
+                if period_ok(cf):
+                    coeffs = cf
+                    break
+            if coeffs is None:                                # pragma: no cover
+                raise ValueError("could not find a primitive p-ary recurrence")
+        if state is None:
+            state = tuple(int(rng.integers(0, p)) for _ in range(n))
+            if all(s == 0 for s in state):
+                state = (1,) + state[1:]
+        return cls(n_channels=n_channels, prime=p, coeffs=tuple(coeffs), state=tuple(state))
+
+    def reset(self) -> None:
+        self.hist = list(self._init)
+
+    def next_channel(self) -> int:
+        c = sum(self.coeffs[i] * self.hist[-1 - i] for i in range(self.order)) % self.p
+        self.hist.append(c)
+        if len(self.hist) > self.order:
+            self.hist = self.hist[-self.order:]
+        return c % self.n_channels
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "prime": self.p, "order": self.order}
+
+
+# ------------------------------------- B. keyed generators that resist experts --
+@register("geffe")
+class GeffeGenerator(Generator):
+    """Geffe combination generator: three LFSRs through a selecting combiner.
+
+    ``z = x1 if x2 else x3`` (a multiplexer on the middle register). The output
+    is nonlinear, so the single-register correlation attack built for
+    :class:`FilteredLFSRGenerator` does not apply; ``b = log2(M)`` output bits
+    form each channel. Register lengths default to ``(5, 7, 9)`` (coprime
+    periods). (Geffe is correlation-weak against a dedicated per-register attack
+    -- which this bank does not have -- so it is a "breakable in principle"
+    target, not an unbreakable one.)
+    """
+
+    def __init__(self, n_channels: int, lengths: tuple[int, ...],
+                 taps: tuple[int, ...], states: tuple[int, ...]):
+        super().__init__(n_channels)
+        self.b = _bits_per_channel(n_channels)
+        self.lengths = tuple(int(x) for x in lengths)
+        self.taps = tuple(int(x) for x in taps)
+        self.states = tuple(int(x) for x in states)
+        self.regs = [_BitLFSR(L, t, s) for L, t, s in zip(self.lengths, self.taps, self.states)]
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               lengths: tuple[int, ...] = (5, 7, 9), taps: tuple[int, ...] | None = None,
+               states: tuple[int, ...] | None = None):
+        rng = rng or np.random.default_rng()
+        lengths = tuple(int(L) for L in lengths)
+        if taps is None:
+            taps = tuple(_PRIMITIVE_TAPS[L] for L in lengths)
+        if states is None:
+            states = tuple(int(rng.integers(1, 1 << L)) for L in lengths)
+        return cls(n_channels=n_channels, lengths=lengths, taps=taps, states=states)
+
+    def reset(self) -> None:
+        for r in self.regs:
+            r.reset()
+
+    def _bit(self) -> int:
+        x1, x2, x3 = (r.clock() for r in self.regs)
+        return x1 if x2 else x3
+
+    def next_channel(self) -> int:
+        c = 0
+        for _ in range(self.b):
+            c = (c << 1) | self._bit()
+        return c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "lengths": self.lengths}
+
+
+@register("clock_controlled")
+class ClockControlledGenerator(Generator):
+    """Irregularly clocked LFSR pair: shrinking / stop-and-go / self-shrinking.
+
+    Irregular decimation destroys the fixed linear recurrence that plain
+    Berlekamp-Massey (and the gap-robust state-filtered variant) assume, so the
+    channel bit stream has no low, fixed linear complexity.
+
+    * ``shrink`` (default): clock a control and a data register together; output
+      the data bit only when the control bit is 1 (bits are deleted irregularly).
+    * ``stop_go``: the data register is clocked only when the control bit is 1;
+      the last data bit is repeated otherwise.
+    * ``self_shrink``: a single register clocked in pairs ``(a, s)``; emit ``s``
+      only when ``a == 1``.
+    """
+
+    def __init__(self, n_channels: int, mode: str, ctrl: _BitLFSR,
+                 data: _BitLFSR | None):
+        super().__init__(n_channels)
+        self.b = _bits_per_channel(n_channels)
+        self.mode = str(mode)
+        self.ctrl = ctrl
+        self.data = data
+        self._last = 0
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               mode: str = "shrink", ctrl_len: int = 7, data_len: int = 9,
+               ctrl_state: int | None = None, data_state: int | None = None):
+        rng = rng or np.random.default_rng()
+        if mode == "self_shrink":
+            cl = int(ctrl_len) if ctrl_len else 11
+            cs = ctrl_state if ctrl_state is not None else int(rng.integers(1, 1 << cl))
+            return cls(n_channels, mode, _BitLFSR(cl, _PRIMITIVE_TAPS[cl], cs), None)
+        cs = ctrl_state if ctrl_state is not None else int(rng.integers(1, 1 << ctrl_len))
+        ds = data_state if data_state is not None else int(rng.integers(1, 1 << data_len))
+        ctrl = _BitLFSR(ctrl_len, _PRIMITIVE_TAPS[ctrl_len], cs)
+        data = _BitLFSR(data_len, _PRIMITIVE_TAPS[data_len], ds)
+        return cls(n_channels, mode, ctrl, data)
+
+    def reset(self) -> None:
+        self.ctrl.reset()
+        if self.data is not None:
+            self.data.reset()
+        self._last = 0
+
+    def _bit(self) -> int:
+        if self.mode == "shrink":
+            for _ in range(1024):
+                a = self.ctrl.clock()
+                s = self.data.clock()
+                if a == 1:
+                    return s
+            return s                                           # pragma: no cover
+        if self.mode == "stop_go":
+            a = self.ctrl.clock()
+            if a == 1:
+                self._last = self.data.clock()
+            return self._last
+        if self.mode == "self_shrink":
+            for _ in range(1024):
+                a = self.ctrl.clock()
+                s = self.ctrl.clock()
+                if a == 1:
+                    return s
+            return 0                                           # pragma: no cover
+        raise ValueError(f"unknown clock-control mode {self.mode!r}")
+
+    def next_channel(self) -> int:
+        c = 0
+        for _ in range(self.b):
+            c = (c << 1) | self._bit()
+        return c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "mode": self.mode}
+
+
+@register("xorshift")
+class XorshiftGenerator(Generator):
+    """xorshift128 (Marsaglia): a 128-bit GF(2)-linear PRNG; channel = top bits.
+
+    Linear over GF(2) like an LFSR, but with a 128-bit state its linear
+    complexity exceeds the ``bm_wide`` expert's 32-bit reach, so the GF(2)
+    recovery cannot fit it in a short window. The channel is the top
+    ``log2(M)`` bits of each 32-bit word.
+    """
+
+    MASK = (1 << 32) - 1
+
+    def __init__(self, n_channels: int, state: tuple[int, ...]):
+        super().__init__(n_channels)
+        self.b = _bits_per_channel(n_channels)
+        self._init = tuple(int(s) & self.MASK for s in state)
+        if all(s == 0 for s in self._init):
+            self._init = (1, 0, 0, 0)
+        self.s = list(self._init)
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               state: tuple[int, ...] | None = None):
+        rng = rng or np.random.default_rng()
+        if state is None:
+            state = tuple(int(rng.integers(1, 1 << 32)) for _ in range(4))
+        return cls(n_channels=n_channels, state=state)
+
+    def reset(self) -> None:
+        self.s = list(self._init)
+
+    def _u32(self) -> int:
+        t = self.s[3] & self.MASK
+        s0 = self.s[0]
+        t ^= (t << 11) & self.MASK
+        t ^= t >> 8
+        self.s[3] = self.s[2]
+        self.s[2] = self.s[1]
+        self.s[1] = self.s[0]
+        s0 ^= s0 >> 19
+        self.s[0] = (s0 ^ t) & self.MASK
+        return self.s[0]
+
+    def next_channel(self) -> int:
+        v = self._u32()
+        return (v >> (32 - self.b)) % self.n_channels
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "state_bits": 128}
+
+
+@register("pcg")
+class PCGGenerator(Generator):
+    """PCG-XSH-RR: a 64-bit LCG with a permuted (xorshift + random-rotate) output.
+
+    The underlying state advances by an LCG, but the emitted word is a nonlinear
+    permutation of the high bits (xorshift then a data-dependent rotation). That
+    output permutation is exactly what defeats both LCG experts in the bank (seed
+    search and the algebraic full-state cryptanalysis), which assume the channel
+    is a linear window of the state.
+    """
+
+    MASK64 = (1 << 64) - 1
+    MULT = 6364136223846793005
+
+    def __init__(self, n_channels: int, state: int, inc: int):
+        super().__init__(n_channels)
+        self._init_state = int(state) & self.MASK64
+        self.inc = (int(inc) | 1) & self.MASK64           # increment must be odd
+        self.state = self._init_state
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               state: int | None = None, inc: int | None = None):
+        rng = rng or np.random.default_rng()
+        if state is None:
+            state = int(rng.integers(0, 1 << 63)) * 2 + 1
+        if inc is None:
+            inc = int(rng.integers(0, 1 << 63)) * 2 + 1
+        return cls(n_channels=n_channels, state=state, inc=inc)
+
+    def reset(self) -> None:
+        self.state = self._init_state
+
+    def _u32(self) -> int:
+        old = self.state
+        self.state = (old * self.MULT + self.inc) & self.MASK64
+        xorshifted = (((old >> 18) ^ old) >> 27) & 0xFFFFFFFF
+        rot = old >> 59
+        return ((xorshifted >> rot) | (xorshifted << ((-rot) & 31))) & 0xFFFFFFFF
+
+    def next_channel(self) -> int:
+        return self._u32() % self.n_channels
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "permuted_output": True}
+
+
+@register("inversive_cg")
+class InversiveCongruentialGenerator(Generator):
+    """Inversive congruential generator: ``x <- (a * x^{-1} + c) mod p``.
+
+    The modular inverse makes this strongly nonlinear over the field (with
+    ``0^{-1} := 0``), so none of the linear / quadratic congruential experts
+    apply. The channel is ``x mod M``; the prime ``p`` defaults to a few thousand
+    so the full state carries high per-step entropy.
+    """
+
+    def __init__(self, n_channels: int, prime: int, a: int, c: int, seed: int):
+        super().__init__(n_channels)
+        self.p = int(prime)
+        self.a = int(a) % self.p
+        self.c = int(c) % self.p
+        self._seed = int(seed) % self.p
+        self.x = self._seed
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               prime: int | None = None, a: int | None = None, c: int | None = None,
+               seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        p = int(prime) if prime is not None else _smallest_prime_geq(max(257, n_channels * 16))
+        if a is None:
+            a = int(rng.integers(1, p))
+        if c is None:
+            c = int(rng.integers(1, p))
+        if seed is None:
+            seed = int(rng.integers(0, p))
+        return cls(n_channels=n_channels, prime=p, a=a, c=c, seed=seed)
+
+    def reset(self) -> None:
+        self.x = self._seed
+
+    def next_channel(self) -> int:
+        inv = pow(self.x, -1, self.p) if self.x != 0 else 0
+        self.x = (self.a * inv + self.c) % self.p
+        return self.x % self.n_channels
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "prime": self.p}
+
+
+@register("mwc")
+class MultiplyWithCarryGenerator(Generator):
+    """Marsaglia multiply-with-carry: ``t = a*x + carry; x = t mod 2^32; carry = t >> 32``.
+
+    A long-period base-2^32 generator whose state is the ``(x, carry)`` pair. The
+    carry feedback is not a plain LCG recurrence on the output window, so the LCG
+    experts do not fit it; the channel is the top ``log2(M)`` bits of ``x``.
+    """
+
+    MASK32 = (1 << 32) - 1
+
+    def __init__(self, n_channels: int, a: int, x: int, carry: int):
+        super().__init__(n_channels)
+        self.b = _bits_per_channel(n_channels)
+        self.a = int(a)
+        self._x0 = int(x) & self.MASK32
+        self._c0 = int(carry) & self.MASK32
+        self.x = self._x0
+        self.carry = self._c0
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               a: int = 4294957665, x: int | None = None, carry: int | None = None):
+        rng = rng or np.random.default_rng()
+        if x is None:
+            x = int(rng.integers(1, 1 << 32))
+        if carry is None:
+            carry = int(rng.integers(1, a))
+        return cls(n_channels=n_channels, a=a, x=x, carry=carry)
+
+    def reset(self) -> None:
+        self.x = self._x0
+        self.carry = self._c0
+
+    def next_channel(self) -> int:
+        t = self.a * self.x + self.carry
+        self.x = t & self.MASK32
+        self.carry = t >> 32
+        return (self.x >> (32 - self.b)) % self.n_channels
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "a": self.a}
+
+
+@register("bbs")
+class BlumBlumShubGenerator(Generator):
+    """Blum-Blum-Shub: ``x <- x^2 mod n`` (``n = p*q``, Blum primes); low bit per clock.
+
+    Cryptographically strong under the quadratic-residuosity assumption, so -- like
+    the keyed CSPRNG control -- its next channel is unpredictable and a correct
+    bank must route it to "unknown". It is a second provably-hard control that is
+    *not* a block-cipher counter mode, to show the "unknown" verdict is about the
+    mechanism's hardness, not one particular construction.
+    """
+
+    def __init__(self, n_channels: int, n_mod: int, seed: int):
+        super().__init__(n_channels)
+        self.b = _bits_per_channel(n_channels)
+        self.n = int(n_mod)
+        self._seed = int(seed) % self.n
+        self.x = self._seed
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               n_mod: int | None = None, seed: int | None = None,
+               p: int | None = None, q: int | None = None):
+        rng = rng or np.random.default_rng()
+        if n_mod is None:
+            def blum_prime() -> int:
+                while True:
+                    cand = int(rng.integers(1 << 15, 1 << 16)) | 1
+                    if cand % 4 == 3 and _is_prime(cand):
+                        return cand
+            p = p or blum_prime()
+            q = q or blum_prime()
+            while q == p:
+                q = blum_prime()
+            n_mod = p * q
+        if seed is None:
+            s = int(rng.integers(2, n_mod))
+            while math.gcd(s, n_mod) != 1:
+                s = int(rng.integers(2, n_mod))
+            seed = (s * s) % n_mod
+        return cls(n_channels=n_channels, n_mod=n_mod, seed=seed)
+
+    def reset(self) -> None:
+        self.x = self._seed
+
+    def next_channel(self) -> int:
+        c = 0
+        for _ in range(self.b):
+            self.x = (self.x * self.x) % self.n
+            c = (c << 1) | (self.x & 1)
+        return c % self.n_channels
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "keyed": True}
+
+
+# ------------------------------------------ C. alternative hopping schemes ------
+@register("permutation_frame")
+class PermutationFrameGenerator(Generator):
+    """Keyed per-frame permutation: each frame visits every channel once (no repeats).
+
+    A keyed Fisher-Yates shuffle per frame (the Bluetooth-/TSCH-style "visit each
+    channel once per cycle" scheme). Even with a perfect keyed shuffle the
+    *end of each frame leaks*: once the first ``M-1`` hops are seen the last one
+    is certain, and the second-to-last is a coin flip -- a secure generator that
+    is still partly predictable because it draws *without replacement*.
+    """
+
+    def __init__(self, n_channels: int, key: int, frame: int | None = None):
+        super().__init__(n_channels)
+        self.key = int(key)
+        self.frame = int(frame) if frame else n_channels
+        if not 1 <= self.frame <= n_channels:
+            raise ValueError("frame must be in 1..n_channels")
+        self._reset_state()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               key: int | None = None, frame: int | None = None):
+        rng = rng or np.random.default_rng()
+        if key is None:
+            key = int(rng.integers(0, 1 << 31))
+        return cls(n_channels=n_channels, key=key, frame=frame)
+
+    def _make_perm(self, frame_idx: int) -> list:
+        M = self.n_channels
+        perm = list(range(M))
+        ctr = (self.key << 20) ^ (frame_idx & 0xFFFFF)
+        for i in range(M - 1, 0, -1):
+            ctr += 1
+            r = _splitmix64((ctr << 16) ^ i)
+            j = r % (i + 1)
+            perm[i], perm[j] = perm[j], perm[i]
+        return perm[: self.frame]
+
+    def _reset_state(self) -> None:
+        self._frame_idx = 0
+        self._pos = 0
+        self._perm = self._make_perm(0)
+
+    def reset(self) -> None:
+        self._reset_state()
+
+    def next_channel(self) -> int:
+        if self._pos >= len(self._perm):
+            self._frame_idx += 1
+            self._pos = 0
+            self._perm = self._make_perm(self._frame_idx)
+        c = self._perm[self._pos]
+        self._pos += 1
+        return c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "frame": self.frame}
+
+
+@register("afh_remap")
+class AFHRemapGenerator(Generator):
+    """Adaptive FH with channel remapping (Bluetooth AFH / BLE CSA#1 style).
+
+    The running counter is an arithmetic step ``u <- (u + hop) mod M`` (BLE
+    channel-selection algorithm #1); if the landed channel is on the adaptive
+    *blacklist* (a "bad" channel) it is remapped onto the used-channel subset by
+    ``used[u mod numUsed]``. This is the real-world cousin of the ad-hoc evasion
+    in ``fhew/evasion.py``: jammed channels get blacklisted and the remap moves
+    hops onto the survivors.
+    """
+
+    def __init__(self, n_channels: int, hop: int, start: int, blacklist: tuple[int, ...]):
+        super().__init__(n_channels)
+        self.hop = int(hop)
+        self._start = int(start) % n_channels
+        self._bad_set = set(int(b) % n_channels for b in blacklist)
+        self.used = [c for c in range(n_channels) if c not in self._bad_set]
+        if not self.used:
+            raise ValueError("afh_remap: blacklist removed every channel")
+        self.cur = self._start
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               hop: int | None = None, start: int | None = None,
+               blacklist: tuple[int, ...] | None = None, n_bad: int | None = None):
+        rng = rng or np.random.default_rng()
+        if hop is None:
+            hop = int(rng.integers(1, n_channels))
+            while math.gcd(hop, n_channels) != 1:
+                hop = int(rng.integers(1, n_channels))
+        if blacklist is None:
+            k = int(n_bad) if n_bad is not None else int(rng.integers(1, max(2, n_channels // 3)))
+            k = min(k, n_channels - 1)
+            blacklist = tuple(int(x) for x in rng.choice(n_channels, size=k, replace=False))
+        if start is None:
+            start = int(rng.integers(0, n_channels))
+        return cls(n_channels=n_channels, hop=hop, start=start, blacklist=tuple(blacklist))
+
+    def reset(self) -> None:
+        self.cur = self._start
+
+    def next_channel(self) -> int:
+        self.cur = (self.cur + self.hop) % self.n_channels      # unmapped counter
+        nxt = self.cur
+        if nxt in self._bad_set:
+            nxt = self.used[nxt % len(self.used)]               # CSA#1 remap
+        return nxt
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "hop": self.hop, "n_bad": len(self._bad_set)}
+
+
+@register("differential_fh")
+class DifferentialFHGenerator(Generator):
+    """Message-driven / differential FH (CHESS-style): the data picks the next hop.
+
+    Each channel has ``2^b_data`` keyed successors; the transmitted data bits
+    select which one, so ``c_t = succ[c_{t-1}][data_t]``. To a first-order Markov
+    predictor the next hop is uniform over a known set of size ``2^b_data`` -- a
+    perfect fit for the bank's *set* prediction (conformal / barrage): the exact
+    top-1 is ``2^{-b_data}`` but a size-``2^b_data`` set covers it with certainty.
+    The default ``b_data = 1`` gives two successors per channel.
+    """
+
+    def __init__(self, n_channels: int, key: int, b_data: int, start: int, msg_seed: int):
+        super().__init__(n_channels)
+        self.key = int(key)
+        self.b_data = int(b_data)
+        self.k = 1 << self.b_data
+        self._start = int(start) % n_channels
+        self._msg_seed = int(msg_seed)
+        self._build_succ()
+        self.reset()
+
+    def _build_succ(self) -> None:
+        M = self.n_channels
+        self.succ = []
+        for c in range(M):
+            self.succ.append([_splitmix64((self.key << 24) ^ (c << 8) ^ j) % M
+                              for j in range(self.k)])
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               key: int | None = None, b_data: int = 1, start: int | None = None,
+               msg_seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        if key is None:
+            key = int(rng.integers(0, 1 << 31))
+        if start is None:
+            start = int(rng.integers(0, n_channels))
+        if msg_seed is None:
+            msg_seed = int(rng.integers(0, 1 << 31))
+        return cls(n_channels=n_channels, key=key, b_data=int(b_data), start=start,
+                   msg_seed=msg_seed)
+
+    def reset(self) -> None:
+        self.c = self._start
+        self._msg = np.random.default_rng(self._msg_seed)
+
+    def next_channel(self) -> int:
+        idx = int(self._msg.integers(0, self.k))
+        self.c = self.succ[self.c][idx]
+        return self.c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "successors_per_channel": self.k}
+
+
+@register("uncoordinated_fh")
+class UncoordinatedFHGenerator(Generator):
+    """Uncoordinated FH: every hop drawn uniformly at random, no shared key.
+
+    Behaviourally at the barrage floor like :class:`EntropyMaxGenerator`, but a
+    distinct threat model (no coordinating key between the two radios at all, as
+    in uncoordinated-FH rendezvous schemes), so it is kept as its own family. A
+    correct system reports "unknown" and predicts at chance.
+    """
+
+    def __init__(self, n_channels: int, seed: int):
+        super().__init__(n_channels)
+        self._seed = int(seed)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        if seed is None:
+            seed = int(rng.integers(0, 1 << 31))
+        return cls(n_channels=n_channels, seed=seed)
+
+    def reset(self) -> None:
+        self._rng = np.random.default_rng(self._seed)
+
+    def next_channel(self) -> int:
+        return int(self._rng.integers(0, self.n_channels))
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels}
+
+
+@register("subband_hop")
+class SubbandHopGenerator(Generator):
+    """Two-level (sub-band) hopping: a slow sequence picks the band, a fast one the channel.
+
+    The band walks by an arithmetic step every ``band_dwell`` slots (predictable);
+    the channel within the band is pseudo-random (unpredictable). So the system
+    can call the *band* -- a size-``band_size`` set that always covers the true
+    hop -- long before, or without ever, pinning the exact channel. Partial
+    predictability that a flat predictor misses.
+    """
+
+    def __init__(self, n_channels: int, n_bands: int, band_dwell: int,
+                 band_step: int, band_start: int, seed: int):
+        super().__init__(n_channels)
+        if n_channels % int(n_bands) != 0:
+            raise ValueError("n_bands must divide n_channels")
+        self.n_bands = int(n_bands)
+        self.band_size = n_channels // self.n_bands
+        self.band_dwell = max(1, int(band_dwell))
+        self.band_step = int(band_step)
+        self._band_start = int(band_start) % self.n_bands
+        self._seed = int(seed)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               n_bands: int = 4, band_dwell: int = 5, band_step: int | None = None,
+               band_start: int | None = None, seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        n_bands = int(n_bands)
+        while n_bands > 1 and n_channels % n_bands != 0:
+            n_bands -= 1
+        if band_step is None:
+            band_step = int(rng.integers(1, max(2, n_bands)))
+        if band_start is None:
+            band_start = int(rng.integers(0, n_bands))
+        if seed is None:
+            seed = int(rng.integers(0, 1 << 31))
+        return cls(n_channels=n_channels, n_bands=n_bands, band_dwell=band_dwell,
+                   band_step=band_step, band_start=band_start, seed=seed)
+
+    def reset(self) -> None:
+        self._rng = np.random.default_rng(self._seed)
+        self.t = 0
+        self.band = self._band_start
+
+    def next_channel(self) -> int:
+        if self.t > 0 and self.t % self.band_dwell == 0:
+            self.band = (self.band + self.band_step) % self.n_bands
+        within = int(self._rng.integers(0, self.band_size))
+        self.t += 1
+        return self.band * self.band_size + within
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "n_bands": self.n_bands, "band_size": self.band_size,
+                "band_dwell": self.band_dwell}
+
+
+@register("random_dwell")
+class RandomDwellGenerator(Generator):
+    """Pseudo-random hop *timing*: a base hopper held for a random run length.
+
+    Each base channel is held for a pseudo-random number of slots in
+    ``[dmin, dmax]`` before the base generator advances, so the dwell time is
+    itself keyed (not just the channel). This is the target for the dwell
+    estimator (``fhew/dwell.py``): a long dwell is both a predictability feature
+    and a reactive-jam opening, and here that dwell varies hop to hop.
+    """
+
+    def __init__(self, n_channels: int, base_name: str, base_params: dict | None,
+                 dmin: int, dmax: int, seed: int):
+        super().__init__(n_channels)
+        self.base_name = str(base_name)
+        self.base_params = dict(base_params or {})
+        self.dmin = max(1, int(dmin))
+        self.dmax = max(self.dmin, int(dmax))
+        self._seed = int(seed)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               base: str = "weak_seed", base_params: dict | None = None,
+               dmin: int = 1, dmax: int = 6, seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        if seed is None:
+            seed = int(rng.integers(0, 1 << 31))
+        return cls(n_channels=n_channels, base_name=base, base_params=base_params,
+                   dmin=dmin, dmax=dmax, seed=seed)
+
+    def reset(self) -> None:
+        self._rng = np.random.default_rng(self._seed)
+        self._base = make_generator(self.base_name, self.n_channels,
+                                    rng=np.random.default_rng(self._seed ^ 0x5),
+                                    **self.base_params)
+        self._held = 0
+        self._cur = 0
+
+    def next_channel(self) -> int:
+        if self._held <= 0:
+            self._cur = int(self._base.next_channel())
+            self._held = int(self._rng.integers(self.dmin, self.dmax + 1))
+        self._held -= 1
+        return self._cur
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "base": self.base_name, "dwell_range": [self.dmin, self.dmax]}

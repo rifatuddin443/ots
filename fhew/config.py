@@ -107,7 +107,8 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
                             weak_keyspace=256, lcg_seed_max=1024,
                             max_order: int = 4, structured: bool = True,
                             beam_keyspace: int = 2 ** 18,
-                            max_lag: int = 64,
+                            max_lag: int = 64, extended: bool = True,
+                            subband_n_bands: int = 4,
                             neural: str | None = None,
                             neural_pretrain: dict | None = None) -> list[HypothesisSpec]:
     """Experts for the Fixed-Share **next-channel predictor** (thesis §4.2).
@@ -127,6 +128,14 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     hybrids), `seed_beam_*` (weak-seed and truncated-LCG secrets anywhere in a
     ``beam_keyspace`` / full-modulus keyspace) and `bm_wide` (LFSRs and other
     GF(2)-linear generators up to length 32).
+
+    With ``extended=True`` (the default) three more structural experts cover the
+    extended survey families with no identification expert: `pary_bm` (GF(p)
+    linear-recurrence recovery, for p-ary m-sequences such as Lempel-Greenberger),
+    `without_replacement` (per-frame permutation hoppers, which leak the frame's
+    last hop), and `subband` (two-level band prediction). Each degrades to the
+    uniform floor on a source it does not match, so Fixed-Share simply downweights
+    it there; they never lower accuracy on the existing families.
 
     ``neural`` (``"gru"``, ``"transformer"`` or ``"mamba2"``) adds the pretrained
     neural next-hop expert (:class:`~fhew.experts.NeuralPredictorHypothesis`) as one
@@ -153,6 +162,14 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
         if n_channels & (n_channels - 1) == 0:      # BM reads channel bits
             specs.append(HypothesisSpec("bm_wide", "lfsr", "bm_adaptive",
                                         options={"max_length": 32}))
+    if extended:
+        specs += [
+            HypothesisSpec("pary_bm", "lempel_greenberger", "pary_bm",
+                           options={"max_order": 3}),
+            HypothesisSpec("without_replacement", "permutation_frame", "without_replacement"),
+            HypothesisSpec("subband", "subband_hop", "subband",
+                           options={"n_bands": subband_n_bands}),
+        ]
     if neural:
         specs.append(HypothesisSpec("neural", "any", "neural",
                                     options={"arch": neural,
@@ -172,6 +189,7 @@ EXPERT_TARGET_FAMILY = {
     "markov": "markov", "context_mixing": "markov", "behaviour": "markov",
     "rule_search": "structured", "seed_beam_weak": "weak_seed",
     "seed_beam_lcg": "lcg", "bm_wide": "lfsr", "neural": "markov",
+    "pary_bm": "unknown", "without_replacement": "unknown", "subband": "unknown",
     "barrage": "unknown", "H0": "unknown",
 }
 
@@ -197,6 +215,30 @@ NEW_ALGORITHM_GENERATORS = ("lagged_fib", "quadratic_cg", "sine_map")
 #: structured sequence families covered by the rule-search expert (exp19)
 STRUCTURED_GENERATORS = ("arithmetic", "polynomial", "linear_rec", "nonlinear_rec",
                          "lookup_table", "hybrid_sum", "hybrid_switch", "noisy_rule")
+
+# ---- extended "other frequency-hopping algorithm" families -------------------
+# Three groups of additional emitters with no dedicated identification expert, so
+# a correct bank routes each to "unknown" (H_0). They stress next-channel
+# *prediction* and the cryptanalysis experts rather than identification.
+
+#: classic coding-theory FH sequence families (Welch-Costas, Reed-Solomon,
+#: p-ary Lempel-Greenberger m-sequences)
+CODING_THEORY_GENERATORS = ("welch_costas", "reed_solomon", "lempel_greenberger")
+
+#: keyed generators built to resist the current cryptanalysis experts
+KEYED_HARD_GENERATORS = ("geffe", "clock_controlled", "xorshift", "pcg",
+                         "inversive_cg", "mwc", "bbs")
+
+#: hopping *schemes* that change the mechanism rather than the PRNG
+HOPPING_SCHEME_GENERATORS = ("permutation_frame", "afh_remap", "differential_fh",
+                             "uncoordinated_fh", "subband_hop", "random_dwell")
+
+#: everything added in the extended survey, in one tuple
+EXTENDED_GENERATORS = (CODING_THEORY_GENERATORS + KEYED_HARD_GENERATORS
+                       + HOPPING_SCHEME_GENERATORS)
+
+# None has a dedicated expert, so identification should report "unknown".
+GENERATOR_TARGET_FAMILY.update({g: "unknown" for g in EXTENDED_GENERATORS})
 
 
 def specs_from_list(items: list[dict]) -> list[HypothesisSpec]:
