@@ -13,7 +13,7 @@ the alarm arrives a few slots after the switch and the anchor would still be off
 :class:`SwitchTracker` solves this with Bayesian online change-point detection
 (Adams & MacKay, 2007) whose run-length hypotheses each carry their own
 *anchored segment model*: a fresh copy of the identification bank plus the
-zero-shot universal predictors, started at the slot the segment assumes the
+training-free universal predictors, started at the slot the segment assumes the
 current generator began. Every slot a new segment is born (the "it just
 switched" hypothesis, prior mass ``hazard``) and every segment is scored by its
 sensor-aware predictive likelihood of the observation. After a real switch the
@@ -92,7 +92,7 @@ def tracker_bank_specs(n_channels: int) -> list[HypothesisSpec]:
 
 
 def universal_specs(max_order: int = 4) -> list[HypothesisSpec]:
-    """The zero-shot experts that predict generators the bank has no expert for.
+    """The training-free experts that predict generators the bank has no expert for.
 
     Context mixing (any in-context regularity), the phase-space predictor
     (unseen low-dimensional dynamics) and the rule search (arithmetic steps,

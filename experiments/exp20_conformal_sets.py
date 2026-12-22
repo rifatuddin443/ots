@@ -41,6 +41,7 @@ from fhew.conformal import (
     jam_set_from_conformal,
 )
 from fhew.config import NEW_ALGORITHM_GENERATORS, prediction_expert_specs
+from fhew import converse as cv
 from fhew.logging_utils import load_json, save_json
 from fhew.predict import ChannelPredictor
 from fhew.sensor import SensorModel
@@ -116,8 +117,10 @@ def _jam_hit_rate(cpred: ConformalChannelPredictor, true, observations, effect, 
         nxt = int(true[t + 1])
         if t >= warmup:
             hits.append(int(effect.effect_on(power, nxt) >= 0.5))
-        if len(observations[t + 1].detections) == 1:
-            cpred.calibrate(nxt in S)
+        # honest erasure feedback: calibrate on the observed clean channel only
+        nxt_obs = observations[t + 1]
+        if len(nxt_obs.detections) == 1:
+            cpred.calibrate(int(nxt_obs.detections[0].channel) in S)
     return float(np.mean(hits)) if hits else float("nan")
 
 
@@ -180,6 +183,26 @@ def compute(*, M=C.DEFAULT_M, window=140, n_seeds=12, p_d=0.95, p_fa=0.01,
                       else "new_algorithm" if gen in NEW_ALGORITHM_GENERATORS else "control"),
         }
 
+    # Fano / list-decoding floor on the set size for a MAXIMALLY unpredictable
+    # source, H(X|Y) = log M. This is binding only for the keyed-CSPRNG control
+    # (which is exactly that); a predictable source's true floor is lower, so a
+    # smaller measured set there is expected, not a violation. Certifies the
+    # CSPRNG set cannot be smaller without losing coverage (a predictability
+    # converse on the tone count). See fhew/converse.py.
+    maxent_floor = cv.set_size_lower_bound(np.log(M), alpha, M)
+    csprng_sizes = [per_gen[g]["mean_set_size"] for g in CONTROL if g in per_gen]
+    fano = {
+        "assumption": "H(X|Y) = log M (maximally unpredictable source)",
+        "alpha": alpha, "M": M,
+        "floor_set_size": float(maxent_floor),
+        "floor_log2_size": float(cv.set_size_log_lower_bound(np.log2(M), alpha, M, base=2)),
+        "note": "binding only for the keyed-CSPRNG control; predictable sources "
+                "have smaller H(X|Y) and a lower floor.",
+        "control_mean_set_size": float(np.mean(csprng_sizes)) if csprng_sizes else float("nan"),
+        "control_at_or_above_floor": bool(all(s >= maxent_floor - 1e-9 for s in csprng_sizes))
+        if csprng_sizes else False,
+    }
+
     return {
         "meta": {"M": M, "window": window, "n_seeds": n_seeds, "p_d": p_d, "p_fa": p_fa,
                  "alpha": alpha, "target_coverage": 1.0 - alpha, "gamma": gamma,
@@ -187,6 +210,7 @@ def compute(*, M=C.DEFAULT_M, window=140, n_seeds=12, p_d=0.95, p_fa=0.01,
                  "metric": "conformal next-channel coverage + set size (tones)"},
         "calibration": calib,
         "operating_point": per_gen,
+        "set_size_floor": fano,
     }
 
 
@@ -222,6 +246,10 @@ def plot(results: dict, path: str | Path) -> Path:
         axB.text(i, sizes[i] + 0.15, f"$\\kappa$={per[gn]['kappa']:.2f}",
                  ha="center", va="bottom", fontsize=7.5, color="#555", rotation=0)
     axB.axhline(meta["M"], color=style.PALETTE["grey"], ls=":", lw=1, label=f"full plan (M={meta['M']})")
+    floor = results.get("set_size_floor", {}).get("floor_set_size")
+    if floor:
+        axB.axhline(floor, color=style.PALETTE["vermillion"], ls="-.", lw=1.2,
+                    label=f"Fano floor, unpred. source ({floor:.1f})")
     axB.set_xticks(x); axB.set_xticklabels(gens, rotation=30, ha="right")
     axB.set_ylabel("mean set size = tones")
     axB.set_title(f"Adaptive set size at $1-\\alpha$={tgt:.2f}")
@@ -269,6 +297,12 @@ def main(argv=None):
     tgt = results["meta"]["target_coverage"]
     print(f"  calibration (pool): conformal tracks target; fixed top-1={cal['top1']:.2f} "
           f"top-3={cal['top3']:.2f}")
+    fano = results.get("set_size_floor")
+    if fano:
+        print(f"  Fano set-size floor (unpredictable source, alpha={fano['alpha']}): "
+              f">= {fano['floor_set_size']:.2f} tones; CSPRNG control measured "
+              f"{fano['control_mean_set_size']:.2f} "
+              f"(at/above floor: {fano['control_at_or_above_floor']})")
     print(f"  {'generator':14s} {'cover':>6s} {'tones':>6s} {'kappa':>6s} {'jam-hit':>8s} "
           f"{'top3cov':>8s}   (target={tgt:.2f})")
     for gn, d in results["operating_point"].items():

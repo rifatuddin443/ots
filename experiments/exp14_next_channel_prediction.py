@@ -7,7 +7,7 @@ one the emitter actually hops to.
 
 It makes two points the identification experiments cannot:
 
-1. The Fixed-Share predictor (`proposed`, carrying the zero-shot universal
+1. The Fixed-Share predictor (`proposed`, carrying the training-free universal
    expert) predicts the next channel for a **new algorithm the bank has no
    expert for** — the additive `lagged_fib`, the nonlinear `quadratic_cg`, the
    unseen chaotic `sine_map` — far above chance and far above an identification-

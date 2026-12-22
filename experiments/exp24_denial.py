@@ -58,8 +58,8 @@ def run_episode(cpred: ConformalChannelPredictor, ep):
             order = np.argsort(cpred.predict_next())[::-1]
             ranks.append(int(np.nonzero(order == nxt)[0][0]))
             sizes.append(len(S))
-        if len(obs[t + 1].detections) == 1:             # erasure feedback only
-            cpred.calibrate(nxt in S)
+        if len(obs[t + 1].detections) == 1:             # honest erasure feedback
+            cpred.calibrate(int(obs[t + 1].detections[0].channel) in S)
     return np.asarray(ranks), np.asarray(sizes)
 
 

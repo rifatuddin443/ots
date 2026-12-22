@@ -10,31 +10,51 @@ the emitter actually is. This module adds a **conformal prediction set**: a set
 with a controlled long-run probability ``1 - alpha`` — on *any* sequence, with no
 distributional assumption, including a generator the bank has no expert for.
 
-Method — Adaptive Conformal Inference (ACI) over an APS-style set
-----------------------------------------------------------------
+Method — online quantile tracking over an APS-style set
+-------------------------------------------------------
 Standard split-conformal assumes exchangeability, which a non-stationary FH
-stream violates. We instead use the distribution-free *online* calibration of
-Gibbs & Candès (Adaptive Conformal Inference): maintain an effective miscoverage
-level ``alpha_t`` and, at each slot, form the smallest top-ranked set whose
-predictive mass reaches ``1 - alpha_t`` (an adaptive-prediction-set, APS, rule)::
+stream violates. We instead calibrate *online*: maintain an effective
+miscoverage level ``alpha_t`` and, at each slot, form the smallest top-ranked
+set whose predictive mass reaches ``1 - alpha_t`` (an adaptive-prediction-set,
+APS, rule)::
 
     S_t = smallest {channels by descending p} with cumulative mass >= 1 - alpha_t
-    err_t = 0 if next channel in S_t else 1
+    err_t = 0 if realised next channel in S_t else 1
     alpha_{t+1} = clip( alpha_t + gamma * (alpha - err_t),  0, 1 )
 
 A miss (``err_t = 1``) lowers ``alpha_t`` and so *grows* the next set; a
-comfortable hit shrinks it. The realised miscoverage converges to ``alpha`` for
-an arbitrary sequence (the ACI guarantee), because ``alpha_t`` is bounded and the
-update is a bounded-gradient online step — the same style of argument as the
-CDT knob in :mod:`fhew.allocator`.
+comfortable hit shrinks it.
 
-**Erasure feedback (the FH twist).** The calibration signal — "was the realised
-next hop in the set?" — is only available on a *clean* slot (one single
-detection). On a missed or false-alarm slot there is no ground truth to
-calibrate against, so :meth:`ConformalChannelPredictor.calibrate` is simply not
-called and ``alpha_t`` holds. Coverage is therefore guaranteed over the clean
-sub-stream, which is all a passive node ever gets; this is stated honestly rather
-than assuming full feedback.
+**This is quantile tracking, not Gibbs–Candès ACI.** The recursion above is the
+proportional (P) term of the conformal-PID controller of Angelopoulos, Candès &
+Tibshirani (*Conformal PID control for time-series prediction*, NeurIPS 2023,
+https://arxiv.org/abs/2307.16895); Gibbs & Candès ACI
+(https://arxiv.org/abs/2106.00170) instead re-thresholds a growing window of past
+calibration scores. We use the tracking form because it is O(1) per slot.
+
+**What the guarantee actually is.** The textbook long-run-coverage argument for
+this recursion needs ``alpha_t`` to range over the *whole* real line; here it is
+clipped to ``[0, 1]`` (a set cannot have negative or >M mass), which voids that
+proof unless the predictor's mass on the realised channel never falls below
+``gamma * (1 - alpha)``. We therefore report realised coverage as an *empirical*
+result. The finite-horizon slack of the unclipped recursion is ``|alpha_hat_T -
+alpha| <= (alpha_1 + gamma) / (gamma * T_eff)`` where ``T_eff`` is the number of
+*calibrated* (clean) slots; with ``gamma = 0.02`` and ~112 clean slots per
+140-hop episode this slack is ~=0.4, i.e. the per-episode certificate is weak and
+coverage is meaningful only pooled over many episodes. See
+``docs/paper/theory_notes.md`` for the statement and the all-slot version.
+
+**Honest erasure feedback (the FH twist).** The calibration signal — "was the
+realised next hop in the set?" — is only available on a *clean* slot (a single
+detection). Crucially, a passive node cannot see the *true* hop, only the
+*observed* single-detection channel, which on a contested sensor is a false alarm
+on a sizeable fraction of clean slots (the true hop having been missed). The
+calibration bit is therefore ``observed_clean_channel in S_t`` — what the node
+really learns — **not** ``true_channel in S_t``. Scoring (realised coverage) is
+measured against the hidden truth; calibration is driven by the observable bit
+only. On a missed or multi-detection slot there is no realised channel to
+calibrate against, so :meth:`ConformalChannelPredictor.calibrate` is not called
+and ``alpha_t`` holds.
 
 Why this matters for action (coupling to Layer 4)
 -------------------------------------------------
@@ -94,8 +114,9 @@ class ConformalChannelPredictor:
         Target miscoverage in ``(0, 1)``; the set is calibrated to contain the
         true next channel ``1 - alpha`` of the time (default ``0.1`` → 90 %).
     gamma:
-        ACI step size. Larger reacts faster to coverage drift (e.g. after a
-        regime switch) at the cost of a noisier set size.
+        Quantile-tracking step size. Larger reacts faster to coverage drift
+        (e.g. after a regime switch) at the cost of a noisier set size and a
+        larger finite-horizon slack (see module docstring).
     min_size:
         Floor on the set size (default 1 — always name at least one channel).
     """
@@ -138,10 +159,13 @@ class ConformalChannelPredictor:
 
     # -------------------------------------------------------------- calibration
     def calibrate(self, covered: bool) -> float:
-        """Update the effective level from one feedback bit (was the hop covered?).
+        """Update the effective level from one feedback bit.
 
-        Call this only when a clean realised next channel is available (erasure
-        feedback). Returns the new effective level ``1 - alpha_t``.
+        ``covered`` must be computed from the *observable* realised channel — on a
+        clean (single-detection) slot, whether the node's single detection fell in
+        the set — never from the hidden true channel. Call this only when such an
+        observable realised channel exists (honest erasure feedback). Returns the
+        new effective level ``1 - alpha_t``.
         """
         err = 0.0 if covered else 1.0
         self.alpha_t = float(np.clip(self.alpha_t + self.gamma * (self.alpha - err), 0.0, 1.0))
@@ -209,12 +233,13 @@ def conformal_over_episode(cpred: ConformalChannelPredictor, true_channels, obse
     """Run a conformal predictor over one episode and score coverage + set size.
 
     At each slot ``t`` the predictor ingests ``observations[t]`` and then forms a
-    set ``S_t`` for channel ``t+1``. Coverage is measured against the hidden
+    set ``S_t`` for channel ``t+1``. Coverage is *scored* against the hidden
     ``true_channels`` (used only for scoring, never shown to the predictor). The
-    ACI calibration step is driven by *erasure feedback*: it fires only when slot
-    ``t+1`` is clean (a single detection), i.e. when a passive node would actually
-    learn the realised hop. ``warmup`` slots are ingested but excluded from the
-    score.
+    quantile-tracking calibration step is driven by *honest erasure feedback*: it
+    fires only when slot ``t+1`` is clean (a single detection), and the feedback
+    bit is whether that single *observed* channel (which may be a false alarm)
+    lands in ``S_t`` — what a passive node actually learns — not whether the true
+    hop does. ``warmup`` slots are ingested but excluded from the score.
     """
     true = np.asarray(true_channels, dtype=np.int64)
     window = len(observations)
@@ -227,15 +252,16 @@ def conformal_over_episode(cpred: ConformalChannelPredictor, true_channels, obse
             break
         S = cpred.prediction_set()
         nxt = int(true[t + 1])
-        hit = nxt in S
+        hit = nxt in S                      # scoring bit (hidden truth)
         if t >= warmup:
             covered.append(int(hit))
             sizes.append(len(S))
             levels.append(cpred.level())
             kappas.append(cpred.predictability())
-        # erasure feedback: calibrate only when the next slot is clean
-        if _clean_channel(observations[t + 1]) is not None:
-            cpred.calibrate(hit)
+        # honest erasure feedback: calibrate on the OBSERVED clean channel only
+        obs_ch = _clean_channel(observations[t + 1])
+        if obs_ch is not None:
+            cpred.calibrate(obs_ch in S)
     n = len(covered)
     nan = float("nan")
     return ConformalScore(

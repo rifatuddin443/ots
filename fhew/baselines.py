@@ -286,6 +286,22 @@ class LearnedClassifier:
         idx = np.argmax(self.predict_proba(X), axis=1)
         return [self.classes[i] for i in idx]
 
+    def chow_label(self, X: np.ndarray, threshold: float,
+                   reject_label: str = "unknown") -> list[str]:
+        """Chow's reject-option rule: declare the argmax class only if its
+        probability reaches ``threshold``, otherwise abstain (``reject_label``).
+
+        This is the fair discriminative counterpart to the bank's generative
+        ``H_0``: a closed-set classifier that abstains when unsure. Sweeping
+        ``threshold`` traces the hard-false-ID vs abstention trade-off.
+        """
+        proba = self.predict_proba(X)
+        out = []
+        for row in proba:
+            top = int(np.argmax(row))
+            out.append(self.classes[top] if row[top] >= threshold else reject_label)
+        return out
+
     # ------------------------------------------------------- streaming helpers
     def declare_over_stream(self, obs_list: list[Observation], channels: ChannelSet,
                             threshold: float = 0.95, min_slots: int = 2,

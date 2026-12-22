@@ -130,13 +130,15 @@ def test_jam_hit_tracks_coverage():
 
 # ------------------------------------------------------- 5. converse (exp20)
 def test_converse_bound_is_a_lower_bound():
+    # Model-based converse: the measured sensor-aware test sits at or above the
+    # kl(delta,1-delta)/(P_d KL*) floor (allow a small Monte-Carlo slack).
     from experiments import exp21_identification_converse as E
-    r = E.compute(n_seeds=10, drift_seeds=8, window=160,
-                  delta_grid=(0.1, 0.05, 0.01), p_d_grid=(1.0, 0.8, 0.6))
-    effs = [row["efficiency"] for row in r["panelA_delta"]["rows"] + r["panelB_pd"]["rows"]
-            if row["efficiency"] == row["efficiency"]]
+    r = E.compute(n_seeds=120, window=600, eps=0.5,
+                  delta_grid=(0.1, 0.05, 0.01), p_d_grid=(1.0, 0.8, 0.6),
+                  eps_grid=(0.6, 0.4))
+    rows = (r["panelA_delta"]["rows"] + r["panelB_pd"]["rows"]
+            + r["panelC_closeness"]["rows"])
+    effs = [row["efficiency"] for row in rows if row["efficiency"] == row["efficiency"]]
     assert effs
-    # measured hops never materially below the information floor (allow slack for
-    # the drift estimator's noise)
-    assert min(effs) >= 0.75
+    assert min(effs) >= 0.95          # never materially below the information floor
     assert r["efficiency"]["mean"] >= 1.0

@@ -10,7 +10,7 @@ JSONs in `results/`; seed counts and sensor conditions are stated per experiment
 > predicts the **next channel** the emitter will hop to (top-1 accuracy). Because
 > the bank is necessarily *limited*, prediction must also hold for a generator no
 > expert was built for. Both requirements are met by a Fixed-Share expert mixture
-> (Section 4.7, thesis §4.2) that always carries a zero-shot **universal
+> (Section 4.7, thesis §4.2) that always carries a training-free **universal
 > predictor**: on a brand-new algorithm it keeps predicting the next channel where
 > an identification-only bank collapses to the uniform floor (Section 5.14,
 > `exp14`). Prediction is the headline; identification (Sections 5.1–5.13) is the
@@ -128,7 +128,7 @@ thesis mixture can later weight any of them by realised skill.
 | Parametric chaos ID | logistic/tent/Hénon | posterior over induced symbolic-dynamics models |
 | Phase-space predictor | unknown chaotic | delay embedding + k-NN |
 | Markov / n-gram | empirical regularity | online-fitted transition |
-| Context-mixing (zero-shot) | any learnable, gap-robust | variable-order Markov mixture |
+| Context-mixing (training-free) | any learnable, gap-robust | variable-order Markov mixture |
 | Behaviour model | reactive/learned policy | recency-weighted predictor |
 | Prior-weighted barrage | none assumed | the zero-hop floor |
 | `H_0` | none-of-the-above | uniform / occupancy / Markov floor |
@@ -251,7 +251,7 @@ w_{t+1} ← (1 − α) · w_{t+1} + α/N                 # Fixed-Share floor (re
 p̂_t(c) = Σ_i w_t(i) · p_i(c)                      # mixed next-channel distribution
 ```
 
-The expert list always includes a **zero-shot universal predictor** — a
+The expert list always includes a **training-free universal predictor** — a
 gap-robust variable-order Markov (context-mixing) model that recovers in-context
 regularity of *any* order, plus a phase-space predictor for unseen chaotic
 dynamics and the barrage floor. This is what makes the predictor survive a

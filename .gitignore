@@ -8,8 +8,12 @@ dist/
 .pytest_cache/
 .ipynb_checkpoints/
 
-# Generated experiment outputs (regenerate with: python -m scripts.run_all)
-results/
+# Generated experiment outputs (regenerate with: python -m scripts.run_all).
+# Result JSON is committed for reproducibility (carries seeds + metadata); the
+# large regenerable figures and the summary are not.
+results/figures/
+results/*.png
+results/summary.json
 data/*.json
 
 # Keep the data/ directory itself

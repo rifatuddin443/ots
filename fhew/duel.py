@@ -202,6 +202,7 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
 
     power_cur = np.zeros(M, dtype=np.float64)   # committed for slot 0 (nothing yet)
     c_cur = emitter.next_channel(None)          # c_0: no feedback has arrived
+    prev_set = None                             # conformal set predicted for this slot
     result = DuelResult(meta={"window": window, "plan": jammer.plan,
                               "deception": deception is not None,
                               "feedback_mode": emitter.cfg.feedback_mode})
@@ -217,6 +218,14 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
         else:
             o, decoys = o_real, ()
 
+        # honest conformal calibration: the set predicted LAST slot for this slot
+        # is scored against the channel the jammer actually observes now (clean
+        # slots only; a decoy counts as observed, as a real passive node would).
+        if jammer.cpred is not None and prev_set is not None:
+            obs_ch = jammer._clean(o)
+            if obs_ch is not None:
+                jammer.calibrate_conformal(int(obs_ch) in prev_set)
+
         # 3. OTS ingests the (corrupted) observation and plans next slot's jam
         jammer.observe(o)
         p_next = jammer.predict_next()
@@ -230,9 +239,7 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
                              jammed_mask=jammed_mask)
         c_next = emitter.next_channel(fb) if t < window - 1 else None
 
-        # conformal calibration: did the committed jam set cover the realised next hop?
-        if jammer.cpred is not None and c_next is not None and _set is not None:
-            jammer.calibrate_conformal(c_next in _set)
+        prev_set = _set    # scored next slot against the observed channel
 
         result.slots.append(DuelSlot(
             slot=t, true_channel=int(c_cur), effect_on_true=float(eff), denied=denied,

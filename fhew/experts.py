@@ -338,7 +338,7 @@ class ContextMixingHypothesis(_PredictorHypothesis):
     context, and the mixture weights them by recent predictive log-loss
     (exponential weights). It adapts in-context across the whole adversary
     library with no per-sequence training, standing in for the journal's
-    zero-shot neural expert without a deep-learning dependency. This is the
+    training-free universal expert without a deep-learning dependency. This is the
     expert that lets the system **predict a generator it has no dedicated expert
     for**: a variable-order rule (e.g. ``c_t = c_{t-1} + c_{t-2}``) is recovered
     in-context even though no bank hypothesis targets it.

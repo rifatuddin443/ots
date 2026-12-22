@@ -110,7 +110,7 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
                             max_lag: int = 64) -> list[HypothesisSpec]:
     """Experts for the Fixed-Share **next-channel predictor** (thesis §4.2).
 
-    The identification experts (one per known family) plus a *zero-shot universal
+    The identification experts (one per known family) plus a *training-free universal
     predictor* and the model-free fallbacks, so the next-channel prediction keeps
     working on a generator the bank has no dedicated expert for ("if a new algo
     is used, still predict the next channel"). The universal `context_mixing`
@@ -172,15 +172,41 @@ GENERATOR_TARGET_FAMILY = {
     # "new algorithm" families: no dedicated expert, so identification routes to
     # unknown; they exist to test next-channel *prediction*, not identification.
     "lagged_fib": "unknown", "quadratic_cg": "unknown", "sine_map": "unknown",
+    # held out of EVERY expert (wide hidden state + nonlinear output): expected to
+    # route to unknown AND predict near the 1/M floor under a training-free bank.
+    "pcg": "unknown", "xoshiro": "unknown",
     # structured sequence families: predicted by rule search, not identified
     "arithmetic": "structured", "polynomial": "structured", "linear_rec": "structured",
     "nonlinear_rec": "structured", "lookup_table": "structured",
     "hybrid_sum": "structured", "hybrid_switch": "structured", "noisy_rule": "structured",
 }
 
-#: "new algorithm" generators held out of every bank, used by the prediction
-#: benchmark to show the universal predictor generalises beyond the bank.
+#: "new algorithm" generators with no dedicated identification expert, used by the
+#: prediction benchmark. `lagged_fib`/`quadratic_cg`/`sine_map` carry exploitable
+#: low-order / chaotic structure the mixture can still learn; `pcg`/`xoshiro` are
+#: held out of EVERY expert (see generators.py) and are the honest hard cases.
 NEW_ALGORITHM_GENERATORS = ("lagged_fib", "quadratic_cg", "sine_map")
+
+#: held out of rule search, BM and the context model too (wide hidden state +
+#: nonlinear output) - expected near-chance prediction for a training-free bank.
+HELD_OUT_HARD_GENERATORS = ("pcg", "xoshiro")
+
+
+def universal_only_expert_specs(n_channels: int, *, max_order: int = 4) -> list[HypothesisSpec]:
+    """The *training-free universal* predictor alone: no per-family identification
+    expert, no rule search, no seed beam, no Berlekamp-Massey.
+
+    Just the variable-order context-mixing model, the phase-space (chaos) carrier
+    and the uniform `barrage` floor. Use this to report what the universal path
+    predicts on its own, with every leak to a dedicated/algebraic expert closed
+    (the honest "zero prior knowledge" number behind the prediction claim).
+    """
+    return [
+        HypothesisSpec("context_mixing", "markov", "context_mixing",
+                       options={"max_order": max_order}),
+        HypothesisSpec("phase_space", "logistic", "phase_space"),
+        HypothesisSpec("barrage", "none", "barrage"),
+    ]
 
 #: structured sequence families covered by the rule-search expert (exp19)
 STRUCTURED_GENERATORS = ("arithmetic", "polynomial", "linear_rec", "nonlinear_rec",

@@ -62,8 +62,8 @@ $M{=}16$, are identified at $\geq 0.96$ accuracy even on a contested sensor
 closed-set test makes them on $0.24$ of out-of-bank emitters. On held-out
 generators, prediction reaches $1.00$ top-1 where an LSTM falls to $0.09$, and
 conformal sets hold $\geq 0.90$ coverage where a fixed shortlist covers as
-little as $0.19$. Hops-to-identify is within $1.3$--$2.7\times$ an
-information-theoretic lower bound, and one slot costs about $3$\,ms on one CPU
+little as $0.19$. Hops-to-identify is within $1.1$--$2.0\times$ a
+model-based information-theoretic lower bound, and one slot costs about $3$\,ms on one CPU
 core ($46$\,ms with switch tracking).
 \end{abstract}
 
@@ -264,7 +264,7 @@ in-bank $k$ by $\beta$ per competitor.
 \subsection{Next-channel prediction}
 \label{sec:predict}
 Naming the generator is only a step towards the output an operator needs, which
-is the next channel. A Fixed-Share expert mixture weights
+is the next channel. A Fixed-Share expert mixture~\cite{herbster1998} weights
 experts by their \emph{recent} one-step predictive skill,
 \begin{equation}
 w_{t+1}(i)\propto w_t(i)\,e^{\eta\,\ell_t(i)},\quad
@@ -281,7 +281,8 @@ score $\kappa_t=1-H(\hat p_t)/\log M$.
 \subsection{Switch tracking}
 \label{sec:switch}
 An identifier that accumulates evidence is slow to forget it. We therefore run
-a Bayesian online change-point posterior in which each run-length hypothesis
+a Bayesian online change-point posterior~\cite{adams2007,knoblauch2018} in
+which each run-length hypothesis
 carries its own bank, \emph{anchored at the hypothesised switch slot}. A
 freshly re-keyed or counter-based generator can then restart from zero, and
 one posterior detects, dates, re-identifies and predicts at the same time. A
@@ -292,17 +293,29 @@ the Fixed-Share weights and flushes the universal predictor's stale context.
 \label{sec:conformal}
 A point forecast carries no guarantee. We therefore emit a prediction set
 $S_t$: the smallest top-ranked set whose predictive mass reaches an online
-level $1-\alpha_t$. The level $\alpha_t$ is updated by Adaptive Conformal
-Inference~\cite{gibbs2021},
+level $1-\alpha_t$, updated by \emph{online quantile tracking} --- the
+proportional term of conformal PID control~\cite{angelopoulos2023pid}, which we
+use for its $O(1)$ cost rather than the growing-window Adaptive Conformal
+Inference of~\cite{gibbs2021} ---
 $\alpha_{t+1}=\mathrm{clip}(\alpha_t+\gamma(\alpha-\mathrm{err}_t),0,1)$. The
-calibration signal $\mathrm{err}_t$ is the erasure feedback a passive node
-actually receives (clean slots only), so coverage holds over the clean
-sub-stream without assuming exchangeability. The set \emph{is} the multi-tone
-jam plan. Funding every channel in $S_t$ denies the realised next hop at the
-coverage rate, so the fraction of hops denied inherits the distribution-free
-$1-\alpha$ bound. The underlying allocator is a threshold-aware greedy
-knapsack: it ranks channels by predicted mass per unit denial cost and funds
-them up to a budget.
+calibration signal $\mathrm{err}_t$ is the honest erasure feedback a passive
+node receives: on a clean (single-detection) slot it is whether the
+\emph{observed} channel (possibly a false alarm) fell in $S_t$, not the hidden
+true hop. The $[0,1]$ clip makes the long-run-coverage guarantee hold only when
+the predictive mass on the realised channel stays above $\gamma(1-\alpha)$, so
+we report realised coverage \emph{empirically} and give the finite-horizon slack
+rather than claim a per-episode certificate. Conformal prediction has been
+applied to wireless resource reservation and channel
+tasks~\cite{cohen2023calibrating,cohen2023urllc}; its use for FH next-hop sets
+coupled to a jam plan is, to our knowledge, new. The set \emph{is} the
+multi-tone jam plan: when the budget funds the whole set and the effect model is
+deterministic, funding every channel in $S_t$ denies the realised next hop at
+the coverage rate, so the fraction of hops denied inherits the $1-\alpha$ bound
+(the number of tones is floored by the predictability of the source, via a
+Fano list-decoding bound: a keyed CSPRNG needs a near-full plan, a pinned-down
+emitter one tone). The underlying allocator is a threshold-aware
+greedy knapsack: it ranks channels by predicted mass per unit denial cost and
+funds them up to a budget.
 
 \begin{algorithm}[t]
 \caption{Engagement loop (one emitter, window $T$)}
@@ -508,8 +521,20 @@ mismatch band.}
 Fig.~\ref{fig:results} collects the headline prediction results. Panel~(b)
 carries the central claim. On the held-out lagged-Fibonacci generator the
 proposed predictor reaches $1.00$ steady-state top-1, while an
-identification-only bank manages $0.38$. The universal context-mixing expert
-recovers the order-2 rule, which no bank expert can represent. On a keyed
+identification-only bank manages $0.38$. We separate which expert does this with
+an ablation (Table~\ref{tab:ablation}): the order-2 affine rule is recovered by
+the \emph{rule-search} expert (it is representable as the \texttt{affine2}
+family), which carries most of the $1.00$; the training-free universal
+context-mixing expert alone reaches $\approx0.63$ on the strong sensor, still
+far above the $0.09$ of a trained LSTM but less than the full mixture. We report
+both, rather than crediting the universal path with the full figure. To test a
+generator held out of \emph{every} expert, we add \texttt{pcg} (a PCG permuted
+congruential generator) and \texttt{xoshiro}: their next channel is a nonlinear
+function of a hidden state far wider than the channel, so neither rule search,
+Berlekamp--Massey, nor a context model over recent channels can represent them.
+The training-free bank predicts both at the $1/M$ floor --- the honest limit of
+a method that does no training, in contrast to a \emph{trained} in-context
+transformer, which can learn such generators~\cite{tao2026pcg}. On a keyed
 CSPRNG both correctly fall to chance. Table~\ref{tab:predict} gives the numbers
 at each operating point; the advantage holds on the typical and contested
 sensors.
@@ -635,12 +660,23 @@ algorithms ($113$ switches) through the switch tracker. It detects
 $95$--$97\%$ of switches, with a median delay of $0$ hops on a perfect sensor
 and $12$ on a contested one. Dangerous locks stay at or below $0.015$ per
 regime (two across the whole contested run). Finally, we compare the measured
-hops-to-identify with the information-theoretic lower bound
-$\mathbb{E}[\tau]\geq\log((1-\delta)/\delta)/D$, where the posterior log-odds
-drift $D$ is estimated on the runs. The measured value sits within
-$1.3$--$2.7\times$ the bound (mean efficiency $2.2\times$, always at or above
-the floor). The stopping rule is therefore close to the fastest that any
-identifier could achieve on these streams.
+hops-to-identify with a \emph{model-based} information-theoretic lower bound
+that does not depend on the identifier being measured. For a Markov source $P$
+against its nearest competitor $Q$ observed through the sensor, a genie that
+reveals the current channel makes the per-slot observation KL rate
+$D=P_d\,\mathrm{KL}^\ast(P\|Q)$ (at $P_{fa}{=}0$), and any sequential test with
+error at most $\delta$ obeys
+$\mathbb{E}[\tau]\geq\mathrm{kl}(\delta,1-\delta)/D$, where
+$\mathrm{kl}(\delta,1-\delta)=(1-2\delta)\log((1-\delta)/\delta)$. Because the
+genie only helps, this lower-bounds the real state-hidden test. We measure
+$\mathbb{E}[\tau]$ by running that real sensor-aware test (the exact HMM-forward
+log-likelihood ratio of $P$ against $Q$). The measured value sits within
+$1.1$--$2.0\times$ the bound (mean efficiency $1.3\times$, always at or above
+the floor), and the bound scales exactly as $1/P_d$. The stopping rule is
+therefore within a small constant of the fastest any identifier could achieve
+on these streams. (An earlier version of this experiment estimated $D$ from the
+bank's own posterior drift; that ratio was an efficiency tautology, not a
+converse, and has been replaced by the model-based bound above.)
 
 \begin{table}[t]
 \centering
@@ -816,6 +852,9 @@ particle filtering algorithms for tracking a frequency-hopped signal,''
 \bibitem{sidiropoulos2006} N. Sidiropoulos \emph{et al.}, ``Tracking a frequency
 hopped signal using particle filtering,'' in \emph{Proc. IEEE ICASSP}, 2006.
 
+\bibitem{angelopoulos2023pid} A. N. Angelopoulos, E. J. Cand\`es, and R. J.
+Tibshirani, ``Conformal PID control for time-series prediction,'' in
+\emph{Proc. NeurIPS}, 2023. [Online]. arXiv:2307.16895.
 \bibitem{gibbs2021} I. Gibbs and E. Cand\`es, ``Adaptive conformal inference
 under distribution shift,'' in \emph{Proc. NeurIPS}, 2021.
 \bibitem{blueear2016} W. Albazrqaoe, J. Huang, and G. Xing, ``Practical
@@ -851,6 +890,19 @@ deep reinforcement learning,'' \emph{IEEE Sensors J.}, vol.~24, no.~8, 2024.
 \bibitem{chen2026risk} Y. Chen \emph{et al.}, ``Model-adaptive and
 risk-constrained frequency hopping against predictive jammers,'' 2026.
 [Online]. arXiv:2609.06514.
+\bibitem{herbster1998} M. Herbster and M. K. Warmuth, ``Tracking the best
+expert,'' \emph{Mach. Learn.}, vol.~32, no.~2, pp.~151--178, 1998.
+\bibitem{adams2007} R. P. Adams and D. J. C. MacKay, ``Bayesian online
+changepoint detection,'' 2007. [Online]. arXiv:0710.3742.
+\bibitem{knoblauch2018} J. Knoblauch and T. Damoulas, ``Spatio-temporal
+Bayesian on-line changepoint detection with model selection,'' in
+\emph{Proc. ICML}, 2018, pp.~2718--2727.
+\bibitem{massey1969} J. L. Massey, ``Shift-register synthesis and BCH
+decoding,'' \emph{IEEE Trans. Inf. Theory}, vol.~15, no.~1, pp.~122--127, 1969.
+\bibitem{reeds1977} J. Reeds, ``Cracking a random number generator,''
+\emph{Cryptologia}, vol.~1, no.~1, pp.~20--26, 1977.
+\bibitem{qi2024drl} N. Qi \emph{et al.}, ``A deep-reinforcement-learning
+approach to anti-jamming frequency hopping,'' 2024.
 \end{thebibliography}
 
 \end{document}

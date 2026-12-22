@@ -1,0 +1,236 @@
+"""Model-based information-theoretic lower bounds (converses).
+
+The earlier ``exp21`` "converse" estimated the per-slot evidence rate ``D`` from
+the *bank's own* posterior log-odds drift and then asserted ``E[tau] >=
+log-odds / D``. Because ``D`` was measured from the very test whose cost it
+bounds, the inequality held essentially by Wald's identity — it was an efficiency
+tautology, not a converse. This module replaces it with bounds computed from the
+*generator and sensor models alone*, independent of any particular identifier, so
+"the measured cost is within a constant of optimal" becomes a real statement.
+
+Two bounds are provided.
+
+1. Hops-to-identify (sequential-test converse). For two simple hypotheses with
+   type-I and type-II error at most ``delta``, any sequential test obeys
+
+       E[tau]  >=  kl(delta, 1 - delta) / D ,
+
+   where ``kl`` is the binary KL divergence (``kl(d,1-d) = (1-2d) log((1-d)/d)``,
+   so the ``(1-2 delta)`` factor the old code dropped is restored) and ``D`` is
+   the per-slot KL rate between the two observation laws. For a Markov(1) source
+   with transition matrix ``P`` against the nearest alternative ``Q``, observed
+   through a sensor that detects the true channel with probability ``P_d`` and
+   (at ``P_fa = 0``) nothing else, a genie that reveals the current channel makes
+   the per-slot rate exactly
+
+       D  =  P_d * KL*(P || Q) ,   KL*(P||Q) = sum_c pi(c) KL(P(.|c) || Q(.|c)),
+
+   with ``pi`` the stationary law of ``P``. A genie can only speed identification
+   up, so ``kl(delta,1-delta) / (P_d KL*)`` lower-bounds ``E[tau]`` for the real
+   (state-hidden) sensor-aware test too. ``D`` carries the ``1/P_d`` law exactly.
+
+2. Set-size predictability (Fano / list-decoding converse). A next-channel
+   prediction set with miscoverage at most ``alpha`` is a size-``|S|`` list
+   decoder of the next channel from the observation history ``Y``. Fano for list
+   decoding gives, over ``M`` channels,
+
+       H(X | Y)  <=  h(alpha) + alpha * log M + (1 - alpha) * log |S| ,
+
+   hence a floor on the (log) set size,
+
+       log |S|  >=  ( H(X|Y) - h(alpha) - alpha * log M ) / (1 - alpha) ,
+
+   and by Jensen the same floor on ``log E|S|``. For a keyed CSPRNG ``X`` is
+   uniform and independent of ``Y``, so ``H(X|Y) = log M`` exactly and the floor
+   is tight-ish; a predictable source has smaller ``H(X|Y)`` and a lower floor.
+
+All logs are natural (nats) unless ``base`` is given. These functions are pure
+NumPy and are unit-tested in ``tests/test_converse.py``.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+__all__ = [
+    "stationary_distribution",
+    "markov_kl_rate",
+    "detection_thinned_rate",
+    "binary_kl",
+    "hops_lower_bound",
+    "binary_entropy",
+    "set_size_log_lower_bound",
+    "set_size_lower_bound",
+    "hmm_forward_loglik",
+]
+
+
+# --------------------------------------------------------------------- Markov
+def stationary_distribution(P: np.ndarray, *, tol: float = 1e-12,
+                            max_iter: int = 100000) -> np.ndarray:
+    """Stationary distribution ``pi`` of a row-stochastic transition matrix ``P``.
+
+    Solved as the left eigenvector for eigenvalue 1; falls back to power
+    iteration if the eigen-solve is ill-conditioned. Returns a probability
+    vector of length ``M``.
+    """
+    P = np.asarray(P, dtype=np.float64)
+    M = P.shape[0]
+    if P.shape != (M, M):
+        raise ValueError("P must be square")
+    vals, vecs = np.linalg.eig(P.T)
+    k = int(np.argmin(np.abs(vals - 1.0)))
+    pi = np.real(vecs[:, k])
+    if pi.sum() == 0 or np.any(pi < -1e-9):
+        pi = np.full(M, 1.0 / M)
+        for _ in range(max_iter):
+            nxt = pi @ P
+            if np.max(np.abs(nxt - pi)) < tol:
+                pi = nxt
+                break
+            pi = nxt
+    pi = np.clip(pi, 0.0, None)
+    s = pi.sum()
+    return pi / s if s > 0 else np.full(M, 1.0 / M)
+
+
+def markov_kl_rate(P: np.ndarray, Q: np.ndarray, *, pi: np.ndarray | None = None) -> float:
+    """``KL*(P||Q) = sum_c pi(c) sum_x P(c,x) log(P(c,x)/Q(c,x))`` in nats.
+
+    ``pi`` defaults to the stationary law of ``P`` (the measure the true process
+    spends its time in). Rows are renormalised defensively; a zero in ``Q`` where
+    ``P`` is positive yields ``+inf`` (the hypotheses are then perfectly
+    separable, as it should).
+    """
+    P = np.asarray(P, dtype=np.float64)
+    Q = np.asarray(Q, dtype=np.float64)
+    if P.shape != Q.shape:
+        raise ValueError("P and Q must have the same shape")
+    P = P / P.sum(axis=1, keepdims=True)
+    Q = Q / Q.sum(axis=1, keepdims=True)
+    if pi is None:
+        pi = stationary_distribution(P)
+    rate = 0.0
+    for c in range(P.shape[0]):
+        row_p, row_q = P[c], Q[c]
+        mask = row_p > 0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            terms = row_p[mask] * (np.log(row_p[mask]) - np.log(row_q[mask]))
+        rate += float(pi[c]) * float(np.sum(terms))
+    return rate
+
+
+def detection_thinned_rate(kl_star: float, p_d: float) -> float:
+    """Per-slot observation KL rate under a ``P_fa = 0`` detection channel.
+
+    A missed hop (probability ``1 - P_d``) carries no evidence, so the per-slot
+    rate is the source KL rate thinned by detection: ``D = P_d * KL*``. This is
+    the genie-aided (current-channel-known) rate, which lower-bounds the real
+    sensor-aware test's rate.
+    """
+    return float(p_d) * float(kl_star)
+
+
+# ----------------------------------------------------------------- binary KL
+def binary_kl(a: float, b: float) -> float:
+    """Binary KL divergence ``kl(a || b)`` in nats, with ``kl(d,1-d) =
+    (1-2d) log((1-d)/d)``."""
+    a = float(np.clip(a, 1e-15, 1 - 1e-15))
+    b = float(np.clip(b, 1e-15, 1 - 1e-15))
+    return a * np.log(a / b) + (1 - a) * np.log((1 - a) / (1 - b))
+
+
+def hops_lower_bound(delta: float, D: float) -> float:
+    """Sequential-test lower bound on E[tau]: ``kl(delta, 1-delta) / D`` (nats).
+
+    ``D`` is the per-slot observation KL rate (e.g. :func:`detection_thinned_rate`).
+    Returns ``+inf`` for a non-positive rate (indistinguishable hypotheses).
+    """
+    if not (D and D > 0):
+        return float("inf")
+    return binary_kl(delta, 1.0 - delta) / float(D)
+
+
+# ------------------------------------------------------------- set-size / Fano
+def binary_entropy(alpha: float, *, base: float | None = None) -> float:
+    """Binary entropy ``h(alpha)``; nats by default, or in the given ``base``."""
+    a = float(np.clip(alpha, 1e-15, 1 - 1e-15))
+    h = -a * np.log(a) - (1 - a) * np.log(1 - a)
+    return h / np.log(base) if base else h
+
+
+def set_size_log_lower_bound(cond_entropy: float, alpha: float, M: int, *,
+                             base: float | None = None) -> float:
+    """Fano list-decoding floor on ``log|S|`` for a conformal set at miscoverage
+    ``alpha`` predicting one of ``M`` channels.
+
+    ``cond_entropy`` is ``H(X|Y)`` in the same ``base`` (nats if ``base`` is
+    None). Returns ``max(0, (H(X|Y) - h(alpha) - alpha log M) / (1 - alpha))`` in
+    that base. A valid lower bound on both ``E[log|S|]`` and ``log E|S|``.
+    """
+    log = (lambda z: np.log(z) / np.log(base)) if base else np.log
+    num = cond_entropy - binary_entropy(alpha, base=base) - alpha * log(M)
+    val = num / (1.0 - alpha)
+    return float(max(0.0, val))
+
+
+def set_size_lower_bound(cond_entropy: float, alpha: float, M: int, *,
+                         base: float | None = None) -> float:
+    """Floor on the set size ``|S|`` itself (``base ** log-floor``)."""
+    lo = set_size_log_lower_bound(cond_entropy, alpha, M, base=base)
+    b = base if base else np.e
+    return float(b ** lo)
+
+
+# --------------------------------------------- measured side (real HMM test)
+def hmm_forward_loglik(T: np.ndarray, detect_channels, M: int, p_d: float,
+                       p_fa: float, *, b0: np.ndarray | None = None) -> np.ndarray:
+    """Cumulative marginal log-likelihood of an observation stream under a
+    Markov(1) hypothesis ``T`` observed through the (``P_d``, ``P_fa``) sensor.
+
+    ``detect_channels[t]`` is the iterable of channels detected at slot ``t`` (a
+    slot-synchronous detection set). Runs the standard HMM forward filter over the
+    hidden current channel and returns the cumulative log-likelihood after each
+    slot (length == number of slots). Use the difference of two such streams
+    (``T = P`` vs ``T = Q``) as the exact sensor-aware log-likelihood ratio for
+    the real (state-hidden) sequential test.
+    """
+    T = np.asarray(T, dtype=np.float64)
+    T = T / T.sum(axis=1, keepdims=True)
+    b = np.full(M, 1.0 / M) if b0 is None else np.asarray(b0, dtype=np.float64).copy()
+    cum = 0.0
+    out = []
+    for det in detect_channels:
+        det = set(int(c) for c in det)
+        # emission e(x) = P(detection set | true channel x)
+        e = np.empty(M)
+        base_fa = np.prod([p_fa if y in det else (1.0 - p_fa) for y in range(M)]) \
+            if p_fa > 0 else (0.0 if len(det - set()) else 1.0)
+        if p_fa > 0:
+            for x in range(M):
+                # correct channel x contributes P_d/P_fa (detected) or (1-P_d)/(1-P_fa)
+                if x in det:
+                    e[x] = base_fa * (p_d / p_fa)
+                else:
+                    e[x] = base_fa * ((1.0 - p_d) / (1.0 - p_fa))
+        else:
+            # P_fa = 0: a non-empty detection set must equal {x}; empty = a miss
+            if len(det) == 0:
+                e[:] = (1.0 - p_d)
+            elif len(det) == 1:
+                x0 = next(iter(det))
+                e[:] = 0.0
+                e[x0] = p_d
+            else:
+                e[:] = 1e-300            # impossible under P_fa=0; guard
+        pred = b @ T
+        joint = pred * e
+        s = float(joint.sum())
+        if s <= 0:
+            s = 1e-300
+            b = pred
+        else:
+            b = joint / s
+        cum += np.log(s)
+        out.append(cum)
+    return np.asarray(out, dtype=np.float64)

@@ -670,12 +670,24 @@ class FullStateLCGGenerator(Generator):
         return {"name": self.name, "n_channels": self.n_channels,
                 "modulus": self.m, "mult": self.a, "incr": self.c}
 
-# ---- "new algorithm" generators: held OUT of every expert bank ----------------
+# ---- "new algorithm" generators: no DEDICATED expert ------------------------
 # These exist to test the *prediction* claim rather than the identification claim:
-# the system has no dedicated expert for any of them, so the only thing that can
-# predict their next channel is the zero-shot universal predictor inside the
-# Fixed-Share mixture. They are never added to a bank's hypothesis list; the
-# prediction benchmark (experiments/exp14) draws them as unseen adversaries.
+# the system has no per-family identification expert for any of them. Two caveats
+# the revision makes explicit (see docs/IMPLEMENTATION_LOG.md):
+#   * `lagged_fib` (order-2 affine) and `quadratic_cg` (order-1 quadratic) ARE
+#     representable by the rule-search expert's `affine2` / `quad1` families, so
+#     they are NOT held out of the *predictor* when rule search is on. Credit for
+#     predicting them must distinguish rule search from the universal context
+#     model (see the `prediction_expert_specs(..., structured=False)` ablation and
+#     `universal_only_expert_specs`).
+#   * `pcg` and `xoshiro` (below) are held out of EVERYTHING: hidden state far
+#     wider than the channel and a nonlinear output map, so neither rule search,
+#     Berlekamp-Massey, nor a variable-order context model over recent channels
+#     can represent them. A training-free online predictor therefore cannot crack
+#     them within an episode (contrast a *trained* in-context transformer, Tao &
+#     Barkeshli 2025); they are the honest limit of the universal path.
+# They are never added to a bank's hypothesis list; the prediction benchmark
+# (experiments/exp14) draws them as unseen adversaries.
 
 
 @register("lagged_fib")
@@ -725,10 +737,13 @@ class LaggedFibonacciGenerator(Generator):
 class QuadraticCongruentialGenerator(Generator):
     """Nonlinear (quadratic) congruential generator ``x <- (a x^2 + b x + c) mod M``.
 
-    Channel is the full state, so it is a deterministic order-1 map the bank has
-    no algebraic expert for. It is predictable (a strong predictor learns the
-    16-entry transition table), demonstrating that an unseen *nonlinear* scheme
-    is still handled by the universal predictor.
+    Channel is the full state, so it is a deterministic order-1 map with no
+    dedicated *identification* expert. Note it IS representable by the rule-search
+    predictor's ``quad1`` family and, since the state equals the channel, by a
+    variable-order context model — so predicting it does not by itself evidence
+    the universal context expert (use the rule-search-off ablation to separate
+    the two). It demonstrates that an unseen *nonlinear* congruential scheme is
+    still predicted by the mixture as a whole.
     """
 
     def __init__(self, n_channels: int, a: int, b: int, c: int, seed: int):
@@ -801,6 +816,111 @@ class SineMapGenerator(Generator):
 
     def describe(self) -> dict:
         return {"name": self.name, "n_channels": self.n_channels, "r": self.r}
+
+
+_MASK64 = (1 << 64) - 1
+_MASK32 = (1 << 32) - 1
+
+
+@register("pcg")
+class PCGGenerator(Generator):
+    """PCG32 (XSH-RR): a 64-bit LCG state with a *nonlinear* output permutation.
+
+    ``state <- state * 6364136223846793005 + incr`` (mod 2^64); the 32-bit output
+    is a xorshift-high-bits value rotated by a count taken from the top state
+    bits, then folded to the channel by ``mod M``. This is held out of *every*
+    OTS expert: the 64-bit hidden state is far wider than the channel, so the
+    next channel is not a function of recent channels (defeating the context
+    model and rule search), and the output permutation is nonlinear (defeating
+    Berlekamp-Massey). A training-free online predictor therefore cannot recover
+    it within an episode; it should route to the unknown class and predict near
+    the 1/M floor. (A *trained* in-context transformer can learn PCG given a
+    curriculum - Tao & Barkeshli 2025 - which is exactly the capability OTS
+    trades away for being training-free.)
+    """
+
+    _MULT = 6364136223846793005
+
+    def __init__(self, n_channels: int, seed: int, incr: int):
+        super().__init__(n_channels)
+        self._seed = int(seed) & _MASK64
+        self.incr = (int(incr) | 1) & _MASK64          # increment must be odd
+        self.state = self._seed
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               seed: int | None = None, incr: int | None = None):
+        rng = rng or np.random.default_rng()
+        if seed is None:
+            seed = int(rng.integers(0, 1 << 63))
+        if incr is None:
+            incr = int(rng.integers(0, 1 << 63))
+        return cls(n_channels=n_channels, seed=seed, incr=incr)
+
+    def reset(self) -> None:
+        self.state = self._seed
+
+    def next_channel(self) -> int:
+        x = self.state
+        self.state = (x * self._MULT + self.incr) & _MASK64
+        xorshifted = (((x >> 18) ^ x) >> 27) & _MASK32
+        rot = int(x >> 59) & 31
+        out = ((xorshifted >> rot) | (xorshifted << ((-rot) & 31))) & _MASK32
+        return int(out % self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels}
+
+
+@register("xoshiro")
+class XoshiroGenerator(Generator):
+    """xoshiro128** : a 128-bit xorshift-rotate state with a nonlinear scrambler.
+
+    State is four 32-bit words advanced by shifts/rotations; the output is
+    ``rotl(s1 * 5, 7) * 9`` folded to the channel. Like :class:`PCGGenerator`
+    this is held out of every expert (128-bit hidden state, nonlinear output), a
+    second out-of-everything control whose core is a xorshift rather than an LCG.
+    Expected to predict near the 1/M floor under a training-free bank.
+    """
+
+    def __init__(self, n_channels: int, s: tuple[int, int, int, int]):
+        super().__init__(n_channels)
+        self._seed = tuple(int(w) & _MASK32 for w in s)
+        if all(w == 0 for w in self._seed):            # all-zero state is a fixed point
+            self._seed = (1, self._seed[1], self._seed[2], self._seed[3])
+        self.s = list(self._seed)
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               s: tuple[int, int, int, int] | None = None):
+        rng = rng or np.random.default_rng()
+        if s is None:
+            s = tuple(int(rng.integers(1, 1 << 32)) for _ in range(4))
+        return cls(n_channels=n_channels, s=s)
+
+    def reset(self) -> None:
+        self.s = list(self._seed)
+
+    @staticmethod
+    def _rotl(x: int, k: int) -> int:
+        x &= _MASK32
+        return ((x << k) | (x >> (32 - k))) & _MASK32
+
+    def next_channel(self) -> int:
+        s0, s1, s2, s3 = self.s
+        result = (self._rotl((s1 * 5) & _MASK32, 7) * 9) & _MASK32
+        t = (s1 << 9) & _MASK32
+        s2 ^= s0
+        s3 ^= s1
+        s1 ^= s2
+        s0 ^= s3
+        s2 ^= t
+        s3 = self._rotl(s3, 11)
+        self.s = [s0 & _MASK32, s1 & _MASK32, s2 & _MASK32, s3 & _MASK32]
+        return int(result % self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels}
 
 
 # ---- structured sequence families (arithmetic, polynomial, recurrences, tables, hybrids) ----

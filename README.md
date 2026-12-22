@@ -10,7 +10,7 @@ makes that prediction sharp when a known generator is present.
 
 **Primary metric: next-channel top-1 accuracy.** Because the bank is necessarily
 limited, prediction rides a Fixed-Share expert mixture that always carries a
-zero-shot *universal predictor*; on a brand-new generator it keeps predicting the
+training-free *universal predictor*; on a brand-new generator it keeps predicting the
 next channel where an identification-only bank collapses to the uniform floor (see
 `exp14`, and `fhew.predict.ChannelPredictor`).
 
@@ -75,7 +75,7 @@ from fhew import ChannelSet, SensorModel, ChannelPredictor
 
 ch = ChannelSet.of_size(16)
 sensor = SensorModel(p_d=0.95, p_fa=0.01)
-predictor = ChannelPredictor(ch, sensor)      # carries a zero-shot universal predictor
+predictor = ChannelPredictor(ch, sensor)      # carries a training-free universal predictor
 
 for obs in stream:                            # the lossy sensor stream, slot by slot
     predictor.observe(obs)
@@ -495,13 +495,16 @@ dashboard/           demo dashboard: recorder, proofs, build, live server, pages
                      paper.py (the paper's saved results for the Proof / How pages)
 tests/test_fhew.py                81 tests incl. the information-parity audit
 tests/test_mixture_allocation.py  37 tests for the mixture / regime / allocator
-tests/test_tracker.py             16 tests for the switch tracker, recurrence learner, control room
+tests/test_tracker.py             27 tests for the switch tracker, recurrence learner, control room
 tests/test_sequences.py           23 tests for the structured-sequence experts
 tests/test_conformal.py           10 tests for the conformal sets + identification converse
 tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
 tests/test_duel.py                 7 tests for the closed-loop engagement (fair-game checks)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
+tests/test_converse.py             7 tests for the model-based identification converse + set-size floor
+tests/test_eprocess_uniform.py     3 tests for the e-process uniform type-I bound + universal inference
+tests/test_paper_additions.py      4 tests for the baseline / denial / runtime paper tables
 ```
 
 ## Design rules that keep it reuse-ready (paper §12)
@@ -545,5 +548,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 167 tests, ~2 min
+python -m pytest        # 226 tests, ~2 min
 ```
