@@ -575,14 +575,16 @@ which carries most of the $1.00$; the training-free universal
 context-mixing expert alone reaches $\approx0.69$ on the strong sensor, still
 far above the $0.09$ of a trained LSTM but less than the full mixture. We report
 both, rather than crediting the universal path with the full figure. To test a
-generator held out of \emph{every} expert, we add \texttt{pcg} (a PCG permuted
-congruential generator) and \texttt{xoshiro}: their next channel is a nonlinear
-function of a hidden state far wider than the channel, so neither rule search,
-Berlekamp--Massey, nor a context model over recent channels can represent them.
-The training-free bank predicts both at the $1/M$ floor --- the honest limit of
-a method that does no training, in contrast to a \emph{trained} in-context
-transformer, which can learn such generators~\cite{tao2026pcg}. On a keyed
-CSPRNG both correctly fall to chance. Table~\ref{tab:predict} gives the numbers
+generator held out of \emph{every} expert, we add four modern PRNGs ---
+\texttt{pcg} (a permuted-congruential generator), \texttt{xoshiro}
+(\texttt{xoshiro128**}), MT19937 and a Park--Miller LCG with an unseen modulus:
+their next channel is a nonlinear function of a hidden state far wider than the
+channel, so neither rule search, Berlekamp--Massey, nor a context model over
+recent channels can represent them. The training-free bank predicts all four at
+the $1/M$ floor (Table~\ref{tab:ablation}) --- the honest limit of a method that
+does no training, in contrast to a \emph{trained} in-context transformer, which
+can learn such generators~\cite{tao2026pcg}. On a keyed CSPRNG it too correctly
+falls to chance. Table~\ref{tab:predict} gives the numbers
 at each operating point; the advantage holds on the typical and contested
 sensors.
 
@@ -670,8 +672,9 @@ seeds): the \emph{full} mixture; \emph{no-rule}, with the rule-search expert
 removed; and \emph{univ.-only}, the training-free universal experts alone.
 Rule search carries the lagged-Fibonacci and quadratic-CG forecasts; the
 universal path alone still beats the trained LSTM (Table~\ref{tab:predbase})
-but trails the full mixture. \texttt{pcg} and \texttt{xoshiro} are held out of
-\emph{every} expert and stay at the $1/M$ floor under all three.}
+but trails the full mixture. \texttt{pcg}, \texttt{xoshiro}, MT19937 and MINSTD
+(a Park--Miller LCG with an unseen modulus) are held out of \emph{every} expert
+and stay at the $1/M$ floor under all three.}
 \label{tab:ablation}
 \footnotesize
 \begin{tabular}{@{}lccc@{}}
@@ -683,6 +686,8 @@ quad.-CG (held out)       & \textbf{0.99} & 0.85 & 0.82 \\
 sine map (held out)       & 0.46 & 0.46 & 0.40 \\
 PCG (held out of all)     & 0.05 & 0.06 & 0.07 \\
 xoshiro (held out of all) & 0.05 & 0.06 & 0.06 \\
+MT19937 (held out of all) & 0.05 & 0.06 & 0.05 \\
+MINSTD (held out of all)  & 0.07 & 0.07 & 0.06 \\
 CSPRNG (control)          & 0.08 & 0.07 & 0.07 \\
 \bottomrule
 \end{tabular}
@@ -875,9 +880,9 @@ almost the same with or without $H_0$, so the reason to include an explicit
 generative $H_0$ is this gap in safety. The $H_0$ prior floor is not hand-tuned
 to a single point: sweeping it shows that on the
 contested sensor a floor below $0.1$ lets algebraic experts win spurious fits on
-out-of-bank emitters (hard false-ID $0.28$), while the deployed $0.15$ is the
-knee that collapses that rate to $0.01$ and still keeps in-bank accuracy near
-$0.90$; raising it further only trades in-bank accuracy for abstention.
+out-of-bank emitters (hard false-ID $0.26$), while the deployed $0.15$ is the
+knee that collapses that rate to $0.01$ and still keeps in-bank accuracy above
+$0.92$; raising it further only trades in-bank accuracy for abstention.
 
 Any bank is finite, and an adversary can pick a generator outside it. Because
 the Fixed-Share mixture weights experts by recent skill, the training-free
