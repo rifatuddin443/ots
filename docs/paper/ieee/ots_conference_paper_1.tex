@@ -8,6 +8,8 @@
 \IEEEoverridecommandlockouts
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
 \usepackage{algorithm}
 \usepackage{algorithmic}
 \usepackage{graphicx}
@@ -313,7 +315,31 @@ deterministic, funding every channel in $S_t$ denies the realised next hop at
 the coverage rate, so the fraction of hops denied inherits the $1-\alpha$ bound
 (the number of tones is floored by the predictability of the source, via a
 Fano list-decoding bound: a keyed CSPRNG needs a near-full plan, a pinned-down
-emitter one tone). The underlying allocator is a threshold-aware
+emitter one tone), as the following floor makes precise.
+
+\begin{theorem}[Set-size / jam-plan floor]
+\label{thm:floor}
+Fix a target coverage $1-\alpha$ over $M$ channels. Any prediction set (equivalently,
+any jam plan) that attains coverage $\ge 1-\alpha$ against a source whose
+next-channel law has conditional entropy $H(C_{t+1}\mid \mathcal{F}_t)=h$ nats
+must have expected size at least
+\[
+\log \mathbb{E}\,|S_t|\;\ge\;\frac{h-H_b(\alpha)-\alpha\log M}{1-\alpha},
+\]
+where $H_b$ is the binary entropy. In particular a source with
+$h=\log M$ (a keyed CSPRNG) forces a near-full plan --- for $M=16$, $\alpha=0.1$
+the floor is $11.2$ tones --- while a deterministic ($h=0$) source admits a
+single tone.
+\end{theorem}
+\begin{proof}[Proof sketch]
+This is Fano's inequality in list-decoding form: covering the realised channel
+with probability $\ge 1-\alpha$ is a list decoder of list size $|S_t|$ and error
+$\le\alpha$, whose Fano bound
+$h\le H_b(\alpha)+\alpha\log M+(1-\alpha)\log\mathbb{E}|S_t|$ rearranges to the
+stated floor (Jensen gives the bound on $\log\mathbb{E}|S_t|$).
+\end{proof}
+
+\noindent The underlying allocator is a threshold-aware
 greedy knapsack: it ranks channels by predicted mass per unit denial cost and
 funds them up to a budget.
 
@@ -730,6 +756,28 @@ on these streams. (An earlier version of this experiment estimated $D$ from the
 bank's own posterior drift; that ratio was an efficiency tautology, not a
 converse, and has been replaced by the model-based bound above.)
 
+\begin{theorem}[Sensor-aware identification converse]
+\label{thm:converse}
+Let the true source $P$ and a competitor $Q$ be hidden Markov next-channel laws
+observed through a slot-synchronous sensor with detection probability $P_d$ and
+$P_{fa}=0$. Any sequential test that declares $P$ versus $Q$ with error
+probability at most $\delta$ under each hypothesis has expected stopping time
+\[
+\mathbb{E}_P[\tau]\;\ge\;\frac{\mathrm{kl}(\delta,\,1-\delta)}{P_d\,\mathrm{KL}^\ast(P\|Q)},
+\qquad \mathrm{kl}(\delta,1-\delta)=(1-2\delta)\log\tfrac{1-\delta}{\delta},
+\]
+where $\mathrm{KL}^\ast(P\|Q)$ is the per-hop channel-law KL divergence.
+\end{theorem}
+\begin{proof}[Proof sketch]
+A genie that reveals the realised channel each slot can only lower $\mathbb{E}[\tau]$.
+Under the genie the observed per-slot log-likelihood ratio has drift exactly
+$P_d\,\mathrm{KL}^\ast(P\|Q)$ (a detected slot contributes the full channel-law
+KL, a missed slot contributes nothing). The claim is then Wald's identity
+together with the standard data-processing bound
+$\mathbb{E}[\Lambda_\tau]\ge\mathrm{kl}(\delta,1-\delta)$ on the stopped
+log-likelihood ratio of any $\delta$-reliable test.
+\end{proof}
+
 \begin{table}[t]
 \centering
 \caption{Switch tracking: 24 random plans over 13 algorithms (113 switches),
@@ -824,7 +872,12 @@ would send an operator after the wrong generator. That rate is at most $0.05$
 across every sensor and all coverage episodes. A closed-set test without $H_0$
 makes the same error on $0.24$ of out-of-bank episodes. In-bank accuracy is
 almost the same with or without $H_0$, so the reason to include an explicit
-generative $H_0$ is this gap in safety.
+generative $H_0$ is this gap in safety. The $H_0$ prior floor is not hand-tuned
+to a single point: sweeping it shows that on the
+contested sensor a floor below $0.1$ lets algebraic experts win spurious fits on
+out-of-bank emitters (hard false-ID $0.28$), while the deployed $0.15$ is the
+knee that collapses that rate to $0.01$ and still keeps in-bank accuracy near
+$0.90$; raising it further only trades in-bank accuracy for abstention.
 
 Any bank is finite, and an adversary can pick a generator outside it. Because
 the Fixed-Share mixture weights experts by recent skill, the training-free
@@ -837,9 +890,15 @@ All results are simulated with a slot-synchronous, i.i.d.\ sensor; hop-timing
 jitter, bursty fades and interleaved emitters are future work. $M=16$ confounds
 the full-state LCG (period $\leq 16$) with a Markov cycle. The generators and
 experts share authors, which the held-out families mitigate but do not remove.
-The e-process guarantee is proven only for in-bank truths; out-of-bank
-protection is empirical, via $H_0$. The learned baselines are our own, trained
-on our simulator, and are not re-implementations of published models. Timings
+The e-process guarantee is proven only for in-bank truths, and against each
+competitor family's \emph{prior mixture} over its parameters, assuming the true
+$(P_d,P_{fa})$ match the assumed ones; a mismatch voids the type-I control. A
+universal-inference denominator~\cite{wasserman2020universal} --- the
+\emph{maximum} competitor likelihood over a particle set rather than the mixture
+--- restores a bound that holds for every parameter setting, at some power, and
+we provide it as an option. Out-of-bank protection is empirical, via $H_0$. The
+learned baselines are our own, trained on our simulator, and are not
+re-implementations of published models. Timings
 are for unoptimised single-core Python.
 
 %=======================================================================
@@ -957,6 +1016,9 @@ decoding,'' \emph{IEEE Trans. Inf. Theory}, vol.~15, no.~1, pp.~122--127, 1969.
 approach to anti-jamming frequency hopping,'' 2024.
 \bibitem{chow1970} C. K. Chow, ``On optimum recognition error and reject
 tradeoff,'' \emph{IEEE Trans. Inf. Theory}, vol.~16, no.~1, pp.~41--46, 1970.
+\bibitem{wasserman2020universal} L. Wasserman, A. Ramdas, and S. Balakrishnan,
+``Universal inference,'' \emph{Proc. Natl. Acad. Sci.}, vol.~117, no.~29,
+pp.~16880--16890, 2020.
 \end{thebibliography}
 
 \end{document}

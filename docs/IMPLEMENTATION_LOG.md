@@ -294,3 +294,47 @@ available (it is the method that can crack `pcg`/`xoshiro`, which OTS cannot).
   figures/summary still ignored.
 - `scripts/run_all.py`: exp28-32 registered, so `python -m scripts.run_all`
   regenerates them too.
+
+---
+
+## 2026-12-22 — Round 2: reviewer "what it still needs" (quick wins + transformer)
+
+User picked: the quick wins and the transformer baseline (not switch-tracking
+baselines, not removing the rule-search families).
+
+### Quick wins
+- **More held-out-of-everything generators** (`fhew/generators.py`): added
+  `mersenne` (MT19937, standard-library PRNG) and `minstd` (Park-Miller LCG,
+  prime modulus 2^31-1 = the reviewer's "LCG with an unseen modulus"). Both fold
+  to the channel and are registered as `unknown` family / `HELD_OUT_HARD_GENERATORS`.
+  Verified deterministic under reset and at the 1/M floor under the FULL bank
+  (rule search + BM + context) in `exp28` and a new unit test
+  `test_hard_held_out_generators_are_at_chance_under_full_bank`. Added to exp28's
+  ablation pool. Now four out-of-everything controls (pcg, xoshiro, mersenne, minstd).
+- **CTW baseline** (`exp23`): a correct symbol-level Context-Tree Weighting
+  predictor (KT estimator, exact beta-weighting via log-domain Pw ratios),
+  verified 1.00 on a periodic sequence and ~1/M on random. It is the canonical
+  training-free universal predictor to sit beside PPM-C and the paper's own
+  context-mixing expert; it tracks PPM-C and, like it, cannot match the bank's
+  algebraic experts and collapses as the sensor degrades.
+- **H_0 prior-floor sweep** (`exp33`, new): sweeps the generative H_0 floor and
+  reports hard-false-ID / OOB-abstain / in-bank accuracy. Result (contested
+  sensor): floor < 0.1 -> hard-false-ID 0.28; deployed 0.15 -> 0.01 with in-bank
+  accuracy ~0.90; higher floors only trade accuracy for abstention. So 0.15 is
+  the principled knee, answering "is the floor hand-tuned?". Registered in run_all.
+- **e-process qualifier** (paper): limitations now state the bound holds against
+  each competitor family's prior mixture and assumes matched (P_d,P_fa); cite
+  Wasserman-Ramdas-Balakrishnan 2020 universal inference (max over particles) as
+  the every-parameter option (already in `stopping.py`).
+- **Formal theorems** (paper): added `amsthm`; Theorem 1 (sensor-aware
+  identification converse, kl(delta,1-delta)/(P_d KL*), genie + Wald proof
+  sketch) and Theorem 2 (Fano list-decoding set-size floor, matching
+  `converse.py`'s (1-alpha) form and the 11.2-tone CSPRNG number).
+
+### Transformer baseline (heaviest item)
+- Installed torch (optional extra) and added `train_transformer` /
+  `_transformer_calls` to `exp23`: a small causal Transformer encoder trained on
+  the in-bank families exactly like the LSTM (same target, same sensor noise), as
+  a stronger trained in-context baseline (cf. Tao et al. 2025). Wired as a method,
+  guarded by `torch_available()`. Smoke run confirms the pipeline; a
+  proper-budget regen fills the paper table.

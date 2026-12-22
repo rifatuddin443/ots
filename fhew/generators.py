@@ -923,6 +923,88 @@ class XoshiroGenerator(Generator):
         return {"name": self.name, "n_channels": self.n_channels}
 
 
+@register("mersenne")
+class MersenneTwisterGenerator(Generator):
+    """Mersenne Twister (MT19937) hop generator, folded to the channel by ``mod M``.
+
+    MT19937 keeps a 19937-bit state advanced by a linear recurrence over GF(2)
+    and then *tempers* the output with shifts/ands/xors. Like :class:`PCGGenerator`
+    and :class:`XoshiroGenerator` this is held out of *every* OTS expert: the
+    hidden state is vastly wider than the channel (so the next channel is not a
+    function of recent channels), and recovering the state from folded outputs
+    within a short episode is infeasible for a training-free bank. It is the
+    reviewer-requested third out-of-everything control (a standard library PRNG,
+    not a hand-rolled one). Expected to predict near the ``1/M`` floor.
+    """
+
+    def __init__(self, n_channels: int, seed: int):
+        super().__init__(n_channels)
+        import random as _random
+        self._seed = int(seed)
+        self._rng = _random.Random(self._seed)
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        if seed is None:
+            seed = int(rng.integers(0, 1 << 63))
+        return cls(n_channels=n_channels, seed=seed)
+
+    def reset(self) -> None:
+        import random as _random
+        self._rng = _random.Random(self._seed)
+
+    def next_channel(self) -> int:
+        # 32 fresh bits per hop, folded to the channel.
+        return int(self._rng.getrandbits(32) % self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels}
+
+
+@register("minstd")
+class ParkMillerGenerator(Generator):
+    """Park-Miller / MINSTD LCG: ``state <- 16807 * state mod (2^31 - 1)``.
+
+    A classical full-period multiplicative congruential generator with a *prime*
+    modulus of ``2^31 - 1``, folded to the channel by ``mod M``. It is a
+    congruential generator with a modulus *unseen* by the bank: the channel-space
+    rule search enumerates affine maps ``c_t = (a c_{t-1} + b) mod M`` over the
+    channels, but folding a modulo-``(2^31-1)`` state down to ``M`` channels is
+    not such an affine map, so the structure is not recoverable within an episode
+    even though the generator is simple. This is the reviewer-requested
+    ``LCG with an unseen modulus`` held-out case, distinct from ``lcg_full``
+    (power-of-two state). Expected to predict near the ``1/M`` floor.
+    """
+
+    _MULT = 16807
+    _MOD = (1 << 31) - 1
+
+    def __init__(self, n_channels: int, seed: int):
+        super().__init__(n_channels)
+        self._seed = (int(seed) % (self._MOD - 1)) + 1   # keep state in [1, MOD-1]
+        self.state = self._seed
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        if seed is None:
+            seed = int(rng.integers(1, cls._MOD))
+        return cls(n_channels=n_channels, seed=seed)
+
+    def reset(self) -> None:
+        self.state = self._seed
+
+    def next_channel(self) -> int:
+        self.state = (self._MULT * self.state) % self._MOD
+        return int(self.state % self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels}
+
+
 # ---- structured sequence families (arithmetic, polynomial, recurrences, tables, hybrids) ----
 #
 # Each family below is a textbook way to build a hop sequence that the original

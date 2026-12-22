@@ -174,7 +174,7 @@ GENERATOR_TARGET_FAMILY = {
     "lagged_fib": "unknown", "quadratic_cg": "unknown", "sine_map": "unknown",
     # held out of EVERY expert (wide hidden state + nonlinear output): expected to
     # route to unknown AND predict near the 1/M floor under a training-free bank.
-    "pcg": "unknown", "xoshiro": "unknown",
+    "pcg": "unknown", "xoshiro": "unknown", "mersenne": "unknown", "minstd": "unknown",
     # structured sequence families: predicted by rule search, not identified
     "arithmetic": "structured", "polynomial": "structured", "linear_rec": "structured",
     "nonlinear_rec": "structured", "lookup_table": "structured",
@@ -189,7 +189,7 @@ NEW_ALGORITHM_GENERATORS = ("lagged_fib", "quadratic_cg", "sine_map")
 
 #: held out of rule search, BM and the context model too (wide hidden state +
 #: nonlinear output) - expected near-chance prediction for a training-free bank.
-HELD_OUT_HARD_GENERATORS = ("pcg", "xoshiro")
+HELD_OUT_HARD_GENERATORS = ("pcg", "xoshiro", "mersenne", "minstd")
 
 
 def universal_only_expert_specs(n_channels: int, *, max_order: int = 4) -> list[HypothesisSpec]:

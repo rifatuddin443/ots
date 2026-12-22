@@ -14,8 +14,9 @@ running three predictor configurations on the same lossy streams:
 * ``univ_only`` — ``universal_only_expert_specs``: the variable-order context
   model + phase-space + uniform floor ALONE (no per-family or algebraic expert).
 
-It also adds two generators held out of *every* expert — ``pcg`` (PCG32, a 64-bit
-LCG with a nonlinear output permutation) and ``xoshiro`` (xoshiro128**) — whose
+It also adds four generators held out of *every* expert — ``pcg`` (PCG32, a
+64-bit LCG with a nonlinear output permutation), ``xoshiro`` (xoshiro128**),
+``mersenne`` (MT19937) and ``minstd`` (Park-Miller LCG, prime modulus) — whose
 next channel is not a function of recent channels. A training-free bank cannot
 crack these within an episode, so they should sit at the 1/M floor under all
 three configs. That is the honest limit that separates this work from a *trained*
@@ -46,7 +47,7 @@ WEAK_KEYSPACE = 256
 # low-order / chaotic "new algorithms" (exploitable structure) + the two
 # held-out-of-everything hard cases + the CSPRNG floor control.
 STRUCTURED_NEW = ("lagged_fib", "quadratic_cg", "sine_map")
-HARD_HELD_OUT = ("pcg", "xoshiro")
+HARD_HELD_OUT = ("pcg", "xoshiro", "mersenne", "minstd")
 CONTROL = ("csprng",)
 GENERATORS = STRUCTURED_NEW + HARD_HELD_OUT + CONTROL
 

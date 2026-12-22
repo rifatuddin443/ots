@@ -701,6 +701,26 @@ def test_csprng_is_unpredictable_by_the_universal_predictor():
     assert float(np.mean(tops)) < 0.15   # no better than ~chance (1/16 = 0.0625)
 
 
+def test_hard_held_out_generators_are_at_chance_under_full_bank():
+    # pcg / xoshiro / mersenne / minstd have a hidden state far wider than the
+    # channel, so even the FULL predictor (rule search + Berlekamp-Massey +
+    # context model) cannot beat the 1/M floor within an episode. This is the
+    # honest limit that separates a training-free bank from a trained in-context
+    # transformer.
+    from fhew.config import prediction_expert_specs, HELD_OUT_HARD_GENERATORS
+    ch = ChannelSet.of_size(M)
+    sensor = SensorModel(0.95, 0.01)
+    pred = ChannelPredictor(ch, sensor, specs=prediction_expert_specs(M), horizon=160)
+    for name in HELD_OUT_HARD_GENERATORS:
+        tops = []
+        for s in range(3):
+            rng = np.random.default_rng(1700 + s)
+            g = make_generator(name, M, rng=rng)
+            true = g.sequence(150)
+            tops.append(predict_over_episode(pred, true, sensor.observe(true, ch, rng)).top1)
+        assert float(np.mean(tops)) < 0.15, f"{name} beat chance under the full bank"
+
+
 # ========================================= 8. dashboard prediction integration
 def test_dashboard_new_algorithm_emitters_present():
     from dashboard.traces import EMITTERS, NEW_ALGORITHM_GENERATORS  # noqa: F401

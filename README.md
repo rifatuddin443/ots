@@ -493,7 +493,7 @@ scripts/run_all.py   run everything
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
                      control.py (the Control room session + CLI),
                      paper.py (the paper's saved results for the Proof / How pages)
-tests/test_fhew.py                81 tests incl. the information-parity audit
+tests/test_fhew.py                82 tests incl. the information-parity audit + held-out PRNGs
 tests/test_mixture_allocation.py  37 tests for the mixture / regime / allocator
 tests/test_tracker.py             27 tests for the switch tracker, recurrence learner, control room
 tests/test_sequences.py           23 tests for the structured-sequence experts
@@ -548,5 +548,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 226 tests, ~2 min
+python -m pytest        # 227 tests, ~2 min
 ```

@@ -43,6 +43,7 @@ from experiments import (
     exp30_prediction_calibration,
     exp31_robustness,
     exp32_channel_scaling,
+    exp33_h0_floor_sweep,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -76,6 +77,7 @@ EXPERIMENTS = {
     "exp30": exp30_prediction_calibration,
     "exp31": exp31_robustness,
     "exp32": exp32_channel_scaling,
+    "exp33": exp33_h0_floor_sweep,
 }
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
