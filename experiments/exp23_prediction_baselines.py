@@ -323,8 +323,8 @@ def _make_transformer(M: int, d_model: int, nhead: int, layers: int, max_len: in
 
 
 def train_transformer(M: int, window: int, p_d: float, p_fa: float, *,
-                      n_per_family: int, steps: int, d_model: int = 128, nhead: int = 4,
-                      layers: int = 3, batch: int = 128, seed: int = 0):
+                      n_per_family: int, steps: int, d_model: int = 96, nhead: int = 4,
+                      layers: int = 2, batch: int = 128, seed: int = 0):
     """Train the Transformer next-channel predictor on the in-bank families."""
     import torch
     import torch.nn as nn

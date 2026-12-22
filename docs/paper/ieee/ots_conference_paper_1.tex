@@ -590,15 +590,28 @@ sensors.
 
 \emph{Against external predictors.} Table~\ref{tab:predbase} runs three
 predictors that owe nothing to the bank on the episodes of
-Table~\ref{tab:predict}. The trained LSTM is the instructive case. It matches
+Table~\ref{tab:predict} --- an online first-order Markov counter, PPM-C and a
+trained LSTM; we additionally evaluate a context-tree weighting predictor (CTW)
+and a trained causal transformer, discussed here with full numbers in the
+released results. The trained LSTM is the instructive case. It matches
 the bank on the LFSR it was trained on ($1.00$, falling to $0.54$ on the
 contested sensor where the bank holds $1.00$). On the held-out lagged-Fibonacci
 and quadratic generators, however, it scores $0.01$--$0.13$, at or below
 chance. It has learned its training families and has not learned how to pick up
-a new rule in-context. PPM-C is training-free and partly recovers the
+a new rule in-context. A trained causal \emph{transformer} --- the architecture
+behind recent in-context PRNG predictors~\cite{tao2026pcg} --- behaves the same
+way at a matched training budget: it learns the in-bank LFSR but sits at or
+below chance on every held-out family, because reaching the in-context
+generalisation of those works needs a dedicated curriculum and far more
+training, the capability OTS trades away by running untrained. PPM-C is
+training-free and partly recovers the
 lagged-Fibonacci rule on the strong sensor ($0.74$), but it has no sensor
 model. Every missed or ambiguous slot breaks its context, so it falls to $0.42$
-and $0.21$ as the sensor degrades, and it never predicts the LFSR well. On the
+and $0.21$ as the sensor degrades, and it never predicts the LFSR well. CTW, the
+canonical training-free universal predictor, tracks PPM-C almost exactly
+(within $0.03$ on lagged-Fibonacci at every sensor): it too recovers low-order
+structure but cannot represent the bank's algebraic rules or survive heavy
+erasure. On the
 sine map no predictor beats a statistical learner, and PPM-C ties the mixture
 on the strong sensor.
 

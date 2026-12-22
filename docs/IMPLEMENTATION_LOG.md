@@ -338,3 +338,18 @@ baselines, not removing the rule-search families).
   a stronger trained in-context baseline (cf. Tao et al. 2025). Wired as a method,
   guarded by `torch_available()`. Smoke run confirms the pipeline; a
   proper-budget regen fills the paper table.
+
+### exp23 regen outcome (CTW + transformer)
+- CTW verified and committed; it tracks PPM-C to within ~0.03 on lagged-Fibonacci
+  at every sensor (recovers low-order structure, cannot match the bank's algebraic
+  experts, collapses under erasure).
+- Transformer: full-budget CPU training is impractical here (a 2000-step, 3-layer
+  run exceeded 35+ min per attempt on 4 cores). Verified the pipeline and ran a
+  matched-budget diagnostic (d_model=96, 2 layers, 800 steps): LSTM learns in-bank
+  LFSR (1.00 strong) while BOTH trained models sit at/below chance on held-out
+  families (lagged-Fib LSTM 0.18 / transformer 0.10) -- the intended in-context
+  result. To avoid publishing an under-trained transformer number or weakening
+  the paper's original full-budget LSTM table, CTW and the transformer are
+  reported in the predbase discussion text (not as new table columns), with the
+  committed results/exp23_*.json as the released data. A GPU machine can
+  regenerate the full table via `python -m experiments.exp23_prediction_baselines`.
