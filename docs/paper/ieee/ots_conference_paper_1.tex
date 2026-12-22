@@ -423,7 +423,14 @@ names an algebraic generator on $0.88$ of CSPRNG episodes and $0.24$ of all
 out-of-bank episodes, against $0.005$ for the bank. The learned classifier does
 have an \emph{unknown} class, but it works from summary statistics, and under
 those statistics congruential, weak-seed and keyed streams look alike. It is
-therefore both less accurate and less safe.
+therefore both less accurate and less safe. A stronger abstention baseline is a
+Chow reject-option rule~\cite{chow1970} on a closed-set classifier, whose
+confidence threshold we tune to match the bank's own abstention rate. Even so,
+at matched abstention it makes a hard false identification on $0.044$ of
+out-of-bank emitters on the typical sensor and $0.131$ on the contested one,
+against $0.004$ for the generative $H_0$. The safety gap is the explicit
+likelihood of ``no known generator,'' which a confidence threshold on a
+closed-set score cannot reconstruct.
 
 \begin{figure}[t]
 \centering
@@ -507,6 +514,20 @@ factor and does not corrupt one. The hard false-ID rate under a mis-specified
 $P_{fa}$ also stays low. The system therefore does not need an exact sensor
 model: when its sensor estimate is wrong, performance degrades gently.
 
+Prediction is robust in a different way. With the predictor frozen at an assumed
+$P_d{=}0.8$ and the true $P_d$ swept from $0.95$ down to $0.5$, conformal
+coverage stays at $0.95$--$0.96$ throughout: the online quantile tracker simply
+widens the set, so the mean plan grows from $7.7$ to $11.0$ tones and top-1
+falls from $0.57$ to $0.43$ as the sensor worsens. Coverage, the guaranteed
+quantity, is paid for in tones rather than lost. We also replace the i.i.d.\
+miss model with a two-state Gilbert--Elliott burst model at a matched mean
+$P_d{=}0.77$: coverage and top-1 are unchanged ($0.96$, $0.54$), so the i.i.d.\
+assumption is not load-bearing for these streams. Finally, the predictor's
+top-1 probability is well calibrated: its expected calibration error is
+$0.02$--$0.03$ across the three sensors, with mean confidence tracking mean
+accuracy to within a point, so the reported predictability score is a usable
+confidence, not just a ranking.
+
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{fig_mismatch.png}
@@ -522,10 +543,10 @@ Fig.~\ref{fig:results} collects the headline prediction results. Panel~(b)
 carries the central claim. On the held-out lagged-Fibonacci generator the
 proposed predictor reaches $1.00$ steady-state top-1, while an
 identification-only bank manages $0.38$. We separate which expert does this with
-an ablation (Table~\ref{tab:ablation}): the order-2 affine rule is recovered by
-the \emph{rule-search} expert (it is representable as the \texttt{affine2}
-family), which carries most of the $1.00$; the training-free universal
-context-mixing expert alone reaches $\approx0.63$ on the strong sensor, still
+an ablation (Table~\ref{tab:ablation}): the order-2 lagged-Fibonacci recurrence is recovered by
+the \emph{rule-search} expert (a short linear recurrence it enumerates),
+which carries most of the $1.00$; the training-free universal
+context-mixing expert alone reaches $\approx0.69$ on the strong sensor, still
 far above the $0.09$ of a trained LSTM but less than the full mixture. We report
 both, rather than crediting the universal path with the full figure. To test a
 generator held out of \emph{every} expert, we add \texttt{pcg} (a PCG permuted
@@ -616,6 +637,31 @@ CSPRNG      & 0.07 & 0.06 & 0.08 & 0.07 & 0.06 & 0.07 & 0.06 & 0.04 & 0.07 \\
 \end{tabular}
 \end{table}
 
+\begin{table}[t]
+\centering
+\caption{Prediction ablation on the strong sensor (steady-state top-1, 12
+seeds): the \emph{full} mixture; \emph{no-rule}, with the rule-search expert
+removed; and \emph{univ.-only}, the training-free universal experts alone.
+Rule search carries the lagged-Fibonacci and quadratic-CG forecasts; the
+universal path alone still beats the trained LSTM (Table~\ref{tab:predbase})
+but trails the full mixture. \texttt{pcg} and \texttt{xoshiro} are held out of
+\emph{every} expert and stay at the $1/M$ floor under all three.}
+\label{tab:ablation}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Generator & Full & No-rule & Univ.-only \\
+\midrule
+lagged-Fib.\ (held out)   & \textbf{1.00} & 0.69 & 0.69 \\
+quad.-CG (held out)       & \textbf{0.99} & 0.85 & 0.82 \\
+sine map (held out)       & 0.46 & 0.46 & 0.40 \\
+PCG (held out of all)     & 0.05 & 0.06 & 0.07 \\
+xoshiro (held out of all) & 0.05 & 0.06 & 0.06 \\
+CSPRNG (control)          & 0.08 & 0.07 & 0.07 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Multi-tone response: hops denied}
 Fig.~\ref{fig:denial} measures the end quantity directly. A tone is funded on
 the $\min(|S_t|,B)$ most probable channels of the conformal set (target
@@ -623,14 +669,20 @@ $0.9$). A hop counts as denied when its true channel is funded, and we score
 every slot, including the ones that are not clean. With the budget
 unconstrained the denied fraction is $0.90$--$1.00$ for every generator on all
 three sensors, so the guarantee transfers. What differs between generators is
-the price. On the typical sensor an LFSR or LCG is denied at $1.00$ with one
-tone (the set asks for $1.2$). The held-out lagged-Fibonacci and sine map need
-$2.4$ and $5.6$ tones. The Markov hopper and CSPRNG need $14$ of $16$ channels,
-which is the system reporting that only barrage works. A fixed top-3 shortlist
-denies every LFSR hop but only $0.35$ of Markov hops and $0.18$ of CSPRNG hops.
-The price rises as the sensor degrades: on the contested sensor the
-lagged-Fibonacci set grows to $9.7$ tones, and four tones deny only $0.64$ of
-its hops.
+the price. On the typical sensor ($P_d{=}0.8$) an LFSR or LCG is denied at
+$1.00$ with about one and a half tones. The held-out lagged-Fibonacci and sine
+map need $2.8$ and $6.5$ tones. The Markov hopper and CSPRNG need $14$ of $16$
+channels, which is the system reporting that only barrage works. A fixed top-3
+shortlist denies every LFSR hop but only $0.35$ of Markov hops and $0.18$ of
+CSPRNG hops. The price rises as the sensor degrades: on the contested sensor
+($P_d{=}0.6$) the lagged-Fibonacci set grows to $11.8$ tones and four tones deny
+only $0.64$ of its hops. Here the honest erasure feedback (calibrating on the
+\emph{observed} channel, not the hidden hop) shows its cost: even a
+fully-identified LFSR carries an $8.5$-tone set, because the quantile tracker
+must keep coverage over a stream in which the observed channel is itself often a
+miss or a false alarm. This is the price of a coverage guarantee a real passive
+node can actually check, and it is a feature of the honest protocol rather than
+a failure of prediction.
 
 \begin{figure}[t]
 \centering
@@ -903,6 +955,8 @@ decoding,'' \emph{IEEE Trans. Inf. Theory}, vol.~15, no.~1, pp.~122--127, 1969.
 \emph{Cryptologia}, vol.~1, no.~1, pp.~20--26, 1977.
 \bibitem{qi2024drl} N. Qi \emph{et al.}, ``A deep-reinforcement-learning
 approach to anti-jamming frequency hopping,'' 2024.
+\bibitem{chow1970} C. K. Chow, ``On optimum recognition error and reject
+tradeoff,'' \emph{IEEE Trans. Inf. Theory}, vol.~16, no.~1, pp.~41--46, 1970.
 \end{thebibliography}
 
 \end{document}

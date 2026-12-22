@@ -1,0 +1,368 @@
+{
+  "meta": {
+    "M": 16,
+    "window": 140,
+    "n_seeds": 60,
+    "in_bank": [
+      "lfsr",
+      "filtered_lfsr",
+      "lcg",
+      "weak_seed",
+      "logistic",
+      "markov"
+    ],
+    "out_of_bank": [
+      "csprng",
+      "pcg",
+      "xoshiro"
+    ],
+    "classes": [
+      "chaos",
+      "filtered_lfsr",
+      "lcg",
+      "lfsr",
+      "markov",
+      "weak_seed"
+    ],
+    "thresholds": [
+      0.0,
+      0.045,
+      0.09,
+      0.135,
+      0.18,
+      0.225,
+      0.27,
+      0.315,
+      0.36,
+      0.405,
+      0.45,
+      0.495,
+      0.54,
+      0.585,
+      0.63,
+      0.675,
+      0.72,
+      0.765,
+      0.81,
+      0.855,
+      0.9,
+      0.945,
+      0.99
+    ],
+    "metric": "Chow reject-option trade-off vs generative H_0"
+  },
+  "sensors": {
+    "typical": {
+      "p_d": 0.8,
+      "p_fa": 0.02,
+      "chow_curve": [
+        {
+          "threshold": 0.0,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.4666666666666667,
+          "in_bank_accuracy": 0.6555555555555556
+        },
+        {
+          "threshold": 0.045,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.4666666666666667,
+          "in_bank_accuracy": 0.6555555555555556
+        },
+        {
+          "threshold": 0.09,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.4666666666666667,
+          "in_bank_accuracy": 0.6555555555555556
+        },
+        {
+          "threshold": 0.135,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.4666666666666667,
+          "in_bank_accuracy": 0.6555555555555556
+        },
+        {
+          "threshold": 0.18,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.4666666666666667,
+          "in_bank_accuracy": 0.6555555555555556
+        },
+        {
+          "threshold": 0.225,
+          "oob_abstain_rate": 0.022222222222222223,
+          "hard_false_id_rate": 0.45555555555555555,
+          "in_bank_accuracy": 0.6555555555555556
+        },
+        {
+          "threshold": 0.27,
+          "oob_abstain_rate": 0.4,
+          "hard_false_id_rate": 0.2833333333333333,
+          "in_bank_accuracy": 0.5916666666666667
+        },
+        {
+          "threshold": 0.315,
+          "oob_abstain_rate": 0.8888888888888888,
+          "hard_false_id_rate": 0.044444444444444446,
+          "in_bank_accuracy": 0.48333333333333334
+        },
+        {
+          "threshold": 0.36,
+          "oob_abstain_rate": 0.9722222222222222,
+          "hard_false_id_rate": 0.011111111111111112,
+          "in_bank_accuracy": 0.4166666666666667
+        },
+        {
+          "threshold": 0.405,
+          "oob_abstain_rate": 0.9888888888888889,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.34444444444444444
+        },
+        {
+          "threshold": 0.45,
+          "oob_abstain_rate": 0.9944444444444445,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.31666666666666665
+        },
+        {
+          "threshold": 0.495,
+          "oob_abstain_rate": 0.9944444444444445,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.3
+        },
+        {
+          "threshold": 0.54,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.2916666666666667
+        },
+        {
+          "threshold": 0.585,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.2777777777777778
+        },
+        {
+          "threshold": 0.63,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.2638888888888889
+        },
+        {
+          "threshold": 0.675,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.24166666666666667
+        },
+        {
+          "threshold": 0.72,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.21944444444444444
+        },
+        {
+          "threshold": 0.765,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.19166666666666668
+        },
+        {
+          "threshold": 0.81,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.16111111111111112
+        },
+        {
+          "threshold": 0.855,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.11666666666666667
+        },
+        {
+          "threshold": 0.9,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.058333333333333334
+        },
+        {
+          "threshold": 0.945,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.022222222222222223
+        },
+        {
+          "threshold": 0.99,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.002777777777777778
+        }
+      ],
+      "bank": {
+        "oob_abstain_rate": 0.8333333333333334,
+        "hard_false_id_rate": 0.003703703703703704,
+        "in_bank_accuracy": 0.9972222222222222
+      },
+      "chow_at_matched_abstention": {
+        "threshold": 0.315,
+        "oob_abstain_rate": 0.8888888888888888,
+        "hard_false_id_rate": 0.044444444444444446,
+        "in_bank_accuracy": 0.48333333333333334
+      },
+      "bank_no_worse_than_chow": true
+    },
+    "contested": {
+      "p_d": 0.6,
+      "p_fa": 0.05,
+      "chow_curve": [
+        {
+          "threshold": 0.0,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.45740740740740743,
+          "in_bank_accuracy": 0.5277777777777778
+        },
+        {
+          "threshold": 0.045,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.45740740740740743,
+          "in_bank_accuracy": 0.5277777777777778
+        },
+        {
+          "threshold": 0.09,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.45740740740740743,
+          "in_bank_accuracy": 0.5277777777777778
+        },
+        {
+          "threshold": 0.135,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.45740740740740743,
+          "in_bank_accuracy": 0.5277777777777778
+        },
+        {
+          "threshold": 0.18,
+          "oob_abstain_rate": 0.0,
+          "hard_false_id_rate": 0.45740740740740743,
+          "in_bank_accuracy": 0.5277777777777778
+        },
+        {
+          "threshold": 0.225,
+          "oob_abstain_rate": 0.1111111111111111,
+          "hard_false_id_rate": 0.4074074074074074,
+          "in_bank_accuracy": 0.5055555555555555
+        },
+        {
+          "threshold": 0.27,
+          "oob_abstain_rate": 0.6777777777777778,
+          "hard_false_id_rate": 0.13148148148148148,
+          "in_bank_accuracy": 0.39166666666666666
+        },
+        {
+          "threshold": 0.315,
+          "oob_abstain_rate": 0.9444444444444444,
+          "hard_false_id_rate": 0.011111111111111112,
+          "in_bank_accuracy": 0.2722222222222222
+        },
+        {
+          "threshold": 0.36,
+          "oob_abstain_rate": 0.9833333333333333,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.22777777777777777
+        },
+        {
+          "threshold": 0.405,
+          "oob_abstain_rate": 0.9888888888888889,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.19722222222222222
+        },
+        {
+          "threshold": 0.45,
+          "oob_abstain_rate": 0.9888888888888889,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.17777777777777778
+        },
+        {
+          "threshold": 0.495,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.1527777777777778
+        },
+        {
+          "threshold": 0.54,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.11666666666666667
+        },
+        {
+          "threshold": 0.585,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.09444444444444444
+        },
+        {
+          "threshold": 0.63,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.08333333333333333
+        },
+        {
+          "threshold": 0.675,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.06388888888888888
+        },
+        {
+          "threshold": 0.72,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.04722222222222222
+        },
+        {
+          "threshold": 0.765,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.03333333333333333
+        },
+        {
+          "threshold": 0.81,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.022222222222222223
+        },
+        {
+          "threshold": 0.855,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.016666666666666666
+        },
+        {
+          "threshold": 0.9,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.011111111111111112
+        },
+        {
+          "threshold": 0.945,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.005555555555555556
+        },
+        {
+          "threshold": 0.99,
+          "oob_abstain_rate": 1.0,
+          "hard_false_id_rate": 0.0,
+          "in_bank_accuracy": 0.0
+        }
+      ],
+      "bank": {
+        "oob_abstain_rate": 0.7222222222222222,
+        "hard_false_id_rate": 0.003703703703703704,
+        "in_bank_accuracy": 0.9166666666666666
+      },
+      "chow_at_matched_abstention": {
+        "threshold": 0.27,
+        "oob_abstain_rate": 0.6777777777777778,
+        "hard_false_id_rate": 0.13148148148148148,
+        "in_bank_accuracy": 0.39166666666666666
+      },
+      "bank_no_worse_than_chow": true
+    }
+  }
+}

@@ -830,93 +830,107 @@ five-hit runs, not real locks (their top-1 is 0.2–0.4).
 ![exp20_conformal_sets.png](figures/exp20_conformal_sets.png)
 
 *M = 16, `T = 140`, `P_d = 0.95`, `P_fa = 0.01`, target coverage `1 − α = 0.90`,
-ACI step `γ = 0.03`.* The next-channel predictor (Section 5.14) emits a *point*
-guess and a fixed `top-k` shortlist, neither of which carries a guarantee. This
-experiment replaces the shortlist with a **conformal prediction set** `S_t`: the
-smallest top-ranked set whose predictive mass reaches an online-calibrated level
-`1 − α_t`, with `α_t` updated by Adaptive Conformal Inference
-`α_{t+1} = clip(α_t + γ(α − err_t), 0, 1)`. The calibration signal `err_t` is the
-*erasure feedback* a passive node actually receives — it is applied only on clean
-slots — so coverage is guaranteed over the clean sub-stream without assuming the
-exchangeability a frequency-hopping stream violates.
+quantile-tracking step `γ = 0.03`, 30 seeds.* The next-channel predictor
+(Section 5.14) emits a *point* guess and a fixed `top-k` shortlist, neither of
+which carries a guarantee. This experiment replaces the shortlist with a
+**conformal prediction set** `S_t`: the smallest top-ranked set whose predictive
+mass reaches an online level `1 − α_t`, with `α_t` updated by **online quantile
+tracking** — the proportional term of conformal PID control (Angelopoulos,
+Candès & Tibshirani 2023), not the growing-window Adaptive Conformal Inference
+of Gibbs–Candès — `α_{t+1} = clip(α_t + γ(α − err_t), 0, 1)`. The calibration
+signal `err_t` is the **honest** erasure feedback a passive node receives: on a
+clean (single-detection) slot it is whether the *observed* channel (possibly a
+false alarm) fell in `S_t`, never the hidden true hop. The `[0,1]` clip means the
+long-run-coverage proof holds only while the predictive mass on the realised
+channel stays above `γ(1−α)`, so coverage below is **reported empirically** (with
+finite-horizon slack), not claimed as a per-episode certificate.
 
 | generator | conformal coverage | mean set size (tones) | κ | fixed top-3 coverage |
 | --- | --- | --- | --- | --- |
-| LFSR / weak-seed / LCG | 1.00 | 1.0 | 0.95 | 1.00 |
-| logistic | 0.94 | 2.5 | 0.60 | 0.95 |
-| markov | 0.93 | 13.1 | 0.05 | **0.51** |
-| **`lagged_fib`** (new) | 0.97 | 7.8 | 0.22 | 0.79 |
-| **`quadratic_cg`** (new) | 0.97 | 12.6 | 0.07 | 0.81 |
-| **`sine_map`** (new) | 0.89 | 4.4 | 0.52 | 0.84 |
-| csprng | 0.91 | 14.4 | 0.01 | **0.19** |
+| LFSR / weak-seed / LCG | 1.00 | 1.05 | 0.94 | 1.00 |
+| logistic | 0.95 | 2.54 | 0.61 | 0.96 |
+| markov | 0.92 | 13.33 | 0.05 | **0.49** |
+| **`lagged_fib`** (held out) | 1.00 | 1.31 | 0.92 | 1.00 |
+| **`quadratic_cg`** (held out) | 1.00 | 1.16 | 0.93 | 1.00 |
+| **`sine_map`** (held out) | 0.90 | 4.50 | 0.52 | 0.83 |
+| csprng | 0.91 | 14.36 | 0.01 | **0.19** |
 
-**Coverage is guaranteed and adaptive (Panels A–B).** Across a mixed generator
-pool the conformal set's realised coverage tracks the nominal `1 − α` diagonal,
-while a fixed shortlist sits off it — a fixed `top-3` covers 0.51 on a Markov
-hopper and only 0.19 on a keyed CSPRNG. The set *size* reports predictability
-honestly: it collapses to a single channel on a pinned-down deterministic family
-(κ ≈ 0.95) and opens toward the whole plan on the CSPRNG (κ ≈ 0.01), so the number
-of tones is set by the data rather than by a hand-tuned `max_tones`.
+**Coverage is adaptive and empirically on target (Panels A–B).** Across a mixed
+generator pool the conformal set's realised coverage tracks the nominal `1 − α`
+diagonal, while a fixed shortlist sits off it — a fixed `top-3` covers 0.49 on a
+Markov hopper and only 0.19 on a keyed CSPRNG. The set *size* reports
+predictability honestly: it collapses to a single channel on a pinned-down
+deterministic family (κ ≈ 0.94) and opens toward the whole plan on the CSPRNG
+(κ ≈ 0.01), so the number of tones is set by the data rather than by a hand-tuned
+`max_tones`. The CSPRNG's 14.36 tones sit **above the Fano list-decoding floor**
+of 11.15 tones for an unpredictable `M = 16` source at `α = 0.1` — the set is as
+small as the information content of the source allows, no smaller.
 
 **Coverage becomes a jamming guarantee (Panel C, the action coupling).** The set
-*is* the multi-tone jam plan: funding every channel in `S_t`
-(`jam_set_from_conformal`) denies the realised next hop at the coverage rate, so
-the fraction-of-hops-jammed inherits the distribution-free `1 − α` bound. The
-measured jam-hit rate equals the coverage in every row, and a fixed `top-3` plan
-does not (it under-jams the unpredictable sources). This is the coupling of a
-calibrated prediction *set* to the budgeted allocation that Section 13 names as a
-flagship novelty, now realised with a distribution-free guarantee.
+*is* the multi-tone jam plan: when the budget funds the whole set and the effect
+model is deterministic, funding every channel in `S_t` (`jam_set_from_conformal`)
+denies the realised next hop at the coverage rate, so the fraction-of-hops-jammed
+equals the set's realised coverage. The measured jam-hit rate equals the coverage
+in every row, and a fixed `top-3` plan does not (it under-jams the unpredictable
+sources). This is the coupling of a calibrated prediction *set* to the budgeted
+allocation that Section 13 names as a flagship novelty — the guarantee carried
+over is the set's *empirical, online-calibrated* coverage, not a per-episode
+distribution-free certificate.
 
-**Why.** ACI holds long-run coverage for an arbitrary sequence because `α_t` is
-bounded and the update is a bounded-gradient online step — the same argument as
-the CDT knob (Section 4.11). On a deterministic family the single top channel
-already exceeds any level, so the set is one channel and *over*-covers (coverage
-1.00 ≥ 0.90), which is the correct, safe direction. On an unpredictable source the
-set grows until it covers, which is exactly the honest "spread when unsure"
-behaviour, now with a number attached to "unsure."
+**Why.** Online quantile tracking drives the realised error toward the target
+`α` for an arbitrary sequence because the update is a bounded-gradient online
+step; the `[0,1]` clip (which keeps `α_t` a valid level) voids the textbook
+long-run-coverage proof, so we verify coverage empirically rather than assert it.
+On a deterministic family the single top channel already exceeds any level, so
+the set is one channel and *over*-covers (coverage 1.00 ≥ 0.90), the correct,
+safe direction. On an unpredictable source the set grows until it covers, which
+is exactly the honest "spread when unsure" behaviour, now with a number attached
+to "unsure."
 
 ### 5.20 A lower bound on hops-to-identify — `exp21_identification_converse.png`
 
 ![exp21_identification_converse.png](figures/exp21_identification_converse.png)
 
-*Generator = Markov (finite per-slot KL, as in Section 5.11), `M = 16`.* Section
+*Generator = Markov (finite per-slot KL, as in Section 5.11), `M = 8`.* Section
 5.11 established the *achievability* side empirically (`E[τ]` linear in
 `log(1/δ)` and `1/P_d`). This experiment adds the matching **converse** — the
-information-theoretic floor no sensor-aware identifier can beat. By the
-sequential-test / change-of-measure argument, declaring the true family with
-error `≤ δ` requires the posterior log-odds of the truth against its nearest
-competitor to climb to `≈ log((1−δ)/δ)`, and it climbs at the per-slot rate `D`
-(the KL drift of the true next-channel law against the nearest competitor,
-thinned by detection), so
+information-theoretic floor no sensor-aware identifier can beat. The bound is
+**model-based** and does not look at the identifier being measured. We fix a
+Markov source `P` and its nearest competitor `Q = (1−ε)P + εU` (a mix toward
+uniform). A genie that reveals the current channel makes the per-slot
+observation KL rate `D = P_d · KL*(P‖Q)` (at `P_fa = 0`). By the binary
+sequential-test (change-of-measure) argument, any test with error `≤ δ` obeys
 
 ```
-E[τ]  ≥  log((1 − δ)/δ) / D,      D = D(P_d) ≈ P_d · KL*.
+E[τ]  ≥  kl(δ, 1−δ) / D,      kl(δ, 1−δ) = (1 − 2δ)·log((1−δ)/δ),   D = P_d · KL*.
 ```
 
-`D` is estimated directly from the realised posterior-log-odds drift on the same
-runs, so the bound describes the actual sensor-aware emission rather than an
-idealised KL.
+Because the genie only helps, this lower-bounds the real state-hidden test. We
+measure `E[τ]` by running that **real** sensor-aware test — the exact
+HMM-forward log-likelihood ratio of `P` against `Q`, stopped at `±log((1−δ)/δ)`
+— so nothing in the bound is estimated from the bank's own drift (the earlier
+version did exactly that, which made the ratio an efficiency tautology rather
+than a converse; it has been replaced).
 
 | `P_d` | 1.0 | 0.9 | 0.8 | 0.7 | 0.6 | 0.5 |
 | --- | --- | --- | --- | --- | --- | --- |
-| measured `E[τ]` | 31.3 | 36.4 | 43.9 | 57.6 | 74.6 | 94.3 |
-| lower bound | 11.2 | 14.9 | 21.2 | 30.2 | 46.4 | 69.8 |
-| drift `D` | 0.264 | 0.197 | 0.139 | 0.098 | 0.063 | 0.042 |
+| measured `E[τ]` | 12.8 | 14.2 | 16.8 | 20.6 | 25.0 | 32.3 |
+| lower bound | 10.7 | 11.8 | 13.3 | 15.2 | 17.8 | 21.3 |
+| rate `D` | 0.249 | 0.224 | 0.199 | 0.174 | 0.149 | 0.124 |
 
 The measured hops-to-identify sits **at or above the floor at every operating
-point**, with efficiency `E[τ]/bound ≈ 1.4–2.3×` (mean ≈ 2.3×): the bank's cost
-is within a small constant of information-theoretic optimal, and the bound rises
-as `1/P_d` exactly as the drift `D` falls — the same detection-thinning the
-achievability law shows, now proven to be unavoidable, not an artefact of the
-particular test.
+point**, with efficiency `E[τ]/bound ≈ 1.2–1.5×` across `P_d` (`1.1–2.0×` over
+the full δ / `P_d` / competitor-closeness sweep, mean ≈ `1.3×`): the sensor-aware
+test is within a small constant of information-theoretic optimal, and the bound
+rises as `1/P_d` exactly as `D` falls — the detection-thinning the achievability
+law shows, now a property of the problem rather than of the particular test.
 
-**Why.** The gap between the measured cost and the floor is the MSPRT's
-conservativeness (it waits for a posterior threshold, not just a log-odds
-crossing) plus the finite-sample slack in the drift estimate; it is a small
-constant, so the law of Section 5.11 is not merely a good fit but a near-tight
-characterisation. A deterministic family would drive `D → ∞` and the bound to a
-few hops, which is why the finite-KL Markov source is used to expose a non-trivial
-floor.
+**Why.** The small gap between the measured cost and the floor is the gap
+between the sequential test's stopping threshold and the information floor, not
+slack in a fitted drift estimate — both sides are now computed from the same
+explicit `(P, Q, P_d)` model. A deterministic family would drive `KL* → ∞` and
+the bound to a few hops, which is why the finite-KL Markov source is used to
+expose a non-trivial floor.
 
 ---
 

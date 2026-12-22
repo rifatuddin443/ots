@@ -233,3 +233,64 @@ available (it is the method that can crack `pcg`/`xoshiro`, which OTS cannot).
 - Both registered in `scripts/run_all.py` (EXPERIMENTS), so the one-command
   regen covers them. Smoke runs (4 seeds) committed; larger-seed runs in the
   repro pass.
+
+---
+
+## 2026-12-22 — Verification pass + paper/README corrections (report §4)
+
+### Test suite
+- Full `pytest` after all changes: one failure, `test_conformal.py::
+  test_converse_bound_is_a_lower_bound`, because it called the *old* exp21
+  `compute(drift_seeds=...)` signature. Updated it to the model-based converse
+  API (`eps`, `eps_grid`, panelC) and the honest assertion
+  (min efficiency >= 0.95, mean >= 1.0). Re-run: passes.
+- `pytest --collect-only`: **226 tests** total (was 167 in the README). Per-file
+  counts corrected in the README, and the three new/omitted files listed
+  (`test_converse` 7, `test_eprocess_uniform` 3, `test_paper_additions` 4,
+  `test_tracker` 16->27).
+
+### Paper-grade regeneration (committed to results/*.json)
+- exp21 converse, 400 seeds: efficiency **1.13-1.98, mean 1.32**, every cell at
+  or above the bound; D (hence the bound) scales exactly as 1/P_d
+  (P_d 0.8/0.7/0.6/0.5 -> bound 13.3/15.2/17.8/21.3).
+- exp28 ablation, 12 seeds, strong sensor: lagged-Fib full **1.00** vs
+  univ-only **0.69** vs no-rule 0.69 (rule search carries it); quad-CG 0.99 vs
+  0.82; pcg/xoshiro ~0.05 under *all* configs; csprng ~0.07. Confirms the
+  universal path alone beats the LSTM (0.09) but trails the full mixture.
+- exp20 conformal, 30 seeds (P_d=0.95): honest feedback barely moves the strong
+  sensor (observed ~= true); CSPRNG 14.36 tones >= Fano floor 11.15 (True).
+- exp24 denial, 30 seeds, honest feedback, 3 sensors: the honest-feedback cost
+  appears on bad sensors -- contested lagged-Fib set 9.7->**11.8** tones, and
+  even a fully-identified LFSR carries an **8.5**-tone set on the contested
+  sensor, because the quantile tracker must keep coverage over a stream whose
+  observed channel is often a miss/false alarm. Typical lagged-Fib 2.4->2.8,
+  sine 5.6->6.5. Four tones still deny 0.64 of contested lagged-Fib hops.
+- exp29 reject-option, 60 seeds: at matched abstention the bank+H0 makes far
+  fewer hard false IDs than Chow (typical 0.004 vs 0.044; contested 0.004 vs
+  0.131; bank<=chow True both).
+- exp30 calibration, 20 seeds: ECE 0.021-0.027, mean-conf ~= mean-acc -- the
+  predictor's top-1 probability is well calibrated.
+
+### Paper edits (docs/paper/ieee/ots_conference_paper_1.tex)
+- Bibliography: added missing \bibitem for massey1969, reeds1977, qi2024drl;
+  added and cited herbster1998 (Fixed-Share), adams2007 + knoblauch2018 (BOCPD),
+  angelopoulos2023pid (conformal PID); cited the two Cohen conformal-wireless
+  refs. `cite`/`bibitem` key diff now clean (no cited-but-missing).
+- Conformal method rewritten: online quantile tracking (conformal-PID P-term),
+  not ACI; honest observed-channel feedback; the clip caveat; empirical coverage
+  + finite-horizon slack; set-size floored by source predictability (Fano).
+- Converse rewritten: model-based genie-aided bound kl(delta,1-delta)/(P_d KL*),
+  measured by the real HMM-forward LLR test; efficiency 1.1-2.0x (mean 1.3x);
+  explicit note that the earlier bank-drift ratio was a tautology, now replaced.
+- Prediction: corrected the attribution -- rule search (not the universal model)
+  carries the lagged-Fib 1.00; added Table~\ref{tab:ablation} (full/no-rule/
+  univ-only) and the pcg/xoshiro held-out-of-everything result.
+- Hops-denied prose updated to the honest exp24 numbers across sensors,
+  including the honest-feedback cost on the contested sensor.
+- Abstract: converse number -> "1.1-2.0x a model-based ... lower bound".
+
+### Reproducibility
+- `.gitignore`: results/*.json now tracked (seeds + metadata in `meta`);
+  figures/summary still ignored.
+- `scripts/run_all.py`: exp28-32 registered, so `python -m scripts.run_all`
+  regenerates them too.

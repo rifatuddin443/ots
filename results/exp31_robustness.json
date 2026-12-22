@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "M": 16,
+    "window": 140,
+    "n_seeds": 20,
+    "alpha": 0.1,
+    "gamma": 0.03,
+    "assumed_sensor": {
+      "p_d": 0.8,
+      "p_fa": 0.02
+    },
+    "pool": [
+      "lfsr",
+      "markov",
+      "lagged_fib",
+      "csprng"
+    ],
+    "target_coverage": 0.9,
+    "metric": "robustness to mis-specified and bursty sensors"
+  },
+  "panelA_mismatch": [
+    {
+      "true_p_d": 0.95,
+      "assumed_p_d": 0.8,
+      "top1": 0.5696875,
+      "coverage": 0.9561567164179106,
+      "mean_set_size": 7.673880597014926,
+      "target_coverage": 0.9
+    },
+    {
+      "true_p_d": 0.9,
+      "assumed_p_d": 0.8,
+      "top1": 0.5650000000000001,
+      "coverage": 0.9564365671641791,
+      "mean_set_size": 7.723134328358208,
+      "target_coverage": 0.9
+    },
+    {
+      "true_p_d": 0.8,
+      "assumed_p_d": 0.8,
+      "top1": 0.5465625000000001,
+      "coverage": 0.9548507462686567,
+      "mean_set_size": 8.160541044776119,
+      "target_coverage": 0.9
+    },
+    {
+      "true_p_d": 0.7,
+      "assumed_p_d": 0.8,
+      "top1": 0.5028124999999999,
+      "coverage": 0.9529850746268658,
+      "mean_set_size": 8.806436567164178,
+      "target_coverage": 0.9
+    },
+    {
+      "true_p_d": 0.6,
+      "assumed_p_d": 0.8,
+      "top1": 0.4796875,
+      "coverage": 0.9530783582089553,
+      "mean_set_size": 9.784048507462686,
+      "target_coverage": 0.9
+    },
+    {
+      "true_p_d": 0.5,
+      "assumed_p_d": 0.8,
+      "top1": 0.426875,
+      "coverage": 0.9486940298507462,
+      "mean_set_size": 10.999813432835822,
+      "target_coverage": 0.9
+    }
+  ],
+  "panelB_bursty": {
+    "mean_p_d": 0.7727272727272727,
+    "p_d_good": 0.95,
+    "p_d_bad": 0.3,
+    "iid": {
+      "top1": 0.5434375,
+      "coverage": 0.9580223880597014
+    },
+    "bursty": {
+      "top1": 0.5390625,
+      "coverage": 0.9563432835820895
+    }
+  }
+}
