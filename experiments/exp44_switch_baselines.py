@@ -56,10 +56,12 @@ TARGET_ARL = 500
 RESTART_SHARE = 1e-4
 BASELINES = ("cusum", "bocpd", "conformal_e", "e_sr")
 DETECTORS = BASELINES + ("tracker", "tracker_e_sr")
-#: swept thresholds, loosest (most alarms) first, as make_detector keywords
+#: swept settings, as make_detector keywords. BOCPD's hazard alone does not order its
+#: false-alarm rate, so it also sweeps how long a run must grow before it may collapse.
 GRIDS = {
     "cusum": [{"h": float(h), "warmup": 18, "ewma": 0.03} for h in np.geomspace(2, 400, 28)],
-    "bocpd": [{"hazard": float(h)} for h in np.geomspace(3, 1e12, 24)],
+    "bocpd": [{"hazard": float(h), "min_grow": g} for g in (8, 20, 40)
+              for h in np.geomspace(3, 1e12, 14)],
     "conformal_e": [{"alpha": float(a)} for a in np.geomspace(0.5, 1e-7, 24)],
     "e_sr": [{"arl": float(a)} for a in np.geomspace(5, 1e6, 32)],
     "tracker": [{"switch_level": float(o / (1 + o))} for o in np.geomspace(0.05, 1e8, 40)],
@@ -168,9 +170,11 @@ def _sweep(args):
 
 
 def at_arl(rows: list[dict], target: float) -> dict:
-    """The most sensitive swept threshold whose measured ARL reaches ``target``."""
+    """The fastest swept setting whose measured ARL reaches ``target``."""
     ok = [r for r in rows if r["arl"] >= target and r["mean_delay_capped"] is not None]
-    return ok[0] if ok else rows[-1]
+    if not ok:
+        raise ValueError(f"no swept setting reaches ARL {target}")
+    return min(ok, key=lambda r: r["mean_delay_capped"])
 
 
 # ------------------------------------------------------------------- panel B
@@ -283,19 +287,20 @@ def plot(results: dict, path: str | Path) -> Path:
     import matplotlib.pyplot as plt
 
     S = results["sensors"]
-    fig, axes = plt.subplots(len(S), 3, figsize=(17, 4.6 * len(S)), squeeze=False,
-                             gridspec_kw={"wspace": 0.28, "hspace": 0.38})
+    fig, axes = plt.subplots(len(S), 3, figsize=(19, 4.6 * len(S)), squeeze=False,
+                             gridspec_kw={"wspace": 0.42, "hspace": 0.38})
 
     def color(k):
         return style.PALETTE.get(COLORS[k], "#222222")
 
     for (name, s), (a, b, c) in zip(S.items(), axes):
         for d in DETECTORS:
-            rows = [r for r in s["A"][d] if np.isfinite(r["arl"]) and r["mean_delay_capped"] is not None]
-            a.plot([r["arl"] for r in rows], [r["mean_delay_capped"] for r in rows], "o-", ms=3,
-                   color=color(d), label=LABELS[d])
+            top = max(r["arl"] for r in s["A"][d] if np.isfinite(r["arl"]))
+            grid = np.geomspace(50, min(top, 5000), 60)      # fewer than ~4 alarms beyond
+            a.plot(grid, [at_arl(s["A"][d], g)["mean_delay_capped"] for g in grid], 
+                   ls="--" if d == "tracker_e_sr" else "-", color=color(d), label=LABELS[d])
         a.set_xscale("log")
-        a.set_xlabel("measured ARL (hops to a false alarm)")
+        a.set_xlabel("measured ARL at least (hops to a false alarm)")
         a.set_ylabel(f"mean delay (missed = {results['meta']['post']})")
         a.set_title(f"{name}: delay at matched false-alarm rate", loc="left", fontsize=10)
         lim = (5, 2e4)
