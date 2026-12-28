@@ -96,7 +96,7 @@ def universal_specs(max_order: int = 4) -> list[HypothesisSpec]:
 
     Context mixing (any in-context regularity), the phase-space predictor
     (unseen low-dimensional dynamics) and the rule search (arithmetic steps,
-    affine / quadratic / polynomial / bitwise recurrences and lookup tables up
+    order-1 affine / polynomial / bitwise recurrences and lookup tables up
     to period 32, which it pins down in a few hops where context mixing must
     first see every context). The tracker runs the light rule library because
     every segment carries its own copy. None of them names a generator, so
@@ -166,6 +166,7 @@ class _Segment:
         self._preds = np.tile(bank.channels.uniform(), (n, 1))
         self.birth = 0
         self.log_mass = 0.0
+        self.log_lr = 0.0               # evidence for "switched at birth" over the current regime
 
     def update(self, obs: Observation, log_e: np.ndarray, clean: int | None) -> float:
         """Consume one slot; return the segment's predictive log-likelihood of it."""
@@ -262,6 +263,14 @@ class SwitchTracker:
     min_takeover:
         Only segments born at least this many slots after the current start count
         as evidence of a new switch (younger ones of the same regime refine it).
+    detector, arl:
+        ``"posterior"`` (default) declares a switch at ``switch_level``. ``"e_sr"``
+        declares it when the Shiryaev-Roberts sum ``sum_k prod_{s=k..t} Q_k(o_s) / P(o_s)``
+        reaches ``arl``, with ``Q_k`` the forecast of the segment born at slot ``k`` and
+        ``P`` the forecast of the current regime's segments. If the observations follow
+        ``P`` the mean time to the first false alarm is at least ``arl``, at any stopping
+        time (``docs/theory.md``, Proposition 10). Only the declaration changes: the
+        forecast and the identification marginalise over segments either way.
     merge:
         A takeover within this many slots of the last declared switch re-dates
         that switch instead of declaring a new one: just after a switch a
@@ -274,9 +283,13 @@ class SwitchTracker:
                  hazard: float = 1 / 150, max_segments: int = 6, protect: int | None = None,
                  eta: float = 1.0, alpha: float = 1e-4, lock_level: float = 0.95,
                  unlock_level: float = 0.8, confirm: int = 2, switch_level: float = 0.9, min_takeover: int = 4, merge: int = 20,
-                 universal_order: int = 4):
+                 universal_order: int = 4, detector: str = "posterior", arl: float = 1000.0):
         if not 0.0 < hazard < 1.0:
             raise ValueError("hazard must be in (0, 1)")
+        if detector not in ("posterior", "e_sr"):
+            raise ValueError("detector must be 'posterior' or 'e_sr'")
+        if arl < 1.0:
+            raise ValueError("arl must be at least 1")
         if library is None:
             if horizon is None:
                 raise ValueError("pass a horizon or a prebuilt library")
@@ -299,6 +312,8 @@ class SwitchTracker:
         self.switch_level = float(switch_level)
         self.min_takeover = int(min_takeover)
         self.merge = int(merge)
+        self.detector = detector
+        self.log_arl = float(np.log(arl))
         self.emission = SensorAwareEmission(sensor)
         # Same assembly as fhew.config.build_bank, around the library's pristine experts.
         bank = HypothesisBank(channels, H0Hypothesis(channels, mode="uniform", floor="uniform"),
@@ -315,6 +330,8 @@ class SwitchTracker:
         self.segments: list[_Segment] = []
         self.t = 0
         self._start = 0
+        self._sr_from = 0               # births counted by the e-detector start here
+        self.log_sr = -np.inf           # its statistic, for the current regime
         self._lock: tuple[str, int] | None = None      # (label, slot) of this regime's lock
         self._streak: tuple[str, int] = ("", 0)        # label and slots it has cleared lock_level
         self.switches: list[tuple[int, int]] = []     # (slot declared, estimated start slot)
@@ -338,6 +355,7 @@ class SwitchTracker:
             new.log_mass = total + self.log_h
         self.segments.append(new)
         prior = np.array([s.log_mass for s in self.segments])
+        self._update_evidence(prior, log_e)
         post = prior + np.array([s.update(obs, log_e, clean) for s in self.segments])
         loglik = float(logsumexp(post) - logsumexp(prior))
         post -= logsumexp(post)
@@ -353,6 +371,20 @@ class SwitchTracker:
         return TrackerStep(slot=self.t - 1, loglik=loglik, forecast=self._forecast.copy(),
                            ident=self._identify(w), switch_detected=switched,
                            p_switch=p_switch, n_segments=len(self.segments))
+
+    def _update_evidence(self, prior: np.ndarray, log_e: np.ndarray) -> None:
+        """One Shiryaev-Roberts step, from the forecasts reported before this slot."""
+        current = np.array([s.birth < self._start + self.min_takeover for s in self.segments])
+        m = float(log_e.max())
+        f = np.stack([s.predict() for s in self.segments]) @ np.exp(log_e - m)
+        ll = np.log(np.maximum(f, 1e-300))
+        base = prior[current]
+        ll_cur = float(logsumexp(base + ll[current]) - logsumexp(base)) if current.any() else 0.0
+        for s, x in zip(self.segments, ll):
+            s.log_lr += float(x) - ll_cur
+        later = [s.log_lr for s, c in zip(self.segments, current)
+                 if not c and s.birth >= self._sr_from]
+        self.log_sr = float(logsumexp(later)) if later else -np.inf
 
     def _weights(self) -> np.ndarray:
         m = np.array([s.log_mass for s in self.segments])
@@ -372,11 +404,17 @@ class SwitchTracker:
         later = [k for k, s in enumerate(self.segments)
                  if s.birth >= self._start + self.min_takeover]
         p_switch = float(w[later].sum()) if later else 0.0
-        if p_switch >= self.switch_level:
+        recent = bool(self.switches) and self.t - 1 - self.switches[-1][0] <= self.merge
+        if self.detector == "e_sr" and not recent:
+            declare = bool(later) and self.log_sr >= self.log_arl
+        else:                                   # also re-dates a recent e_sr declaration
+            declare = p_switch >= self.switch_level
+        if declare:
             k = max(later, key=lambda i: w[i])
+            self._sr_from = self.t              # the next regime's evidence starts afresh
             self._start = self.segments[k].birth
             self._lock, self._streak = None, ("", 0)
-            if self.switches and self.t - 1 - self.switches[-1][0] <= self.merge:
+            if recent:
                 self.switches[-1] = (self.switches[-1][0], self._start)   # re-date it
                 return False, p_switch
             self.switches.append((self.t - 1, self._start))

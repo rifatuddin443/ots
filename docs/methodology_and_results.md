@@ -837,7 +837,7 @@ experiments measure.
 | keyed CSPRNG (control) | 0.06 → 0.07 | never | 0.06 → 0.07 | never |
 
 **Every structured type is now predicted at or near its ceiling.** The rule search
-is a Bayesian program search over ~140k vectorised rules with an Occam
+is a Bayesian program search over ~130k vectorised rules with an Occam
 (equal-mass-per-family) prior, so it locks close to the information minimum: a
 period-`P` table cannot be predicted before one period has been seen, and it
 locks right after (`P + 1` on a perfect sensor). Refuted rules are pruned, so

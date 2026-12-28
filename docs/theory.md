@@ -1,14 +1,15 @@
 # Theoretical guarantees
 
-Nine results that turn demonstrated behaviour into stated, checkable guarantees. Each is
+Ten results that turn demonstrated behaviour into stated, checkable guarantees. Each is
 stated for the system **as implemented** (the code paths are named), each has a
 computable counterpart in `fhew/theory.py` (or the module it names), and each is checked
 episode by episode: `experiments/exp35_theory_checks.py` (Propositions 1–3 and 7),
 `experiments/exp21_identification_converse.py` (Proposition 4),
 `experiments/exp39_learner_identification.py` (Proposition 5),
 `experiments/exp40_inverse_game.py` (Proposition 6),
-`experiments/exp42_private_hopper.py` (Proposition 8) and
-`experiments/exp43_propose_verify_mix.py` (Proposition 9).
+`experiments/exp42_private_hopper.py` (Proposition 8),
+`experiments/exp43_propose_verify_mix.py` (Proposition 9) and
+`experiments/exp44_switch_baselines.py` (Proposition 10).
 
 Notation. Channels `C`, `|C| = M`; slots `t = 1..T`; true hop `c_t`; detection set
 `D_t ⊆ C`; detection-level sensor with detection probability `P_d` and independent
@@ -643,6 +644,41 @@ single-canonical-form special case).
   large spaces panel D quantifies -- a length-32 LFSR is one of `4.3 x 10^9` programs,
   versus the `1.4 x 10^5` rules the enumeration expert scores -- which need the
   larger-scale training this repo leaves to the user.
+
+---
+
+## Proposition 10 (the e-SR switch rule: a stated average run length)
+
+**Setting** (`fhew/regime.py`, `SREDetector`; `fhew/tracker.py`,
+`SwitchTracker(detector="e_sr", arl=A)`). Before slot `t` the current regime's model
+reports a forecast `P_t` of the observation, and for every slot `k ≤ t` an alternative
+"the generator switched at `k`" reports `Q^k_t`. Both are the reported next-hop forecast
+pushed through the sensor emission, so both are normalised up to a factor that depends
+only on `o_t` and cancels. The rule declares a switch at the first `t` with
+
+```
+R_t = Σ_{k≤t} Π_{s=k..t} Q^k_s(o_s) / P_s(o_s)  ≥  A.
+```
+
+The restart baseline uses one alternative (the uniform forecast), for which
+`R_t = (R_{t−1} + 1) Q_t/P_t`. The tracker uses the forecast of the segment born at `k`.
+
+**Proposition 10.** If each `o_t` is drawn from `P_t` given the past, then
+`E[τ] ≥ A` for the alarm time `τ`. Dropping terms from the sum (pruned or too-young
+segments) keeps the bound.
+
+*Proof.* Given the past, `E[Q^k_t/P_t] ≤ 1`, so `E[R_t | past] ≤ R_{t−1} + 1` and
+`R_t − t` is a supermartingale. If `E[τ] = ∞` there is nothing to show; otherwise optional
+stopping at `τ ∧ n` and Fatou's lemma give `A ≤ E[R_τ] ≤ E[τ]`. A sum over fewer
+non-negative terms is no larger. ∎ (This is the e-detector argument of Shin, Ramdas and
+Rinaldo; the application is new here, the result is not.)
+
+**What it does not cover.** The premise is that the running model's forecast is right. It
+is not while a model is still learning, nor on a source the experts misfit, and there the
+measured ARL can fall below `A`. The bound concerns the first alarm of a regime, not
+detection delay.
+
+*Check (exp44, panel A).* Results pending the full exp44 run.
 
 ---
 

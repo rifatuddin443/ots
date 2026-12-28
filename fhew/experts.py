@@ -1278,7 +1278,7 @@ class LCGCryptanalysisHypothesis(Hypothesis):
 # Three experts that close the gaps in the sequence-type coverage table:
 #
 # * RuleSearchHypothesis -- Bayesian program search over a library of rule
-#   families (affine / polynomial / bilinear / quadratic / bitwise recurrences
+#   families (affine / polynomial / bilinear / bitwise recurrences
 #   and lag-P table rules). Covers arithmetic progressions, polynomial
 #   sequences, linear and nonlinear recurrences, periodic lookup tables and the
 #   hybrids built from them, in close to the minimum number of hops.
@@ -1338,11 +1338,6 @@ def _f_affine1(get, p, M):
     return np.where(c1 >= 0, (p["a"] * c1 + p["b"]) % M, -1)
 
 
-def _f_affine2(get, p, M):
-    c1, c2 = get(1), get(2)
-    return np.where(_known(c1, c2), (p["a1"] * c1 + p["a2"] * c2 + p["b"]) % M, -1)
-
-
 def _f_affine3(get, p, M):
     c1, c2, c3 = get(1), get(2), get(3)
     out = (p["a1"] * c1 + p["a2"] * c2 + p["a3"] * c3 + p["b"]) % M
@@ -1365,11 +1360,6 @@ def _f_poly(get, p, M):
 def _f_lag(get, p, M):
     c = get(p["lag"])
     return np.where(c >= 0, (p["a"] * c + p["b"]) % M, -1)
-
-
-def _f_quad1(get, p, M):
-    c1 = get(1)
-    return np.where(c1 >= 0, (p["a"] * c1 * c1 + p["b"] * c1 + p["e"]) % M, -1)
 
 
 def _f_bilinear2(get, p, M):
@@ -1397,18 +1387,20 @@ _POLY_MAX_DEG = 5
 def default_rule_library(M: int, max_lag: int = 64, heavy: bool = True) -> list[RuleFamily]:
     """The rule families searched by :class:`RuleSearchHypothesis`.
 
-    Sized for ``M = 16`` at roughly 140k rules; for larger ``M`` the
+    There is deliberately no order-2 affine and no quadratic order-1 family: those are
+    the exact rules of the held-out ``lagged_fib`` and ``quadratic_cg`` generators, so
+    carrying them made "a generator no expert was built for" a lookup (exp46). The
+    heavy library still contains the order-2 affine rules as the ``a3 = 0`` members of
+    ``affine3`` and the ``a = 0`` members of ``bilinear2``; the light one does not.
+
+    Sized for ``M = 16`` at roughly 130k rules; for larger ``M`` the
     multipliers of the higher-order families shrink to a small likely set so
     the search stays tractable. ``heavy=False`` drops the two 65k-rule
     families (order-3 affine, order-2 bilinear) for callers that run many
-    copies at once, such as the switch tracker's segments (~10k rules).
+    copies at once, such as the switch tracker's segments (~850 rules).
     """
     fams = [
         RuleFamily("affine1", 1, _grid(a=_coef_set(M, 256), b=np.arange(M)), _f_affine1),
-        RuleFamily("affine2", 2, _grid(a1=_coef_set(M, 32), a2=_coef_set(M, 32), b=np.arange(M)),
-                   _f_affine2),
-        RuleFamily("quad1", 1, _grid(a=_coef_set(M, 32), b=_coef_set(M, 32), e=np.arange(M)),
-                   _f_quad1),
     ]
     if heavy:
         fams += [

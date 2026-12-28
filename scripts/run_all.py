@@ -60,6 +60,9 @@ from experiments import (
     exp41_online_conformal,
     exp42_private_hopper,
     exp43_propose_verify_mix,
+    exp44_switch_baselines,
+    exp45_noisy_feedback,
+    exp46_rule_ablation,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -110,6 +113,9 @@ EXPERIMENTS = {
     "exp41": exp41_online_conformal,
     "exp42": exp42_private_hopper,
     "exp43": exp43_propose_verify_mix,
+    "exp44": exp44_switch_baselines,
+    "exp45": exp45_noisy_feedback,
+    "exp46": exp46_rule_ablation,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -319,6 +325,18 @@ def _headline(name: str, r: dict) -> dict:
                                         for k, d in B.items()},
                     "look_through_tones": {g: {a: round(v["mean_tones"], 2)
                                                for a, v in d.items()} for g, d in Cc.items()}}
+        if name == "exp44":
+            return {k: {m: {"top1": round(v["top1"], 3), "detect": round(v["detect_rate"], 3),
+                            "false_alarms_per_100": round(v["false_alarms_per_100_hops"], 3)}
+                        for m, v in s["B"].items()} for k, s in r["sensors"].items()}
+        if name == "exp45":
+            return {k: {e: {"plain_miss": round(c["plain"]["true_miss"]["mean"], 3),
+                            "debiased_miss": round(c["debiased"]["true_miss"]["mean"], 3),
+                            "above_bound": c["debiased"]["above_bound"]}
+                        for e, c in s["emitters"].items()} for k, s in r["A"].items()}
+        if name == "exp46":
+            return {lib: {g: {a: round(v["top1"]["mean"], 3) for a, v in arms.items()}
+                          for g, arms in by_s["typical"].items()} for lib, by_s in r["libraries"].items()}
         if name == "exp34":
             return {"false_id": {m: [x["hard_false_id"] for x in rows]
                                  for m, rows in r["panelC"].items()},
