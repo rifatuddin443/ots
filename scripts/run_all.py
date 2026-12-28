@@ -123,7 +123,7 @@ EXPERIMENTS = {
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
-                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43"}
+                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.

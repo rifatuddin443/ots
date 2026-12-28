@@ -207,8 +207,9 @@ the exp6/exp7 protocols with the same seeds.
   for, the predictor reaches **1.00 top-1** vs **0.35** for the identification-only
   bank (30 seeds), and 0.90 vs 0.37 under a typical sensor (P_d 0.8, P_fa 0.02).
   Attribution: the training-free universal experts alone give 0.84 / 0.34; the rest
-  comes from the prediction bank's rule-search expert, whose affine-recurrence family
-  contains the lag-2 Fibonacci rule. `quadratic_cg` is predicted by every bank
+  comes from the prediction bank's rule-search expert, whose order-3 affine and bilinear
+  families contain the lag-2 Fibonacci rule as special cases, so this is a lookup and not
+  generalisation (`exp46`). `quadratic_cg` is predicted by every bank
   (1.00 / 0.996), `sine_map` sits near 0.44 for every method, and the hidden-state
   `quadratic_cg_trunc` stays at chance for all of them — the "new algorithm" result
   holds for new rules inside a searched family, not for hidden-state generators.
@@ -220,7 +221,7 @@ cover the classic ways to build a hop sequence:
 
 | Expert | Covers | Locks after (perfect sensor) |
 | --- | --- | --- |
-| `rule_search` (`RuleSearchHypothesis`) | arithmetic progressions, polynomials (degree ≤ 5), affine recurrences (order ≤ 3), quadratic / bilinear / XOR / rotate rules, periodic lookup tables (period ≤ 64), table + drift and rule-switching hybrids, rules with random jumps | 3 hops (AP), ~d+3 (degree-d polynomial), P+1 (period-P table) |
+| `rule_search` (`RuleSearchHypothesis`) | arithmetic progressions, polynomials (degree ≤ 5), affine recurrences (order 1 and 3), bilinear / XOR / rotate rules, periodic lookup tables (period ≤ 64), table + drift and rule-switching hybrids, rules with random jumps | 3 hops (AP), ~d+3 (degree-d polynomial), P+1 (period-P table) |
 | `seed_beam_weak` / `seed_beam_lcg` (`SeedBeamHypothesis`) | weak-seed PRNG with any seed in 2^18; the truncated LCG with *any* seed of its modulus | ~log_M(keyspace) clean hops |
 | `bm_wide` (`AdaptiveBMHypothesis`) | LFSRs and other GF(2)-linear generators up to length 32 | ~(8/3)·L/b consecutive clean hops |
 
@@ -370,29 +371,28 @@ python -m dashboard.control --hops 150 --sensor clear  --plan csprng:0 \
 
 | Sensor | Switches detected | Delay (median / 90th pct) | False alarms / 100 hops | Named exactly by regime end (+ closest family) | Dangerous locks |
 | --- | --- | --- | --- | --- | --- |
-| Perfect (`P_d=1, P_fa=0`) | 100 % | 0 / 6 hops | 0.04 | 81 % (+19 %) | 0 % |
-| Strong (0.95, 0.01) | 97 % | 1 / 6 | 0.04 | 72 % (+28 %) | 0 % |
-| Typical (0.8, 0.02) | 97 % | 4 / 11 | 0.08 | 75 % (+25 %) | 0 % |
-| Contested (0.6, 0.05) | 100 % | 12 / 28 | 0.08 | 75 % (+17 %) | 3 % (1 of 36) |
+| Perfect (`P_d=1, P_fa=0`) | 97 % | 0 / 5 hops | 0.04 | 81 % (+19 %) | 0 % |
+| Strong (0.95, 0.01) | 93 % | 1 / 5 | 0.04 | 72 % (+28 %) | 0 % |
+| Typical (0.8, 0.02) | 93 % | 4 / 9 | 0.12 | 75 % (+25 %) | 0 % |
+| Contested (0.6, 0.05) | 97 % | 10 / 34 | 0.04 | 72 % (+19 %) | 3 % (1 of 36) |
 
-Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-05
-rerun); in brackets, the same plans without the recurrence learner and the
-LCG-anchoring fix (earlier run):
+Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-28
+rerun); in brackets, the same plans while rule search still carried the `affine2` and
+`quad1` families, i.e. the exact rules of two generators counted as new (`exp46`):
 
 | Sensor | hops 1–5 | 6–10 | 11–20 | 21–40 |
 | --- | --- | --- | --- | --- |
-| Perfect | 27 % (30) | **77 % (66)** | **76 % (64)** | 77 % (73) |
-| Strong | 21 % (19) | **69 % (59)** | **74 % (60)** | **75 % (64)** |
-| Typical | 11 % (11) | 55 % (51) | **70 % (58)** | **75 % (60)** |
-| Contested | 3 % (4) | 19 % (21) | 48 % (44) | 60 % (52) |
+| Perfect | 27 % (27) | 67 % (77) | 64 % (76) | 74 % (77) |
+| Strong | 21 % (21) | 62 % (69) | 63 % (74) | 69 % (75) |
+| Typical | 11 % (11) | 54 % (55) | 63 % (70) | 68 % (75) |
+| Contested | 3 % (3) | 22 % (19) | 47 % (48) | 55 % (60) |
 
-- From hop 6 on, the tracker matches an oracle restarted at the exact switch hop;
-  hops 1–5 are the evidence any detector needs to notice the switch. What remains
+- From hop 6 on, the tracker matches an oracle restarted at the exact switch hop
+  (`exp44`); hops 1–5 are the evidence any detector needs to notice the switch. What remains
   is each algorithm's own learning time — a Markov hopper's sparse transitions
   cannot be predicted before they are seen, and the quantised chaotic maps cap
   near 60 %.
-- **Every switch *into* an algorithm the bank has an expert for was detected**, on
-  every sensor; the misses are between two sources with no exact structure for
+- The misses in the 2026-12-05 run were between two sources with no exact structure for
   the bank (e.g. Markov → CSPRNG), where the old segment's learners just adapt.
 - "Closest family" is the graceful answer for the new algorithms and the CSPRNG
   (e.g. the quadratic PRNG described as a Markov hopper); never an algebraic claim.
@@ -963,8 +963,8 @@ fhew/
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp43 + shared style/harness
-scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
+experiments/         exp1..exp46 + shared style/harness
+scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42-exp44, the torch
                      baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
