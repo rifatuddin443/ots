@@ -288,7 +288,7 @@ def plot(results: dict, path: str | Path) -> Path:
 
     S = results["sensors"]
     fig, axes = plt.subplots(len(S), 3, figsize=(19, 4.6 * len(S)), squeeze=False,
-                             gridspec_kw={"wspace": 0.42, "hspace": 0.38})
+                             gridspec_kw={"wspace": 0.62, "hspace": 0.38})
 
     def color(k):
         return style.PALETTE.get(COLORS[k], "#222222")
@@ -322,7 +322,7 @@ def plot(results: dict, path: str | Path) -> Path:
         c.set_xlim(0, 1)
         c.set_xlabel("next-hop top-1 after the first switch")
         c.set_title(f"Closed loop at ARL {results['meta']['target_arl']}", loc="left", fontsize=10)
-        a.legend(fontsize=7.5); b.legend(fontsize=7.5)
+        a.legend(fontsize=7, loc="upper left", bbox_to_anchor=(1.0, 1.0)); b.legend(fontsize=7.5)
     return style.save(fig, path)
 
 

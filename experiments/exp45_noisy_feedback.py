@@ -142,7 +142,7 @@ def plot(results: dict, path: str | Path) -> Path:
         ax.set_xticks(x, EMITTERS, fontsize=8)
         ax.set_title(f"{name}: $\\epsilon$ = {s['epsilon']:.3f}", loc="left", fontsize=10)
         ax.set_ylabel("true miss rate, clean slots (label: tones)")
-    axes[0].legend(fontsize=8)
+    axes[0].legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3)
     ax = axes[-1]
     for e, col in zip(EMITTERS, ("blue", "green", "orange", "grey", "vermillion")):
         ax.plot(range(len(B)), [b["emitters"][e]["debiased"]["true_miss"]["mean"] for b in B.values()],
@@ -151,7 +151,7 @@ def plot(results: dict, path: str | Path) -> Path:
     ax.set_xticks(range(len(B)), list(B), fontsize=7.5)
     ax.set_title("typical sensor, mis-stated to the calibrator", loc="left", fontsize=10)
     ax.set_ylabel("true miss rate, debiased")
-    ax.legend(fontsize=7.5)
+    ax.legend(fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=5)
     return style.save(fig, path)
 
 

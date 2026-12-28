@@ -104,6 +104,15 @@ with probability `≥ 1 − δ`,
 guarantee is no longer distribution-free in the sensor: a wrong `ε` biases the
 calibration by `O(|ε̂ − ε|/d)`. The plain update stays the default.
 
+*Check of Remark 1 (exp45; an empirical check of true-hop coverage).* 4 emitters and a
+hopper that always leaves the set when it can, 3 sensors, 30 episodes of 400 hops each,
+`α = 0.1`, `δ = 0.05`: 0 of 450 episodes exceed the bound. The bound is loose
+(0.18 / 0.21 / 0.33 at the strong / typical / contested sensor, against realised miss
+rates of at most 0.13), so it is a sanity limit and the measured rates are the result. Debiasing
+matters most against the adaptive hopper at the contested sensor (true miss 0.17 plain,
+0.13 debiased). With a mis-stated sensor, over-stating `P_fa` four-fold raises the
+lagged-Fibonacci miss rate from 0.05 to 0.15, above the target.
+
 *Check (exp35, panel A).* 30 episodes × 5 emitters (incl. a reactive evader) × 2 sensors ×
 2 budgets × 2 levels: the deterministic inequality holds in **100 %** of episodes. With
 an ample budget at `α = 0.1` the clean-stream denial is 0.90–0.99 against bounds of
@@ -678,7 +687,14 @@ is not while a model is still learning, nor on a source the experts misfit, and 
 measured ARL can fall below `A`. The bound concerns the first alarm of a regime, not
 detection delay.
 
-*Check (exp44, panel A).* Results pending the full exp44 run.
+*Check (exp44, panel A).* In-control runs of 13 algorithms × 4 seeds × 400 hops per
+sensor. Pooled over algorithms, the restart baseline's measured ARL is at or above the
+stated one at every swept value that alarmed. The tracker's rule holds up to a stated
+ARL of about 1,100 and then falls short (stated 7,800, measured 2,000–2,600). Per
+algorithm it can fail much earlier: at a stated 412 the sine map gives 67–118 and, on the
+typical sensor, the Markov hopper 129, because the experts misfit or are still learning
+those sources. So the stated ARL is usable as a design number, not as a guarantee for an
+arbitrary emitter.
 
 ---
 

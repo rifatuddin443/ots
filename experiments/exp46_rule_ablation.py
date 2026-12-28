@@ -121,7 +121,7 @@ def plot(results: dict, path: str | Path) -> Path:
         ax.set_xticks(x, GENERATORS, rotation=40, ha="right", fontsize=8)
         ax.set_title(f"{lib} library, {s} sensor", loc="left", fontsize=10)
     axes[0].set_ylabel(f"next-hop top-1 over {results['meta']['window']} hops")
-    axes[0].legend(fontsize=8, loc="lower left")
+    axes[0].legend(fontsize=8, loc="upper left", bbox_to_anchor=(0.0, 1.22), ncol=3)
     return style.save(fig, path)
 
 
