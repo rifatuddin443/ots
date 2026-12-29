@@ -28,6 +28,9 @@ What the result does and does not say:
   extra detections test the sensor model. To test a lossy sensor, pass the *reference*
   sequence through :class:`~fhew.sensor.SensorModel`.
 
+When a second transmitter shares the band, or two are interleaved, the caller says which
+one to follow (:func:`extract_recordings`); nothing in the signal alone settles that.
+
 Defaults follow the 2.4 GHz files of the Tampere drone recordings (Zenodo 4264467):
 interleaved 16-bit I/Q, 120 MS/s, centred on 2.44 GHz.
 """
@@ -297,6 +300,10 @@ def detect_bursts(spec: Spectrogram, cfg: BurstConfig = BurstConfig()
                 else:
                     pieces.append((i, j))
         for a, b in pieces:
+            # time the burst by its full-power part: some transmitters put out a faint
+            # carrier first, which is above the threshold only on the quieter channels
+            full = np.flatnonzero(power[a:b] >= 0.1 * np.median(power[a:b]))
+            a, b = a + int(full[0]), a + int(full[-1]) + 1
             t0, t1, bw = ts.start + a, ts.start + b, width(a, b)
             if (b - a) * spec.dt < cfg.min_duration_s:
                 rejected["too_short"] += 1
@@ -425,23 +432,36 @@ def estimate_channel_grid(freqs_hz: Sequence[float], resolution_hz: float) -> Ch
     min_gap = float(np.diff(solid).min()) if solid.size > 1 else float(np.diff(centre).min())
 
     p_min = max(2 * resolution_hz, min_gap / 6)
-    if solid.size >= 3 and p_min < min_gap:
-        in_solid = f[np.abs(f[:, None] - solid).min(axis=1) <= 0.35 * min_gap]
-        # Up to the typical gap, not the smallest: one stray burst between two channels
-        # halves the smallest gap. Strict, because with a handful of channels a wrong,
-        # wider spacing often fits to 0.9.
-        p_max = 1.1 * float(np.median(np.diff(solid)))
+    # Up to the typical gap, not the smallest: one stray burst between two channels halves
+    # the smallest gap.
+    p_max = 1.1 * float(np.median(np.diff(solid))) if solid.size > 1 else 0.0
+    in_solid = f[np.abs(f[:, None] - solid).min(axis=1) <= 0.35 * min_gap]
+    combs = []
+    while solid.size >= 3 and p_min < p_max:
+        # strict: with a handful of channels a wrong, wider spacing often fits to 0.9
         spacing, phase, coh = _fit_comb(in_solid, p_min, p_max, near_best=0.95)
         n = np.round((in_solid - phase) / spacing).astype(int)
         r = in_solid - phase - n * spacing
-        lo, M = int(n.min()), int(n.max() - n.min() + 1)
-        rms = float(np.sqrt(np.mean(r ** 2)))
+        near = np.abs(r) <= 0.25 * spacing
+        lo, M = int(n[near].min()), int(np.ptp(n[near]) + 1)
+        rms = float(np.sqrt(np.mean(r[near] ** 2)))
         # random frequencies would sit 0.29 spacings away; a comb that is mostly holes
         # is a numerical coincidence rather than a channel plan
         if coh >= 0.75 and rms <= 0.15 * spacing and solid.size >= 0.25 * M:
-            counts = np.bincount(n - lo, minlength=M)
-            return ChannelGrid(tuple(float(phase + (lo + c) * spacing) for c in range(M)),
-                               tuple(int(v) for v in counts), True, float(spacing), rms)
+            combs.append(ChannelGrid(
+                tuple(float(phase + (lo + c) * spacing) for c in range(M)),
+                tuple(int(v) for v in np.bincount(n[near] - lo, minlength=M)), True,
+                float(spacing), rms))
+        # A channel used twice that falls between the teeth means the comb is too coarse:
+        # an emitter that favours every second channel fits double the spacing almost
+        # perfectly. Look for a finer comb that holds every channel.
+        miss = np.abs(solid - phase - np.round((solid - phase) / spacing) * spacing)
+        repeated = np.array([np.sum(np.abs(f - c) <= 0.35 * min_gap) >= 2 for c in solid])
+        if combs and not np.any((miss > 0.25 * spacing) & repeated):
+            return combs[-1]
+        p_max = 0.9 * spacing
+    if combs:
+        return combs[0]
     r = np.concatenate([g - np.median(g) for g in groups])
     return ChannelGrid(tuple(centre.tolist()), tuple(int(v) for v in size), False,
                        float(np.diff(centre).min()), float(np.sqrt(np.mean(r ** 2))))
@@ -512,6 +532,8 @@ class HopRecording:
     timing: SlotTiming
     slots: list[list[tuple[int, float]]]           # per slot: (channel, energy in dB)
     info: dict = field(default_factory=dict)
+    #: channels held by another transmitter: observed, but never taken as the true hop
+    other_emitter: tuple[int, ...] = ()
 
     # ------------------------------------------------------------------ contents
     @property
@@ -526,9 +548,15 @@ class HopRecording:
         return ChannelSet.of_size(self.M)
 
     def reference(self) -> np.ndarray:
-        """The strongest channel of each slot; :data:`EMPTY` where nothing was detected."""
-        return np.array([max(s, key=lambda d: d[1])[0] if s else EMPTY for s in self.slots],
-                        dtype=np.int64)
+        """The strongest channel of each slot; :data:`EMPTY` where no hop was detected.
+
+        Channels in ``other_emitter`` do not count, however strong.
+        """
+        return np.array([max(s, key=lambda d: d[1])[0] if s else EMPTY
+                         for s in self._hop_candidates()], dtype=np.int64)
+
+    def _hop_candidates(self) -> list[list[tuple[int, float]]]:
+        return [[d for d in s if d[0] not in self.other_emitter] for s in self.slots]
 
     def observations(self) -> list[Observation]:
         """The measured stream: every detected channel of every slot, truth not marked."""
@@ -540,18 +568,19 @@ class HopRecording:
     def quality(self) -> dict:
         n = max(1, self.n_slots)
         margins = []
-        for s in self.slots:
+        hops = self._hop_candidates()
+        for s in hops:
             if len(s) > 1:
                 top = sorted((e for _, e in s), reverse=True)
                 margins.append(top[0] - top[1])
         return {
             "n_slots": self.n_slots,
-            "hops_detected": int(sum(bool(s) for s in self.slots)),
-            "empty_fraction": sum(not s for s in self.slots) / n,
-            "multi_channel_fraction": len(margins) / n,
+            "hops_detected": int(sum(bool(s) for s in hops)),
+            "empty_fraction": sum(not s for s in hops) / n,
+            "multi_channel_fraction": sum(len(s) > 1 for s in self.slots) / n,
             # slots whose "strongest channel" is nearly a tie, so the reference is weak
             "ambiguous_fraction": sum(m < 3.0 for m in margins) / n,
-            "hops_per_channel": sum(bool(s) for s in self.slots) / max(1, self.grid.occupied),
+            "hops_per_channel": sum(bool(s) for s in hops) / max(1, self.grid.occupied),
         }
 
     def problems(self) -> list[str]:
@@ -578,7 +607,7 @@ class HopRecording:
         return {"schema": "hops-v1", "name": self.name, "source": self.source,
                 "grid": asdict(self.grid), "timing": asdict(self.timing),
                 "slots": [[[c, round(e, 2)] for c, e in s] for s in self.slots],
-                "info": self.info}
+                "other_emitter": list(self.other_emitter), "info": self.info}
 
     @classmethod
     def from_dict(cls, d: dict) -> "HopRecording":
@@ -589,7 +618,8 @@ class HopRecording:
         return cls(name=d["name"], source=d["source"], grid=ChannelGrid(**g),
                    timing=SlotTiming(**d["timing"]),
                    slots=[[(int(c), float(e)) for c, e in s] for s in d["slots"]],
-                   info=dict(d.get("info", {})))
+                   info=dict(d.get("info", {})),
+                   other_emitter=tuple(d.get("other_emitter", ())))
 
     def save(self, path: str | Path) -> Path:
         path = Path(path)
@@ -626,16 +656,56 @@ def slot_bursts(bursts: Sequence[Burst], channel: Sequence[int], timing: SlotTim
             for i in range(min(acc), max(acc) + 1)]
 
 
+def find_schedule(occupied: Sequence[bool], max_frame: int = 16) -> tuple[int, list[int]] | None:
+    """Find the repeating frame of an emitter that hops at uneven, but fixed, intervals.
+
+    Two hops per 10 ms frame, 6 and 4 ms apart, put every hop on a 2 ms raster and leave
+    60 % of it empty by design. Those raster slots say nothing about missed hops, so they
+    are dropped: this returns ``(frame, active)``, the smallest frame in which each raster
+    position is either used at least 80 % of the time or never. A hop missed at an active
+    position still leaves an empty slot. ``None`` if the raster is full or has no such frame.
+    """
+    occ = np.asarray(occupied, dtype=bool)
+    if occ.mean() > 0.8:
+        return None
+    for frame in range(2, min(max_frame, occ.size // 6) + 1):
+        rate = np.array([occ[p::frame].mean() for p in range(frame)])
+        if np.all((rate >= 0.8) | (rate == 0.0)):
+            return frame, [int(p) for p in np.flatnonzero(rate > 0)]
+    return None
+
+
+def select_pairs(bursts: Sequence[Burst], gap_s: float, take: str, tol_s: float = 1e-4
+                 ) -> list[Burst]:
+    """Keep one side of every pair of bursts that start exactly ``gap_s`` apart.
+
+    Separates two interleaved hop sequences when one transmitter answers the other after
+    a fixed delay. ``take`` is ``"first"`` or ``"second"``.
+    """
+    if take not in ("first", "second"):
+        raise ValueError("take must be 'first' or 'second'")
+    start = np.array([b.t_start for b in bursts])
+    i, j = np.nonzero(np.abs(start[None, :] - start[:, None] - gap_s) <= tol_s)
+    return [bursts[k] for k in sorted(set((i if take == "first" else j).tolist()))]
+
+
 def extract_recordings(paths: Iterable[str | Path], fmt: IQFormat = IQFormat(), *,
                        name: str | None = None, source: str = "recording",
                        cfg: BurstConfig = BurstConfig(), df_hz: float = 125e3,
                        dt_s: float = 35e-6, max_seconds: float | None = None,
-                       hop_period_s: float | None = None) -> list[HopRecording]:
+                       hop_period_s: float | None = None,
+                       other_emitter_hz: Sequence[float] = (),
+                       pair: tuple[float, str] | None = None) -> list[HopRecording]:
     """Run the whole front end on one emitter's recording(s).
 
     Several files of the same emitter share one channel grid. If their hop sequences
     overlap they are joined into one stream; if not, one stream per file is returned,
     because gluing unrelated stretches together would invent a hop that never happened.
+
+    ``other_emitter_hz`` lists frequencies on which a second transmitter was seen. Its
+    bursts stay in the observations, as the interference they are, but are never the
+    reference hop and do not set the slot clock. ``pair = (gap_s, take)`` follows one of two
+    interleaved transmitters (see :func:`select_pairs`).
     """
     paths = [Path(p) for p in paths]
     if not paths:
@@ -644,26 +714,44 @@ def extract_recordings(paths: Iterable[str | Path], fmt: IQFormat = IQFormat(), 
     for p in paths:
         spec = spectrogram(open_iq(p, fmt), fmt, df_hz=df_hz, dt_s=dt_s, max_seconds=max_seconds)
         bursts, diag = detect_bursts(spec, cfg)
+        if pair is not None:
+            n = len(bursts)
+            bursts = select_pairs(bursts, *pair)
+            diag["rejected"]["not_in_pair"] = n - len(bursts)
         if len(bursts) < 4:
             raise RecordingError(f"{p.name}: {len(bursts)} narrowband bursts found "
                                  f"(rejected: {diag['rejected']})")
         per_file.append((p, bursts, diag, spec.df, spec.dt, spec.duration))
 
     grid = estimate_channel_grid([b.f_hz for _, bs, *_ in per_file for b in bs], per_file[0][3])
+    others = tuple(sorted({grid.assign(f) for f in other_emitter_hz} - {-1}))
     out = []
     for p, bursts, diag, _, dt, seconds in per_file:
         ch = [grid.assign(b.f_hz) for b in bursts]
         on_grid = [(b, c) for b, c in zip(bursts, ch) if c >= 0]
         kept, ch = [b for b, _ in on_grid], [c for _, c in on_grid]
-        timing = estimate_slot_timing(kept, ch, dt, period_s=hop_period_s)
+        hops = [(b, c) for b, c in on_grid if c not in others]
+        if not hops:
+            raise RecordingError(f"{p.name}: every burst is on another emitter's channel")
+        timing = estimate_slot_timing(*zip(*hops), dt, period_s=hop_period_s)
+        slots = slot_bursts(kept, ch, timing)
+        is_hop = np.array([any(c not in others for c, _ in s) for s in slots])
+        first, last = np.flatnonzero(is_hop)[[0, -1]]
+        slots, is_hop = slots[first:last + 1], is_hop[first:last + 1]
+        schedule = find_schedule(is_hop)
+        if schedule is not None:
+            frame, active = schedule
+            slots = [s for t, s in enumerate(slots) if t % frame in active]
+            schedule = {"raster_s": timing.period_s, "frame_s": frame * timing.period_s,
+                        "hops_at_s": [p * timing.period_s for p in active]}
         label = name or p.stem
         out.append(HopRecording(
             name=label if len(paths) == 1 else f"{label}[{p.stem}]", source=source, grid=grid,
-            timing=timing, slots=slot_bursts(kept, ch, timing),
+            timing=timing, slots=slots, other_emitter=others,
             info={"files": [p.name], "seconds": seconds, "sample_rate": fmt.sample_rate,
                   "center_hz": fmt.center_hz, "bursts": len(kept),
                   "rejected": {**diag["rejected"], "off_grid": len(bursts) - len(kept)},
-                  "wideband": diag["wideband"],
+                  "wideband": diag["wideband"], "schedule": schedule,
                   "burst_bw_hz": float(np.median([b.bw_hz for b in kept])),
                   "burst_snr_db": float(np.median([b.snr_db for b in kept]))}))
     while len(out) > 1:
@@ -693,10 +781,11 @@ def join_recordings(a: HopRecording, b: HopRecording, *, min_overlap: int = 12,
     The overlap must hold ``min_overlap`` comparable slots on at least four distinct
     channels and agree on ``min_match`` of them; by chance, unrelated sequences on ``M``
     channels do so with probability about ``M ** -min_overlap`` per alignment. Returns
-    ``None`` if no alignment qualifies or the slot periods differ by more than 1 %.
+    ``None`` if no alignment qualifies or the slot periods differ by more than 5 % (an
+    emitter with an unsteady clock shows a slightly different mean period in each file).
     """
     if (a.grid.centers_hz != b.grid.centers_hz
-            or abs(a.timing.period_s / b.timing.period_s - 1) > 0.01):
+            or abs(a.timing.period_s / b.timing.period_s - 1) > 0.05):
         return None
     ra, rb = a.reference(), b.reference()
     best = None
@@ -718,7 +807,7 @@ def join_recordings(a: HopRecording, b: HopRecording, *, min_overlap: int = 12,
             "seconds": a.info.get("seconds", 0) + b.info.get("seconds", 0),
             "joined": {"overlap_slots": n, "matches": m, "slots": [ra.size, rb.size]}}
     return HopRecording(name=a.name, source=a.source, grid=a.grid, timing=a.timing,
-                        slots=slots, info=info)
+                        slots=slots, info=info, other_emitter=a.other_emitter)
 
 
 def find_cycle(reference: Sequence[int], *, min_overlap: int = 12, min_match: float = 0.95

@@ -11,20 +11,24 @@ import pytest
 from experiments import exp44_tampere_recordings as E44
 from fhew.recordings import (
     EMPTY,
+    Burst,
     ChannelGrid,
     HopRecording,
     IQFormat,
     RecordingError,
     SlotTiming,
     Spectrogram,
+    detect_bursts,
     estimate_channel_grid,
     extract_recordings,
     find_cycle,
+    find_schedule,
     fit_sensor,
     fold_cycle,
     inspect_iq,
     join_recordings,
     resense,
+    select_pairs,
     write_synthetic_iq,
 )
 from fhew.sensor import SensorModel
@@ -108,6 +112,59 @@ def test_noise_floor_ignores_a_signal_that_is_on_most_of_the_time():
     assert spec.noise_floor()[0] == pytest.approx(quiet, rel=0.1)
 
 
+def test_uneven_schedule_keeps_missed_hops_and_drops_idle_raster_slots(tmp_path):
+    """Two hops per 10 ms, 6 and 4 ms apart, as on the Mavic Pro."""
+    hops = random_hops(60, empty=(17,))
+    raster = np.full(150, EMPTY)
+    raster[np.sort(np.r_[np.arange(0, 150, 5), np.arange(3, 150, 5)])] = hops
+    rec = roundtrip(tmp_path, raster, period_s=2e-3, on_s=0.5e-3)
+    np.testing.assert_array_equal(rec.reference(), hops)
+    np.testing.assert_allclose(rec.info["schedule"]["hops_at_s"], [0, 6e-3], rtol=0.01)
+    assert find_schedule(np.random.default_rng(0).random(200) < 0.5) is None
+    assert find_schedule(np.ones(200)) is None
+
+
+def test_burst_is_timed_by_its_full_power_part():
+    """A faint carrier before some bursts must not count as timing jitter."""
+    power = np.random.default_rng(0).gamma(4, 1 / 4, size=(400, 64)).astype(np.float32)
+    for k, t in enumerate(range(50, 400, 100)):
+        power[t:t + 30, 20:26] += 1e6
+        if k % 2:
+            power[t - 10:t, 20:26] += 3e2          # 35 dB down
+    spec = Spectrogram(power, 35e-6, 120e3 * np.arange(64.0), n_avg=4, quantisation=0.0)
+    bursts, _ = detect_bursts(spec)
+    np.testing.assert_allclose([b.t_start / 35e-6 for b in bursts], [50, 150, 250, 350])
+
+
+def test_a_favoured_subset_of_channels_does_not_double_the_spacing():
+    """The Yuneec uses even channels, bar two hops: those two set the grid."""
+    rng = np.random.default_rng(0)
+    c = np.r_[2 * rng.integers(0, 8, 97), 11, 11]
+    c[:2] = 0, 14
+    grid = estimate_channel_grid(2.405e9 + 5e6 * c + rng.normal(0, 2e4, c.size), 1.2e5)
+    assert grid.M == 15 and grid.spacing_hz == pytest.approx(5e6, rel=0.01)
+    assert grid.counts[11] == 2
+
+
+def test_choosing_between_transmitters():
+    def burst(t, f):
+        return Burst(t, t + 1e-3, f, 1e6, 50.0, 1.0)
+
+    # interleaved pairs on an unsteady frame, plus a burst that belongs to neither
+    frames = np.cumsum([0, 20.1, 19.3, 21.0, 20.4]) * 1e-3
+    bursts = sorted([burst(t, 1.0) for t in frames] + [burst(t + 5.02e-3, 2.0) for t in frames]
+                    + [burst(7.4e-3, 3.0)], key=lambda b: b.t_start)
+    assert [b.f_hz for b in select_pairs(bursts, 5.02e-3, "first")] == [1.0] * 5
+    assert [b.f_hz for b in select_pairs(bursts, 5.02e-3, "second")] == [2.0] * 5
+    # an advertiser that drowns the hop is observed, but is not the hop
+    rec = recording([3, 4, 5], 12)
+    rec.slots[1].append((0, 99.0))
+    rec.slots.append([(0, 99.0)])
+    rec.other_emitter = (0,)
+    assert rec.reference().tolist() == [3, 4, 5, EMPTY]
+    assert sorted(rec.observations()[1].detected_channels) == [0, 4]
+
+
 # ------------------------------------------------------- refusing what is not a hopper
 def test_signals_that_do_not_hop_are_refused(tmp_path):
     noise = np.random.default_rng(0).integers(-200, 200, 2_000_000).astype("<i2")
@@ -141,6 +198,7 @@ def test_split_recordings_join_only_where_they_overlap():
     assert join_recordings(recording(random_hops(40, 42, 1), 42),
                            recording(random_hops(40, 42, 2), 42)) is None
     assert join_recordings(a, recording(full[15:51], 42, period_s=0.02)) is None
+    assert join_recordings(a, recording(full[15:51], 42, period_s=0.0142)) is not None
 
 
 def test_cycle_needs_an_observed_repeat():
@@ -179,11 +237,45 @@ def test_file_plan_groups_parts_and_picks_the_band_format(tmp_path):
 
     for name in ("a_2G.bin", "a_5G_1of2.bin", "a_5G_2of2.bin", "load_bin.py", "notes.txt"):
         (tmp_path / name).write_bytes(b"\0" * 8)
-    jobs = {j["name"]: j for j in plan(tmp_path, load_yaml("configs/tampere.yaml"))}
+    config = load_yaml("configs/tampere.yaml")
+    jobs = {j["name"]: j for j in plan(tmp_path, config)}
     assert set(jobs) == {"a_2G", "a_5G"}
     assert [p.name for p in jobs["a_5G"]["paths"]] == ["a_5G_1of2.bin", "a_5G_2of2.bin"]
     assert jobs["a_2G"]["fmt"] == IQFormat()
     assert jobs["a_5G"]["fmt"].sample_rate == 200e6
+    for part in (1, 2):
+        (tmp_path / f"Yuneec_typhoon_h_2G_{part}of2.bin").write_bytes(b"\0" * 8)
+    jobs = {j["name"]: j for j in plan(tmp_path, config)}
+    assert jobs["Yuneec_typhoon_h_2G_weak"]["pair"] == (pytest.approx(5.02e-3), "first")
+    assert len(jobs["Yuneec_typhoon_h_2G_strong"]["paths"]) == 2
+
+
+# ------------------------------------------------- the sequences kept in the repository
+STEPS = {"DJI_inspire_2_2G": (45, 2), "DJI_inspire_2_5G": (42, 5), "DJI_matrice_100_2G": (39, 14),
+         "DJI_matrice_210_2G": (45, 2), "DJI_matrice_210_5G": (42, 5), "DJI_phantom_4_2G": (34, 3),
+         "DJI_phantom_4_pro_plus_2G": (45, 4), "DJI_phantom_4_pro_plus_5G": (42, 11)}
+
+
+def test_recorded_sequences_follow_the_documented_rules():
+    recs = {r.name: r for r in E44.load_hops()}
+    usable = {n for n, r in recs.items() if not r.problems()}
+    assert usable == set(STEPS) | {"DJI_mavic_pro_2G", "Parrot_mambo_control_2G",
+                                   "Yuneec_typhoon_h_2G_strong", "Yuneec_typhoon_h_2G_weak"}
+    ref = {n: recs[n].reference() for n in usable}
+    assert all((q != EMPTY).all() for q in ref.values())
+    for name, (M, step) in STEPS.items():
+        assert recs[name].M == M and set(np.diff(ref[name]) % M) == {step}
+    # Mavic Pro: a sweep reflected at both band edges, 3 channels a hop and then 5
+    x = (25 + np.r_[3 * np.arange(127), 3 * 127 + 5 * np.arange(73)]) % 64
+    want = np.where(x < 32, x, 63 - x)
+    first = ref["DJI_mavic_pro_2G"][:127]
+    np.testing.assert_array_equal(first, want[:127])
+    last = ref["DJI_mavic_pro_2G"][127:]
+    assert any(np.array_equal(last, np.where((y := (p + 5 * np.arange(73)) % 64) < 32, y, 63 - y))
+               for p in range(64))
+    assert find_cycle(ref["Parrot_mambo_control_2G"])["period"] == 37      # BLE data channels
+    for name in ("Yuneec_typhoon_h_2G_strong", "Yuneec_typhoon_h_2G_weak"):
+        assert find_cycle(ref[name])["period"] == 64
 
 
 # ------------------------------------------------------------------------ exp44

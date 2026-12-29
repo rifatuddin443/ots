@@ -42,6 +42,16 @@ def iq_format(overrides: dict, base: IQFormat = IQFormat()) -> IQFormat:
     return replace(base, **{k: casts.get(k, lambda v: v)(v) for k, v in overrides.items()})
 
 
+def emitter_options(entry: dict) -> dict:
+    """Which of several transmitters to follow, from one ``recordings`` entry."""
+    out = {}
+    if entry.get("other_emitter_mhz"):
+        out["other_emitter_hz"] = [float(f) * 1e6 for f in entry["other_emitter_mhz"]]
+    if entry.get("pair"):
+        out["pair"] = (float(entry["pair"]["gap_ms"]) * 1e-3, str(entry["pair"]["take"]))
+    return out
+
+
 def plan(data_dir: Path, config: dict) -> list[dict]:
     """The recordings to extract: configured entries first, then every other recording.
 
@@ -73,7 +83,8 @@ def plan(data_dir: Path, config: dict) -> list[dict]:
         period = entry.get("hop_period_ms")
         jobs.append({"name": entry.get("name", mine[0].stem), "paths": mine,
                      "fmt": fmt_for(mine[0], entry.get("format")),
-                     "hop_period_s": None if period is None else float(period) * 1e-3})
+                     "hop_period_s": None if period is None else float(period) * 1e-3,
+                     **emitter_options(entry)})
     groups: dict[str, list[Path]] = {}
     for p in files:
         if p not in used:
@@ -102,6 +113,10 @@ def describe(rec) -> str:
     if wide:
         text += (f"\n    left out: a {wide['bandwidth_hz'] / 1e6:.0f} MHz wide signal at "
                  f"{wide['center_hz'] / 1e6:.0f} MHz, on air {wide['duty']:.0%} of the time")
+    if rec.info.get("schedule"):
+        s = rec.info["schedule"]
+        text += (f"\n    uneven schedule: hops at {', '.join(f'{1e3 * t:g}' for t in np.round(s['hops_at_s'], 5))}"
+                 f" ms of every {1e3 * s['frame_s']:.0f} ms frame")
     if "joined" in rec.info:
         j = rec.info["joined"]
         text += (f"\n    joined {' and '.join(rec.info['files'])}: {j['matches']} of "
@@ -122,8 +137,9 @@ def extract(jobs: list[dict], out_dir: Path, *, overwrite: bool, max_seconds: fl
             continue
         t0 = time.time()
         try:
-            recs = extract_recordings(job["paths"], job["fmt"], name=job["name"],
-                                      hop_period_s=job["hop_period_s"], max_seconds=max_seconds)
+            options = {k: v for k, v in job.items() if k not in ("paths", "fmt")}
+            recs = extract_recordings(job["paths"], job["fmt"], max_seconds=max_seconds,
+                                      **options)
         except RecordingError as exc:
             failures += 1
             print(f"{job['name']}: FAILED: {exc}")

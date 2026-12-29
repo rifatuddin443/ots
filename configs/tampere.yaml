@@ -21,9 +21,24 @@ bands:
 # File patterns to leave out.
 skip: []
 
-# One entry per recording that needs more than the defaults.
-recordings: []
-#  - name: some_drone
-#    files: ["a.bin", "b.bin"]           # one hop sequence over two recordings
-#    hop_period_ms: 7.0                  # fix the slot length instead of estimating it
-#    format: {center_hz: 2450000000}     # override any format field
+# One entry per recording that needs more than the defaults. Available settings:
+#   name, files          one hop sequence, possibly over several files
+#   hop_period_ms        fix the slot length instead of estimating it
+#   format               override any format field
+#   other_emitter_mhz    channels of a second transmitter: observed, never the true hop
+#   pair                 two interleaved transmitters that start gap_ms apart: follow the
+#                        "first" or the "second"
+recordings:
+  # Bluetooth LE. An advertiser is on the air too, on the three channels that the standard
+  # reserves for advertising, and in some slots it is stronger than the hop.
+  - name: Parrot_mambo_control_2G
+    files: ["Parrot_mambo_control_2G.bin"]
+    other_emitter_mhz: [2402, 2426, 2480]
+
+  # Every 20 ms frame holds a weak burst and, 5.02 ms later, a strong one on another channel.
+  - name: Yuneec_typhoon_h_2G_strong
+    files: ["Yuneec_typhoon_h_2G_*"]
+    pair: {gap_ms: 5.02, take: second}
+  - name: Yuneec_typhoon_h_2G_weak
+    files: ["Yuneec_typhoon_h_2G_*"]
+    pair: {gap_ms: 5.02, take: first}

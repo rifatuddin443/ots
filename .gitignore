@@ -12,8 +12,10 @@ dist/
 results/
 data/*.json
 
-# Drone recordings and what is extracted from them (Zenodo 4264467, licence not checked)
-data/tampere/
+# Drone recordings (Zenodo 4264467, 8.6 GB). The hop sequences extracted from them are kept.
+data/tampere/*
+!data/tampere/README.md
+!data/tampere/hops/
 
 # Keep the data/ directory itself
 !data/.gitkeep

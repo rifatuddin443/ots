@@ -24,9 +24,11 @@ script reads only the small ``*.hops.json`` files that it writes.
 **Baselines.** ``same_step`` repeats the last step modulo ``M``, ``ppm`` and ``markov1``
 are the training-free predictors of exp23, ``unigram`` guesses the commonest channel.
 
-**Two predictors.** ``ots`` is the default predictor. ``ots_wide`` raises one setting, the
-longest repeat the rule search looks for, from 64 slots to half the stream: a real hop
-cycle can be longer than 64, and the default cannot represent that.
+**Two predictors.** ``ots`` is the default predictor. ``ots_patient`` changes two settings
+of its rule search: it hardly ever discards a rule (``prune`` 400 nats, not 18), and it looks
+for repeats up to half the stream, not 64 slots. It is an ablation chosen *after* seeing the
+Mambo recording, where the default discards the right rule ("same as 37 hops ago") before
+the first cycle is over, because "+11" is right often enough to pull far ahead.
 
 **Not scored.** The true generator of a commercial link is not known, so there is no
 identification accuracy. The bank's answer is reported, and if it names a deterministic
@@ -39,6 +41,8 @@ sensor noise. Neither says how results vary between drones or between sessions.
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -66,20 +70,26 @@ from fhew.tracker import POWER_OF_TWO_FAMILIES, is_power_of_two, tracker_bank_sp
 NAME = "exp44_tampere_recordings"
 HOPS_DIR = Path("data/tampere/hops")
 
-DEFAULT_MAX_LAG = 64
+#: rule-search settings: (longest repeat, nats behind the best at which a rule is dropped)
+DEFAULT_SEARCH = (64, 18.0)
+PATIENT_PRUNE = 400.0
 WARMUP = 5
 #: simulated sensors for the recorded sequence: P_d, expected phantoms per slot
 LOSSY = {"light": (0.95, 0.16), "contested": (0.6, 0.8)}
 
 
 # --------------------------------------------------------------------- set-up
-def predictor_specs(M: int, max_lag: int = DEFAULT_MAX_LAG):
+def predictor_specs(M: int, search: tuple[int, float] = DEFAULT_SEARCH):
     """The default prediction experts that exist for ``M`` channels.
 
     The two register experts expand ``log2 M`` bits per hop, so they cannot be built
     unless ``M`` is a power of two (the same rule as ``tracker_bank_specs``).
     """
+    max_lag, prune = search
     specs = prediction_expert_specs(M, max_lag=max_lag)
+    for s in specs:
+        if s.kind == "rule_search":
+            s.options["prune"] = prune
     if not is_power_of_two(M):
         specs = [s for s in specs if s.family not in POWER_OF_TWO_FAMILIES]
     return specs
@@ -236,12 +246,14 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
     n = len(obs)
     sensor = fit_sensor(obs)
 
-    def ots(sens: SensorModel, slots: int, max_lag: int = DEFAULT_MAX_LAG):
+    def ots(sens: SensorModel, slots: int, search=DEFAULT_SEARCH):
         return ConformalChannelPredictor(
-            ChannelPredictor(ch, sens, specs=predictor_specs(M, max_lag), horizon=slots + 8),
+            ChannelPredictor(ch, sens, specs=predictor_specs(M, search), horizon=slots + 8),
             alpha=alpha, gamma=gamma)
 
-    wide = max(DEFAULT_MAX_LAG, n // 2)
+    def patient(slots: int):
+        return max(DEFAULT_SEARCH[0], slots // 2), PATIENT_PRUNE
+
     out = {"name": rec.name, "source": rec.source, "M": M, "occupied": rec.grid.occupied,
            "quality": rec.quality(), "timing": {
                **{k: getattr(rec.timing, k) for k in (
@@ -249,7 +261,7 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
                    "jitter_max_s", "off_grid_fraction", "resolution_s")},
                "duty": rec.timing.duty},
            "grid": {"spacing_hz": rec.grid.spacing_hz, "uniform": rec.grid.uniform},
-           "info": rec.info, "cycle": find_cycle(ref), "ots_wide_max_lag": wide,
+           "info": rec.info, "cycle": find_cycle(ref),
            "experts_left_out": sorted(
                {s.label for s in prediction_expert_specs(M)}
                - {s.label for s in predictor_specs(M)}),
@@ -257,12 +269,17 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
 
     # ---- the stream as measured
     default = ots(sensor, n)
-    measured = {"ots": run_ots(default, ref, obs), "ots_wide": run_ots(ots(sensor, n, wide),
-                                                                       ref, obs)}
+    measured = {"ots": run_ots(default, ref, obs),
+                "ots_patient": run_ots(ots(sensor, n, patient(n)), ref, obs)}
     for key, model in BASELINES.items():
         measured[key] = run_baseline(model(M), ref, obs)
     out["curves"] = {k: {"slots": v["slots"], "hits": v["hits"]} for k, v in measured.items()}
     out["measured"] = {k: _brief(v) for k, v in measured.items()}
+    if out["cycle"]:                       # slots whose hop was already heard one cycle ago
+        for k, v in measured.items():
+            again = [h for s, h in zip(v["slots"], v["hits"]) if s >= out["cycle"]["period"]]
+            out["measured"][k]["top1_repeat"] = float(np.mean(again))
+            out["measured"][k]["n_repeat"] = len(again)
 
     # ---- the control: same slots, order destroyed
     shuffled = []
@@ -278,11 +295,12 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
     out["lossy"] = {}
     for key, (p_d, phantoms) in LOSSY.items():
         sens = SensorModel(p_d=p_d, p_fa=phantoms / M)
-        pred = ots(sens, n)
+        pred, careful = ots(sens, n), ots(sens, n, patient(n))
         streams = [resense(ref, ch, sens, np.random.default_rng(s)) for s in C.seeds(n_seeds)]
         out["lossy"][key] = {
             "p_d": p_d, "p_fa": phantoms / M,
             "ots": _over_seeds([run_ots(pred, ref, o) for o in streams]),
+            "ots_patient": _over_seeds([run_ots(careful, ref, o) for o in streams]),
             **{b: _over_seeds([run_baseline(BASELINES[b](M), ref, o) for o in streams])
                for b in ("same_step", "ppm")}}
 
@@ -290,16 +308,14 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
     if out["cycle"]:
         P = out["cycle"]["period"]
         long = np.tile(fold_cycle(ref, P), int(np.ceil(max(loop_slots, 3 * P) / P)))
-        lags = {"ots": DEFAULT_MAX_LAG, "ots_wide": max(DEFAULT_MAX_LAG, long.size // 2)}
-        out["looped"] = {"slots": int(long.size), "cycles": long.size // P, "max_lag": lags,
-                         "sensors": {}}
+        out["looped"] = {"slots": int(long.size), "cycles": long.size // P, "sensors": {}}
         for cond, (p_d, phantoms) in LOSSY.items():
             sens = SensorModel(p_d=p_d, p_fa=phantoms / M)
             streams = [resense(long, ch, sens, np.random.default_rng(s))
                        for s in C.seeds(n_seeds)]
             out["looped"]["sensors"][cond] = row = {}
-            for key, lag in lags.items():
-                pred = ots(sens, long.size, lag)
+            for key, search in (("ots", DEFAULT_SEARCH), ("ots_patient", patient(long.size))):
+                pred = ots(sens, long.size, search)
                 runs = [run_ots(pred, long, o) for o in streams]
                 row[key] = {**_over_seeds(runs), "late_by_seed": [r["top1_late"] for r in runs]}
 
@@ -313,7 +329,7 @@ def load_hops(hops_dir: str | Path = HOPS_DIR) -> list[HopRecording]:
 
 def compute(*, n_seeds: int = 10, n_shuffles: int = 99, alpha: float = 0.1,
             gamma: float = 0.03, hops_dir: str | Path = HOPS_DIR, force: bool = False,
-            recordings: list[HopRecording] | None = None, **_) -> dict:
+            recordings: list[HopRecording] | None = None, jobs: int = 1, **_) -> dict:
     recs = load_hops(hops_dir) if recordings is None else recordings
     meta = {"n_seeds": n_seeds, "n_shuffles": n_shuffles, "alpha": alpha, "gamma": gamma,
             "lossy": {k: list(v) for k, v in LOSSY.items()}, "warmup": WARMUP,
@@ -322,15 +338,17 @@ def compute(*, n_seeds: int = 10, n_shuffles: int = 99, alpha: float = 0.1,
         return {"meta": {**meta, "error": f"no *.hops.json files in {hops_dir}; run "
                          "python -m scripts.extract_hops first"}, "recordings": [],
                 "skipped": []}
-    done, skipped = [], []
-    for rec in recs:
-        problems = rec.problems()
-        if problems and not force:
-            skipped.append({"name": rec.name, "problems": problems})
-            continue
-        done.append({**analyse(rec, n_seeds=n_seeds, n_shuffles=n_shuffles, alpha=alpha,
-                               gamma=gamma), "problems": problems})
-    return {"meta": meta, "recordings": done, "skipped": skipped}
+    skipped = [{"name": r.name, "problems": r.problems()} for r in recs
+               if r.problems() and not force]
+    recs = [r for r in recs if force or not r.problems()]
+    run = partial(analyse, n_seeds=n_seeds, n_shuffles=n_shuffles, alpha=alpha, gamma=gamma)
+    if jobs > 1:
+        with ProcessPoolExecutor(jobs) as pool:
+            done = list(pool.map(run, recs))
+    else:
+        done = [run(r) for r in recs]
+    return {"meta": meta, "recordings": [{**d, "problems": r.problems()}
+                                         for d, r in zip(done, recs)], "skipped": skipped}
 
 
 # ----------------------------------------------------------------------- figure
@@ -355,8 +373,9 @@ def plot(results: dict, path: str | Path) -> Path:
              + ("\n(synthetic)" if r["source"] == "synthetic" else "") for r in recs]
     y = np.arange(len(recs))[::-1].astype(float)
     h = 0.24
-    fig, axes = plt.subplots(1, len(panels), figsize=(4.3 * len(panels) + 1.2,
-                                                      1.9 + 1.0 * len(recs)), sharey=True)
+    height = 1.7 + 0.8 * len(recs)
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.3 * len(panels) + 1.2, height),
+                             sharey=True)
     for ax, (cond, title) in zip(axes, panels):
         for j, (key, label, color) in enumerate(methods):
             at = y + (1 - j) * (h + 0.03)
@@ -372,7 +391,8 @@ def plot(results: dict, path: str | Path) -> Path:
             ax.barh(at, mean, height=h, color=color, label=label, zorder=2)
             for x, x_text, yy in zip(mean, right, at):
                 ax.annotate(f"{x:.2f}", (x_text, yy), xytext=(4, 0), va="center", fontsize=9,
-                            textcoords="offset points", color="#333333")
+                            textcoords="offset points", color="#333333", zorder=6,
+                            bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.6})
         if cond == "measured":
             for k, (yy, r) in enumerate(zip(y, recs)):
                 ax.plot([r["shuffled"]["max_top1"]] * 2, [yy - 0.42, yy + 0.42], color="#333333",
@@ -385,9 +405,10 @@ def plot(results: dict, path: str | Path) -> Path:
         ax.grid(axis="y", visible=False)
         ax.set_axisbelow(True)
     axes[0].set_yticks(y, names)
+    axes[0].set_ylim(-0.55, len(recs) - 0.45)
     fig.tight_layout()
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncols=4,
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, -0.05 / height), ncols=4,
                fontsize=10)
     return style.save(fig, path)
 
@@ -415,6 +436,8 @@ def report(results: dict) -> str:
                                 if r["cycle"] else "no repeat long enough to confirm"),
             "  top-1       " + "  ".join(
                 f"{k} {v['top1']:.3f} (2nd half {v['top1_late']:.3f})" for k, v in m.items()),
+            *(["  after cycle " + "  ".join(f"{k} {v['top1_repeat']:.3f}" for k, v in m.items())
+               + f"   ({m['ots']['n_repeat']} slots)"] if r["cycle"] else []),
             f"              chance {1 / r['M']:.3f}   shuffled {r['shuffled']['top1']['mean']:.3f}"
             f" (max {r['shuffled']['max_top1']:.3f}), p = {r['shuffled']['p_value']:.3f}",
             f"  conformal   coverage {m['ots']['coverage']:.3f} (target "
@@ -423,7 +446,8 @@ def report(results: dict) -> str:
         for k, v in r["lossy"].items():
             o = v["ots"]
             lines.append(f"  {k:11s} P_d={v['p_d']:.2f} P_fa={v['p_fa']:.4f}: top-1 " + "  ".join(
-                f"{b} {v[b]['top1']['mean']:.3f}" for b in ("ots", "same_step", "ppm"))
+                f"{b} {v[b]['top1']['mean']:.3f}"
+                for b in ("ots", "ots_patient", "same_step", "ppm"))
                 + f"   (ots 2nd half {o['top1_late']['mean']:.3f}, coverage "
                 f"{o['coverage']['mean']:.3f}, set {o['set_size']['mean']:.1f})")
         if "looped" in r:
@@ -456,13 +480,14 @@ def main(argv=None):
     p = argparse.ArgumentParser(description="OTS on recorded drone control links.")
     p.add_argument("--hops-dir", type=Path, default=HOPS_DIR)
     p.add_argument("--n-seeds", type=int, default=10)
+    p.add_argument("--jobs", type=int, default=4, help="recordings run at the same time")
     p.add_argument("--force", action="store_true",
                    help="also run recordings the front end judged unusable")
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)
     jpath = C.RESULTS_DIR / f"{NAME}.json"
     results = load_json(jpath) if args.plot_only else compute(
-        n_seeds=args.n_seeds, hops_dir=args.hops_dir, force=args.force)
+        n_seeds=args.n_seeds, hops_dir=args.hops_dir, force=args.force, jobs=args.jobs)
     if not args.plot_only:
         save_json(results, jpath)
     fig = plot(results, C.FIG_DIR / f"{NAME}.png")
