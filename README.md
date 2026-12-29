@@ -195,9 +195,11 @@ the exp6/exp7 protocols with the same seeds.
 - Known generators (LFSR/weak-seed/LCG) are predicted at **100% top-1**; a keyed
   CSPRNG collapses to chance (~1/16), the predictability boundary.
 - On **`lagged_fib`**, a new order-2 generator the bank has **no expert for**, the
-  universal predictor reaches **0.88 top-1** vs **0.42** for an identification-only
-  bank — more than double — and stays far above it across the whole `P_d` sweep.
-  This is the "if a new algorithm is used, still predict the next channel" result.
+  predictor reaches **1.00 top-1** vs **0.42** for an identification-only bank —
+  more than double — and holds 1.00 across the whole `P_d` sweep. The rule-search
+  expert carries it; without the structured experts the universal context-mixing
+  expert alone reaches 0.88. This is the "if a new algorithm is used, still
+  predict the next channel" result.
 
 ### Structured sequence types (`exp19`)
 

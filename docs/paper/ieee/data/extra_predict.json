@@ -17,7 +17,7 @@
           "proposed_top3": 0.992436974789916,
           "proposed_logloss": 0.07552800731793342,
           "id_only_steady": 0.9975,
-          "markov_top1": 0.09019607843137253,
+          "markov_top1": 0.26582633053221283,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -27,7 +27,7 @@
           "proposed_top3": 0.9899159663865547,
           "proposed_logloss": 0.07683686349661364,
           "id_only_steady": 0.9975,
-          "markov_top1": 0.06470588235294118,
+          "markov_top1": 0.06442577030812327,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -37,7 +37,7 @@
           "proposed_top3": 0.9896358543417367,
           "proposed_logloss": 0.0783675014740358,
           "id_only_steady": 0.9966666666666666,
-          "markov_top1": 0.059383753501400564,
+          "markov_top1": 0.06414565826330533,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -47,7 +47,7 @@
           "proposed_top3": 0.9420168067226891,
           "proposed_logloss": 0.979446657080983,
           "id_only_steady": 0.5624999999999999,
-          "markov_top1": 0.07675070028011204,
+          "markov_top1": 0.315406162464986,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -57,7 +57,7 @@
           "proposed_top3": 0.45378151260504207,
           "proposed_logloss": 2.5255840221723447,
           "id_only_steady": 0.2891666666666667,
-          "markov_top1": 0.09551820728291313,
+          "markov_top1": 0.22885154061624652,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -67,7 +67,7 @@
           "proposed_top3": 0.9635854341736695,
           "proposed_logloss": 0.18676429600988803,
           "id_only_steady": 0.3833333333333334,
-          "markov_top1": 0.18319327731092436,
+          "markov_top1": 0.30812324929971996,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -77,7 +77,7 @@
           "proposed_top3": 0.9703081232492997,
           "proposed_logloss": 0.1485193200190525,
           "id_only_steady": 0.8958333333333334,
-          "markov_top1": 0.07759103641456583,
+          "markov_top1": 0.6187675070028013,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -87,7 +87,7 @@
           "proposed_top3": 0.8263305322128853,
           "proposed_logloss": 1.5765722543139706,
           "id_only_steady": 0.4275,
-          "markov_top1": 0.06190476190476191,
+          "markov_top1": 0.2873949579831933,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -97,7 +97,7 @@
           "proposed_top3": 0.1890756302521009,
           "proposed_logloss": 2.7963050579369852,
           "id_only_steady": 0.0725,
-          "markov_top1": 0.06750700280112046,
+          "markov_top1": 0.061344537815126055,
           "uniform_top1": 0.0625,
           "group": "control"
         }
@@ -120,7 +120,7 @@
           "proposed_top3": 0.988795518207283,
           "proposed_logloss": 0.12147253545887729,
           "id_only_steady": 1.0,
-          "markov_top1": 0.1084033613445378,
+          "markov_top1": 0.1831932773109243,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -130,7 +130,7 @@
           "proposed_top3": 0.9851540616246499,
           "proposed_logloss": 0.12394097801182737,
           "id_only_steady": 0.9991666666666668,
-          "markov_top1": 0.06134453781512606,
+          "markov_top1": 0.056022408963585436,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -140,7 +140,7 @@
           "proposed_top3": 0.9851540616246499,
           "proposed_logloss": 0.12556902983788118,
           "id_only_steady": 0.9991666666666668,
-          "markov_top1": 0.06274509803921569,
+          "markov_top1": 0.060504201680672276,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -150,7 +150,7 @@
           "proposed_top3": 0.8946778711484595,
           "proposed_logloss": 1.16396424456994,
           "id_only_steady": 0.525,
-          "markov_top1": 0.0876750700280112,
+          "markov_top1": 0.17703081232492998,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -160,7 +160,7 @@
           "proposed_top3": 0.3375350140056022,
           "proposed_logloss": 2.6786895243575652,
           "id_only_steady": 0.19,
-          "markov_top1": 0.09523809523809526,
+          "markov_top1": 0.15574229691876748,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -170,7 +170,7 @@
           "proposed_top3": 0.9070028011204483,
           "proposed_logloss": 0.4675334662479973,
           "id_only_steady": 0.3266666666666666,
-          "markov_top1": 0.17675070028011206,
+          "markov_top1": 0.2431372549019608,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -180,7 +180,7 @@
           "proposed_top3": 0.9456582633053221,
           "proposed_logloss": 0.29056187042088494,
           "id_only_steady": 0.4975000000000001,
-          "markov_top1": 0.1100840336134454,
+          "markov_top1": 0.3336134453781513,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -190,7 +190,7 @@
           "proposed_top3": 0.7341736694677874,
           "proposed_logloss": 1.7783635265109663,
           "id_only_steady": 0.3791666666666667,
-          "markov_top1": 0.07366946778711485,
+          "markov_top1": 0.15686274509803924,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -200,7 +200,7 @@
           "proposed_top3": 0.18739495798319333,
           "proposed_logloss": 2.8013716202392653,
           "id_only_steady": 0.05500000000000001,
-          "markov_top1": 0.06022408963585434,
+          "markov_top1": 0.056302521008403356,
           "uniform_top1": 0.0625,
           "group": "control"
         }
@@ -223,7 +223,7 @@
           "proposed_top3": 0.973389355742297,
           "proposed_logloss": 0.24904507308620988,
           "id_only_steady": 0.9983333333333333,
-          "markov_top1": 0.08907563025210083,
+          "markov_top1": 0.09551820728291315,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -233,7 +233,7 @@
           "proposed_top3": 0.9711484593837536,
           "proposed_logloss": 0.2602773328171247,
           "id_only_steady": 0.9900000000000001,
-          "markov_top1": 0.0638655462184874,
+          "markov_top1": 0.06358543417366946,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -243,7 +243,7 @@
           "proposed_top3": 0.9691876750700281,
           "proposed_logloss": 0.26218035329594164,
           "id_only_steady": 0.9966666666666666,
-          "markov_top1": 0.06050420168067227,
+          "markov_top1": 0.059383753501400564,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -253,7 +253,7 @@
           "proposed_top3": 0.7422969187675073,
           "proposed_logloss": 1.7069673937204994,
           "id_only_steady": 0.44,
-          "markov_top1": 0.07086834733893556,
+          "markov_top1": 0.08039215686274509,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -263,7 +263,7 @@
           "proposed_top3": 0.23781512605042018,
           "proposed_logloss": 2.7974804393220967,
           "id_only_steady": 0.10166666666666667,
-          "markov_top1": 0.07338935574229692,
+          "markov_top1": 0.08291316526610643,
           "uniform_top1": 0.0625,
           "group": "in_bank"
         },
@@ -273,7 +273,7 @@
           "proposed_top3": 0.5602240896358543,
           "proposed_logloss": 2.0461420591610913,
           "id_only_steady": 0.1625,
-          "markov_top1": 0.12857142857142856,
+          "markov_top1": 0.12605042016806725,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -283,7 +283,7 @@
           "proposed_top3": 0.7120448179271709,
           "proposed_logloss": 1.2850354342936308,
           "id_only_steady": 0.09416666666666666,
-          "markov_top1": 0.07843137254901962,
+          "markov_top1": 0.09355742296918769,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -293,7 +293,7 @@
           "proposed_top3": 0.5529411764705882,
           "proposed_logloss": 2.2508491745466896,
           "id_only_steady": 0.26333333333333336,
-          "markov_top1": 0.06526610644257703,
+          "markov_top1": 0.0722689075630252,
           "uniform_top1": 0.0625,
           "group": "new_algorithm"
         },
@@ -303,7 +303,7 @@
           "proposed_top3": 0.1781512605042017,
           "proposed_logloss": 2.817062355294942,
           "id_only_steady": 0.06166666666666666,
-          "markov_top1": 0.0546218487394958,
+          "markov_top1": 0.05406162464985995,
           "uniform_top1": 0.0625,
           "group": "control"
         }

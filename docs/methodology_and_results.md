@@ -671,36 +671,48 @@ for** (`lagged_fib`, `quadratic_cg`, `sine_map`).
 
 | generator | proposed | bank only | online Markov | uniform |
 | --- | --- | --- | --- | --- |
-| lfsr | **1.00** | 1.00 | 0.04 | 0.06 |
-| weak-seed | **1.00** | 1.00 | 0.07 | 0.06 |
-| lcg | **1.00** | 1.00 | 0.07 | 0.06 |
-| logistic | 0.54 | 0.54 | 0.06 | 0.06 |
-| markov | 0.38 | 0.37 | 0.10 | 0.06 |
-| **`lagged_fib`** (new) | **0.88** | 0.42 | 0.26 | 0.06 |
-| **`quadratic_cg`** (new) | **0.95** | 0.99 | 0.03 | 0.06 |
-| **`sine_map`** (new) | **0.43** | 0.44 | 0.05 | 0.06 |
-| csprng | 0.07 | 0.05 | 0.06 | 0.06 |
+| lfsr | **1.00** | 1.00 | 0.30 | 0.06 |
+| weak-seed | **1.00** | 1.00 | 0.06 | 0.06 |
+| lcg | **1.00** | 1.00 | 0.06 | 0.06 |
+| logistic | 0.54 | 0.54 | 0.40 | 0.06 |
+| markov | 0.37 | 0.37 | 0.28 | 0.06 |
+| **`lagged_fib`** (new) | **1.00** | 0.42 | 0.37 | 0.06 |
+| **`quadratic_cg`** (new) | **1.00** | 0.99 | 0.81 | 0.06 |
+| **`sine_map`** (new) | **0.40** | 0.41 | 0.35 | 0.06 |
+| csprng | 0.07 | 0.05 | 0.05 | 0.06 |
 
 **The central result.** On `lagged_fib` — a new generator whose next channel
-depends on the last *two* channels — the proposed predictor reaches **0.88**
-top-1 while the identification-only bank manages **0.42**: the universal
-variable-order predictor more than **doubles** next-channel accuracy on an
-algorithm nothing in the bank targets. On the known families prediction is
-essentially perfect (1.00), and on a keyed CSPRNG it correctly collapses to
-chance (0.07 ≈ 1/16) — the predictability boundary. `quadratic_cg` is predicted
-well by *both* (its order-1 full-cycle is caught by the bank's Markov expert too),
-and `sine_map` (chaotic) is predicted ~7× above chance by both.
+depends on the last *two* channels — the proposed predictor reaches **1.00**
+top-1 while the identification-only bank manages **0.42**: the zero-shot experts
+more than **double** next-channel accuracy on an algorithm no identification
+expert targets. On the known families prediction is essentially perfect (1.00),
+and on a keyed CSPRNG it correctly collapses to chance (0.07 ≈ 1/16) — the
+predictability boundary. `quadratic_cg` is predicted well by *both* (its order-1
+full-cycle is caught by the bank's Markov expert too), and `sine_map` (chaotic)
+is predicted ~6× above chance by both.
+
+The online first-order Markov counter learns only one-step statistics from the
+clean stream: 0.30 on the LFSR, 0.37 on `lagged_fib`, 0.81 on `quadratic_cg`
+(whose order-1 cycle it can count), and chance on the weak-seed PRNG, the LCG and
+the CSPRNG. (An earlier version of this baseline called each hop one slot late,
+before ingesting the current slot, which pinned it near chance everywhere.)
 
 **Robustness to sensor loss (right panel).** Sweeping `P_d` from 1.0 to 0.7, the
-proposed predictor degrades gracefully on `lagged_fib` (0.96 → 0.40) and stays
-far above the bank-only predictor at every operating point, which is flat at
-~0.34–0.40 because its first-order Markov expert structurally *cannot* represent
-an order-2 rule. The gap is the measured value of the universal predictor.
+proposed predictor holds 1.00 on `lagged_fib` and `quadratic_cg` at every
+operating point. The bank-only predictor is flat at ~0.34–0.40 on `lagged_fib`,
+because its first-order Markov expert structurally *cannot* represent an order-2
+rule, and falls from 1.00 to 0.66 on `quadratic_cg`; both predictors track each
+other on `sine_map` (0.42 → 0.38). The gap is the measured value of the zero-shot
+experts.
 
 **Why.** Fixed-Share weights experts by *recent* predictive skill with a
-share-floor, so the universal context-mixing expert — which recovers an order-`k`
-rule in-context — takes over within a few slots once it starts predicting better
-than the (wrong) identification experts and the uniform floor. The bank-only
+share-floor, so whichever zero-shot expert fits takes over within a few slots
+once it starts predicting better than the (wrong) identification experts and the
+uniform floor. On `lagged_fib` and `quadratic_cg` that is the rule-search expert,
+which searches linear and nonlinear recurrences (weight ≈ 0.97 by the end of the
+window). Without the structured experts, the universal context-mixing expert —
+which recovers an order-`k` rule in-context — carries `lagged_fib` on its own at
+0.88 (`P_fa = 0`). The bank-only
 predictor has no expert that can model a higher-order or unseen rule, so its best
 available model is the first-order Markov expert (or `H_0`), capping it well below
 the universal predictor. This is the concrete content of "the bank is limited, but
