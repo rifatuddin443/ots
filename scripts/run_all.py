@@ -117,8 +117,7 @@ EXPERIMENTS = {
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
 # slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
-# LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too, and
-# exp44 needs recordings that are not in the repository.
+# LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44"}
 

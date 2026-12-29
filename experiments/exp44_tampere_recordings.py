@@ -3,8 +3,8 @@
 Every other experiment draws its hop sequences from ``fhew.generators``. This one reads
 them from the air: ``fhew.recordings`` turns each IQ recording into a slotted stream of
 ``Observation`` objects, and the bank, the next-channel predictor and the conformal sets
-then run on it. ``python -m scripts.extract_hops`` does the extraction once per file; this
-script reads only the small ``*.hops.json`` files that it writes.
+then run on it. ``python -m scripts.extract_hops`` did the extraction; its small
+``*.hops.json`` files are in ``data/tampere/hops`` and are all this script reads.
 
 **What is run on each recording**
 
@@ -329,7 +329,7 @@ def load_hops(hops_dir: str | Path = HOPS_DIR) -> list[HopRecording]:
 
 def compute(*, n_seeds: int = 10, n_shuffles: int = 99, alpha: float = 0.1,
             gamma: float = 0.03, hops_dir: str | Path = HOPS_DIR, force: bool = False,
-            recordings: list[HopRecording] | None = None, jobs: int = 1, **_) -> dict:
+            recordings: list[HopRecording] | None = None, jobs: int = 4, **_) -> dict:
     recs = load_hops(hops_dir) if recordings is None else recordings
     meta = {"n_seeds": n_seeds, "n_shuffles": n_shuffles, "alpha": alpha, "gamma": gamma,
             "lossy": {k: list(v) for k, v in LOSSY.items()}, "warmup": WARMUP,
@@ -342,7 +342,7 @@ def compute(*, n_seeds: int = 10, n_shuffles: int = 99, alpha: float = 0.1,
                if r.problems() and not force]
     recs = [r for r in recs if force or not r.problems()]
     run = partial(analyse, n_seeds=n_seeds, n_shuffles=n_shuffles, alpha=alpha, gamma=gamma)
-    if jobs > 1:
+    if jobs > 1 and len(recs) > 1:
         with ProcessPoolExecutor(jobs) as pool:
             done = list(pool.map(run, recs))
     else:

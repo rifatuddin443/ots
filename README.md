@@ -185,7 +185,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
 | `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
-| `exp44_tampere_recordings` | — (new) | **Recorded drones**: the predictor, conformal sets and bank on hop sequences extracted from IQ recordings (Tampere, Zenodo 4264467), against a shuffled-order control and simulated sensor loss; needs the recordings |
+| `exp44_tampere_recordings` | — (new) | **Recorded drones**: the predictor, conformal sets and bank on hop sequences extracted from IQ recordings (Tampere, Zenodo 4264467), against one-line and PPM baselines, a shuffled-order control and simulated sensor loss |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -899,57 +899,88 @@ python -m experiments.exp43_propose_verify_mix          # ~10 min CPU; --quick f
 ## OTS on recorded drone control links (`exp44`)
 
 Everything above draws hop sequences from a simulator. `exp44` reads them from IQ
-recordings of real drones: the Tampere dataset
-([Zenodo 4264467](https://zenodo.org/records/4264467)). `fhew/recordings.py` finds the
-bursts, the channel grid (`M`) and the slot clock, and hands the same `Observation`
-objects to the unchanged predictor, conformal sets and bank.
+recordings of ten real drones, the Tampere dataset
+([Zenodo 4264467](https://zenodo.org/records/4264467), CC BY 4.0). `fhew/recordings.py`
+finds the bursts, the channel grid (`M`) and the slot clock, and hands `Observation` objects
+to the predictor, the conformal sets and the bank.
 
 ```bash
-python -m scripts.extract_hops --selftest         # no data needed: render, extract, compare
-# put the .bin files in data/tampere/, then:
+python -m experiments.exp44_tampere_recordings    # needs only data/tampere/hops
+
+# to extract the sequences again, with the .bin files in data/tampere/:
 python -m scripts.extract_hops --inspect          # length, level, byte order
-python -m scripts.extract_hops                    # one small .hops.json per recording
-python -m experiments.exp44_tampere_recordings
+python -m scripts.extract_hops --overwrite
+python -m scripts.extract_hops --selftest         # no data needed: render, extract, compare
 ```
 
-**So far one drone has been run, the DJI Inspire 2**, whose files hold two hop patterns:
+**What the drones do.** Eight of the ten hop, over twelve links, and every hop was recovered.
 
-| Recording | M | Spacing | Slot | Hops found | Hop rule |
-|---|---|---|---|---|---|
-| `2G` | 45 | 1.7 MHz | 14.000 ms | 72 of 72 slots | `c + 2 (mod 45)` |
-| `5G`, parts 1+2 | 42 | 2.3 MHz | 14.000 ms | 51 of 51 slots | `c + 5 (mod 42)` |
+| Link | M | Hop interval | Hop rule |
+|---|---|---|---|
+| Inspire 2, Matrice 210 (2.4 GHz) | 45 | 14 ms | `c + 2` |
+| Phantom 4 Pro Plus (2.4 GHz) | 45 | 14 ms | `c + 4` |
+| Matrice 100 (2.4 GHz) | 39 | 14 ms | `c + 14` |
+| Phantom 4 (2.4 GHz) | 34 | 14 ms | `c + 3` |
+| Inspire 2, Matrice 210 (5.8 GHz) | 42 | 14 ms | `c + 5` |
+| Phantom 4 Pro Plus (5.8 GHz) | 42 | 14 ms | `c + 11` |
+| Mavic Pro (2.4 GHz) | 32 | 6 and 4 ms in turn | sweep reflected at the band edges, 3 channels per hop, then 5 from hop 128 on |
+| Parrot Mambo control | 40 | 7.5 ms | Bluetooth LE: +11 over 37 data channels, unused ones remapped; repeats every 37 hops |
+| Yuneec Typhoon H, two interleaved links | 15 | about 20.3 ms | irregular table, repeats every 64 hops |
 
-| Next-channel top-1 | OTS | same step again | PPM | OTS, hops shuffled (max of 99) |
+The Mavic Mini, the Parrot Disco, the Mambo's video link and the Yuneec's 5.7 GHz link do not
+hop, and the front end refuses them.
+
+**How OTS does** (next-channel top-1; the figure has every link):
+
+| | OTS | OTS, patient search | same step again | PPM |
 |---|---|---|---|---|
-| `2G` as recorded | 1.00 | 1.00 | 0.39 | 0.06 |
-| `5G` as recorded | 1.00 | 1.00 | 0.18 | 0.11 |
-| `2G` / `5G`, light sensor (`P_d` 0.95) | 1.00 / 1.00 | 0.80 / 0.82 | 0.17 / 0.08 | |
-| `2G` / `5G`, contested sensor (`P_d` 0.6) | 0.60 / 0.80 | 0.12 / 0.14 | 0.02 / 0.01 | |
+| 8 constant-step DJI links, as recorded | 1.00 | 1.00 | 1.00 | 0.12 to 0.56 |
+| ... light simulated loss (`P_d` 0.95) | 1.00 | 1.00 | 0.80 to 0.82 | 0.05 to 0.31 |
+| ... contested simulated loss (`P_d` 0.6) | 0.56 to 0.80 | 0.56 to 0.80 | 0.10 to 0.16 | 0.01 to 0.02 |
+| Mavic Pro, as recorded | 0.57 | 0.60 | **0.76** | 0.36 |
+| Mambo, as recorded | 0.61 | **0.81** | 0.10 | 0.65 |
+| Mambo, once a full cycle was heard | 0.61 | **0.89** | 0.10 | 0.86 |
+| Yuneec strong / weak, as recorded | 0.20 / 0.21 | 0.20 / 0.21 | 0.09 / 0.09 | 0.24 / 0.21 |
 
-How to read this:
+![exp44](docs/figures/exp44_tampere_recordings.png)
 
-- **The clean result is an easy pass.** The hop rule is a constant step, and a one-line
-  "same step again" predictor also scores 1.00. OTS earns its keep only once hops are
-  missed. The two lossy rows use the recorded sequence with a *simulated* sensor, because
-  an anechoic recording has no misses or ghosts of its own.
-- **The contested row is a real weakness.** OTS finds the rule but does not stay locked:
-  with the `2G` cycle replayed for 315 slots, top-1 over the second half averages 0.82, and
-  nine of ten noise seeds lie between 0.71 and 0.87.
-- **The bank declares `lcg_full` after 7 hops** in both bands, and every later hop agrees. A
-  constant step is an LCG with multiplier 1, so that is the right family.
-- **"The bank runs unchanged" has one exception.** The two register experts (`lfsr`,
-  `filtered_lfsr`) exist only when `M` is a power of two, so they are left out here. The
-  default predictor raises an error at `M = 45` unless they are.
-- **The strongest signal is not always the control link.** Both bands also hold a 10 MHz
-  video downlink that is on air about 70 % of the time, with the hops sent in its gaps. It is
-  excluded by bandwidth; "strongest channel per slot" alone would have followed the video.
-- **Timing jitter is at most 10 us rms.** That equals the rounding error of the 34 us
-  spectrogram frame, so it is an upper limit, not a measurement.
-- `M`, the slot clock and the noise floor come from the whole recording. They stand in for
-  the reconnaissance prior.
+- **On a constant step OTS is right, and robust to missed hops.** As recorded this proves little,
+  since a one-line predictor also scores 1.00. Under loss it does not, and OTS does.
+- **OTS loses to that one-liner on the Mavic Pro.** No expert models a reflected sweep. When the
+  step changes from 3 to 5 at hop 128, OTS falls from 0.75 to 0.26, the one-liner from 0.82
+  to 0.67.
+- **The bank makes a confident false identification there.** It declares `lcg_full` after 11 hops
+  and is right on 1 % of the hops that follow. The hops between two reflections *are* an
+  exact arithmetic run, which is all the evidence that expert asks for.
+- **The rule search discards the right rule too early on the Mambo.** "+11" is right often enough
+  to pull 18 nats ahead before "same as 37 hops ago" can make its first prediction, and the
+  search drops whatever is that far behind. "Patient search" raises the limit to 400 nats and
+  allows longer repeats. It was chosen after seeing this recording, so the gain here is a
+  diagnosis, not a test. It lowers no recording's top-1. The default is unchanged.
+- **An irregular table can only be learned by hearing it.** The Yuneec's files hold 64 hops plus a
+  repeat of 12, so there is little to score. With the cycle replayed five times under light
+  loss, OTS reaches 0.98 in the second half, but 0.46 under contested loss.
+- **The conformal sets hold.** Coverage is 0.89 to 1.00 for a target of 0.90 on every link, also where
+  the predictor fails: the set grows to 8 of 32 channels on the Mavic Pro and 20 of 40 on
+  the Mambo.
+- **Controls.** With the hops in random order OTS falls to 0.19 at most, below its score on every
+  link. Both lossy conditions use the recorded sequence behind a *simulated* sensor, since the
+  recordings were made in an anechoic chamber and have no misses of their own.
 
-The recordings and the extracted sequences are not in the repository (`data/tampere/` is
-ignored), because the dataset's licence has not been checked.
+**Where the plan met reality**
+
+- The bank does not run unchanged: `lfsr` and `filtered_lfsr` need a power-of-two `M`, and only the
+  Mavic Pro has one. They are left out elsewhere.
+- "The strongest channel in each slot is the true hop" fails twice. DJI video downlinks (10 to
+  20 MHz wide, about 70 % duty) share the band and are excluded by width. Beside the Mambo a
+  Bluetooth advertiser is sometimes the stronger signal. `configs/tampere.yaml` names its
+  channels, which is outside knowledge that the signal alone does not give.
+- Slots are not always even. The Mavic Pro's hops are 6 and 4 ms apart, so the raster keeps only
+  the positions that are ever used.
+- DJI, Mambo and Mavic Pro hop starts are within 10 us rms of the grid, the limit of the method. The
+  Yuneec's stray by about 0.8 ms.
+- `M`, the slot clock and the noise floor come from the whole recording. They stand in for the
+  reconnaissance prior.
 
 ## Package layout
 
@@ -1024,8 +1055,8 @@ fhew/
 configs/             conference.yaml, quick.yaml, tampere.yaml (recording formats)
 experiments/         exp1..exp44 + shared style/harness
 scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
-                     baseline exp23, the runtime benchmark exp25 and exp44, which needs
-                     recordings, are opt-in via --only)
+                     baseline exp23, the runtime benchmark exp25 and the recorded drones of
+                     exp44 are opt-in via --only)
 scripts/extract_hops.py     IQ recordings -> small .hops.json files for exp44
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
@@ -1058,7 +1089,7 @@ tests/test_learners.py            11 tests for learner replay, rule identificati
 tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
 tests/test_online_conformal.py    15 tests for DtACI / SAOCP / split CP / batch CRC and look-through
 tests/test_paper_additions.py      4 tests for the conference-paper baselines and response set
-tests/test_recordings.py          21 tests for the IQ front end (known sequences back exactly) and exp44
+tests/test_recordings.py          26 tests for the IQ front end (known sequences back exactly) and exp44
 ```
 
 ## Scope: what the architecture spec names that is *not* implemented
@@ -1132,5 +1163,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 463 tests (1 skips without torch)
+python -m pytest        # 468 tests (1 skips without torch)
 ```

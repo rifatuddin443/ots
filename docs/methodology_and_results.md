@@ -1131,38 +1131,53 @@ new).
 
 ![exp44_tampere_recordings.png](figures/exp44_tampere_recordings.png)
 
-**Input.** IQ recordings of a DJI Inspire 2 from the Tampere dataset (Zenodo 4264467),
-made in an anechoic chamber: one 1.0 s file at 2.4 GHz and two 0.5 s files at 5.8 GHz.
+**Input.** All 19 IQ recordings of the Tampere dataset (Zenodo 4264467, CC BY 4.0): ten drones in an
+anechoic chamber, 1.0 s per file at 2.4 GHz and 0.5 s at 5.7 or 5.8 GHz. The extracted
+sequences are in `data/tampere/hops`.
 
-**Front end (`fhew/recordings.py`).** Averaged spectrogram (117 kHz by 34 us cells). The
-noise floor of each bin is its 10th percentile in time, rescaled to a median. Bursts are
-connected cells 12 dB above the floor and within 20 dB of the strongest cell at that
-instant; bursts wider than 6 MHz, or 30 dB below the file's typical burst, are left out. The
-channel spacing and the hop period are each the largest period that fits a regular comb, of
-burst frequencies and of channel-change times. Slots are fixed, so a missed hop is an empty
-slot. The reference is the strongest remaining channel of each slot. Split recordings are
-joined only where at least 12 overlapping slots agree to 95 %.
+**Front end (`fhew/recordings.py`).** Averaged spectrogram (117 kHz by 34 us cells at 2.4 GHz). The
+noise floor of each bin is its 10th percentile in time, rescaled to a median, because a video
+downlink holds its band for about 70 % of the time. Bursts are connected cells 12 dB above the
+floor and within 20 dB of the strongest cell at that instant; bursts wider than 6 MHz, or 30 dB
+below the file's typical burst, are left out. A burst is timed by its full-power part. The channel
+spacing and the hop period are each the largest period that fits a regular comb, of burst
+frequencies and of channel-change times. Slots are fixed, so a missed hop is an empty slot;
+raster positions that an uneven schedule never uses are dropped. The reference is the strongest
+remaining channel. Split recordings are joined only where at least 12 overlapping slots agree
+to 95 % (they agree to 100 % in all five joins). Two choices are made by hand in
+`configs/tampere.yaml`: the Bluetooth advertising channels beside the Mambo are not hops, and
+the Yuneec's two interleaved links are followed separately.
 
-**Extracted.** 2.4 GHz: `M = 45`, 1.7 MHz spacing, 72 hops in 72 slots, `c + 2 (mod 45)`,
-repeating after 45 slots (27 of 27 comparable slots agree). 5.8 GHz: `M = 42`, 2.3 MHz
-spacing, 51 hops in 51 slots, `c + 5 (mod 42)`; the two files overlap in 21 slots and agree in
-all of them. Both hop every 14.000 ms. The jitter figure (9 to 10 us rms) equals the
-frame-rounding error, so it only bounds the true jitter from above.
+**Extracted.** Twelve hopping links on eight drones, with no hop missing. Eight DJI links use a
+constant step modulo `M` (`M` = 34 to 45). The Mavic Pro sweeps `x + 3 (mod 64)`, reflected
+into 32 channels, and changes to `x + 5` after 127 hops; the rule matches 200 of 200 hops. The
+Mambo follows Bluetooth LE channel selection with period 37 (96 of 96 comparable slots). Each
+Yuneec link has an irregular table of period 64, closed by overlaps at both ends of the two files.
+Four links do not hop and are refused or flagged.
 
-**OTS.** As recorded, top-1 is 1.00 in both bands, the conformal set is a single channel with
-coverage 1.00, and the bank declares `lcg_full` after 7 hops, which every later hop confirms.
-On the same slots in random order the best of 99 runs reaches 0.06 (2.4 GHz) and 0.11
-(5.8 GHz), so the accuracy comes from hop order.
+**Results.** The README section on `exp44` has the table. In short: OTS top-1 is 1.00 on the
+constant-step links as recorded and under light simulated loss, and 0.56 to 0.80 under
+contested loss, where repeating the last step scores 0.10 to 0.16. On the Mavic Pro it scores
+0.57 against 0.76 for repeating the last step. On the Mambo it scores 0.61 against 0.65 for PPM.
+On the Yuneec links it scores 0.20 and 0.21, against 0.24 and 0.21 for PPM, with only 12
+repeated hops to learn from. Conformal coverage is 0.89 to 1.00 at a target of 0.90.
 
-**What it does not show.** The rule is a constant step, and repeating the last step also
-scores 1.00. With the recorded sequence behind a simulated sensor the two separate: 1.00
-against 0.80 / 0.82 at `P_d = 0.95`, and 0.60 / 0.80 against 0.12 / 0.14 at `P_d = 0.6` with 0.8
-phantoms per slot. In that last case OTS does not hold its lock even with more data: 0.82
-over the second half of 315 replayed slots. This is one drone. The intervals cover sensor
-noise only, and say nothing about other drones or sessions.
+**Three weaknesses the simulator had not shown.**
 
-**Departures from "unchanged".** `lfsr` and `filtered_lfsr` need a power-of-two `M` and are
-left out. `M`, the slot clock and the noise floor are estimated from the whole recording.
+1. *False identification.* The bank declares `lcg_full` on the Mavic Pro after 11 hops, and 1 % of
+   the hops after that agree. An arithmetic run between two reflections satisfies that expert.
+2. *Early discarding.* The rule search drops a rule 18 nats behind the best. On the Mambo a
+   nearly right step rule gets that far ahead before the lag-37 rule makes its first
+   prediction. With a 400-nat limit and longer repeats, top-1 rises from 0.61 to 0.81, and
+   from 0.61 to 0.89 after the first cycle (PPM: 0.86). That ablation was chosen after seeing
+   the failure, so it explains it rather than testing a fix.
+3. *Losing a known rule.* Under contested loss the constant-step links reach only 0.79 to 0.85 over
+   the second half of about 310 replayed slots.
+
+**What it does not show.** One recording per link, in an anechoic chamber, with simulated loss. The
+intervals cover sensor noise only. `M`, the slot clock and the noise floor are estimated
+from the whole recording, and `lfsr` / `filtered_lfsr` are left out wherever `M` is not a power of
+two, which is everywhere but the Mavic Pro.
 
 ## 6. Discussion of observed behaviour
 

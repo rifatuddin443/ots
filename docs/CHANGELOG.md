@@ -11,31 +11,32 @@ the README; this file is the index to it.
 
 ---
 
-## 2026-12-29 — First recorded hop sequences: OTS on a DJI Inspire 2 (exp44)
+## 2026-12-29 — Recorded drones: OTS on the Tampere dataset (exp44)
 
-**New.** `fhew/recordings.py` turns an int16 IQ recording into the `Observation` stream:
-spectrogram, bursts, channel grid, fixed slot clock, reference sequence, joining of split
-recordings. `scripts/extract_hops.py` runs it (settings in `configs/tampere.yaml`), and
-`experiments/exp44_tampere_recordings.py` runs OTS on the result. 21 tests render known
-sequences to IQ and require them back exactly.
+**New.** `fhew/recordings.py` turns an int16 IQ recording into the `Observation` stream.
+`scripts/extract_hops.py` runs it (settings in `configs/tampere.yaml`), and
+`experiments/exp44_tampere_recordings.py` runs OTS on the result. The extracted hop sequences are
+in `data/tampere/hops` with attribution (Zenodo 4264467, CC BY 4.0). 26 tests: known sequences
+rendered to IQ must come back exactly, and every stored sequence must follow its documented rule.
 
-**Result, one drone.** The 2.4 GHz file holds `c + 2 (mod 45)`, the two 5.8 GHz files
-together `c + 5 (mod 42)`, both at 14.000 ms per hop with every hop recovered. OTS top-1 is
-1.00 as recorded in both bands, and so is a "same step again" baseline. With a simulated
-contested sensor OTS scores 0.60 / 0.80 against 0.12 / 0.14.
+**Result.** Eight of ten drones hop, over twelve links, and every hop was recovered. OTS top-1
+as recorded is 1.00 on the eight constant-step DJI links, where repeating the last step also
+scores 1.00; 0.57 on the Mavic Pro (0.76 for repeating the last step); 0.61 on the Mambo (0.65
+for PPM); 0.20 and 0.21 on the two Yuneec links (0.24 and 0.21 for PPM). Under contested simulated
+loss the DJI links score 0.56 to 0.80 against 0.10 to 0.16. Conformal coverage is 0.89 to 1.00.
 
-**What the recording corrected in the plan.**
+**What the recordings corrected in the plan.** `lfsr` and `filtered_lfsr` cannot be built at most
+real `M`. The strongest signal is often a video downlink, and once a Bluetooth advertiser. A
+per-bin *median* is not a noise floor. Slots are not always evenly spaced. The 5.8 GHz files
+hold hopping links too.
 
-- The bank does not run unchanged at a real `M`: `lfsr` and `filtered_lfsr` cannot be built
-  unless `M` is a power of two. They are left out by the rule `tracker_bank_specs` already had.
-- The files are not control-link only. A 10 MHz video downlink with 70 % duty shares each
-  band, so "strongest channel per slot" needs a bandwidth limit first, and a per-bin *median*
-  is not a noise floor. The first version of the detector lost 7 of 72 hops to that.
-- The 5.8 GHz files hold a hopping control link too, not only video.
+**Open, in OTS itself.**
 
-**Open.** The other nine drones, the dataset's licence (which is why no data is committed),
-and OTS losing its lock on a known rule under the contested sensor (0.82 over the second
-half of 315 slots).
+- The bank falsely declares `lcg_full` on the Mavic Pro's reflected sweep.
+- The rule search discards a repeat rule before its cycle comes round (`prune` = 18). Raising it
+  helps on the Mambo, but it is a shared default and has not been re-measured elsewhere.
+- OTS does not hold its lock on a known rule under the contested sensor.
+- No expert models a reflected sweep.
 
 ## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
 
