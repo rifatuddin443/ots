@@ -122,21 +122,21 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     carries unseen chaotic dynamics, and `barrage` is the uniform floor for the
     genuinely unpredictable (keyed CSPRNG).
 
-    With ``structured=True`` (the default) three experts widen coverage to the
+    With ``structured=True`` (the default) five experts widen coverage to the
     structured sequence types: `rule_search` (arithmetic, polynomial, linear /
     nonlinear recurrences, lookup tables up to period ``max_lag`` and their
     hybrids), `seed_beam_*` (weak-seed and truncated-LCG secrets anywhere in a
     ``beam_keyspace`` / full-modulus keyspace) and `bm_wide` (LFSRs and other
-    GF(2)-linear generators up to length 32).
+    GF(2)-linear generators up to length 32). Two exact filters cover what recorded
+    drones turned out to do (exp44) and hold their lock when a third of the clean slots
+    are ghosts: `sweep` (a constant step, wrapped or reflected at the band edges) and
+    `cycle` (any table that repeats within ``max_period`` hops).
 
-    With ``extended=True`` (the default) five more structural experts are added. Three cover the
+    With ``extended=True`` (the default) three more structural experts cover the
     extended survey families with no identification expert: `pary_bm` (GF(p)
     linear-recurrence recovery, for p-ary m-sequences such as Lempel-Greenberger),
     `without_replacement` (per-frame permutation hoppers, which leak the frame's
-    last hop), and `subband` (two-level band prediction). Two exact filters cover what
-    recorded drones turned out to do (exp44) and hold their lock when a third of the clean
-    slots are ghosts: `sweep` (a constant step, wrapped or reflected at the band edges) and
-    `cycle` (any table that repeats within ``max_period`` hops). Each degrades to the
+    last hop), and `subband` (two-level band prediction). Each degrades to the
     uniform floor on a source it does not match, so Fixed-Share simply downweights
     it there.
 
@@ -161,6 +161,8 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
             HypothesisSpec("seed_beam_weak", "weak_seed", "seed_beam",
                            options={"family": "weak_seed", "keyspace": beam_keyspace}),
             HypothesisSpec("seed_beam_lcg", "lcg", "seed_beam", options={"family": "lcg"}),
+            HypothesisSpec("sweep", "structured", "sweep"),
+            HypothesisSpec("cycle", "structured", "cycle", options={"max_period": max_period}),
         ]
         if n_channels & (n_channels - 1) == 0:      # BM reads channel bits
             specs.append(HypothesisSpec("bm_wide", "lfsr", "bm_adaptive",
@@ -172,8 +174,6 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
             HypothesisSpec("without_replacement", "permutation_frame", "without_replacement"),
             HypothesisSpec("subband", "subband_hop", "subband",
                            options={"n_bands": subband_n_bands}),
-            HypothesisSpec("sweep", "structured", "sweep"),
-            HypothesisSpec("cycle", "structured", "cycle", options={"max_period": max_period}),
         ]
     if neural:
         specs.append(HypothesisSpec("neural", "any", "neural",

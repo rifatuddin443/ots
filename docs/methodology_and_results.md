@@ -691,17 +691,20 @@ algorithms the *identification* bank has no family for (`lagged_fib`,
 | lfsr | **1.00** | 0.62 | 1.00 | 0.07 | 1.00 / 0.24 / 1.00 |
 | weak-seed | **1.00** | 0.07 | 1.00 | 0.06 | |
 | lcg | **1.00** | 0.07 | 1.00 | 0.07 | |
-| logistic | 0.56 | 0.52 | 0.56 | 0.05 | |
-| markov | 0.35 | 0.35 | 0.35 | 0.10 | 0.21 / 0.19 / 0.19 |
-| **`lagged_fib`** (new) | **1.00** | 0.84 | 0.35 | 0.20 | **0.90** / 0.34 / 0.37 |
+| logistic | 0.57 | 0.52 | 0.56 | 0.05 | |
+| markov | 0.34 | 0.35 | 0.35 | 0.10 | 0.22 / 0.19 / 0.19 |
+| **`lagged_fib`** (new) | **1.00** | 0.84 | 0.35 | 0.20 | **1.00** / 0.34 / 0.37 |
 | **`quadratic_cg`** (new) | **1.00** | 0.94 | 1.00 | 0.02 | **1.00** / 0.54 / 0.53 |
-| **`sine_map`** (new) | 0.44 | 0.47 | 0.44 | 0.05 | 0.36 / 0.27 / 0.36 |
-| **`quadratic_cg_trunc`** (new, hidden state) | 0.08 | 0.06 | 0.07 | 0.07 | 0.07 / 0.05 / 0.06 |
-| csprng | 0.07 | 0.07 | 0.07 | 0.07 | 0.05 / 0.05 / 0.04 |
+| **`sine_map`** (new) | 0.43 | 0.47 | 0.44 | 0.05 | 0.36 / 0.27 / 0.36 |
+| **`quadratic_cg_trunc`** (new, hidden state) | 0.06 | 0.06 | 0.06 | 0.07 | 0.08 / 0.05 / 0.07 |
+| csprng | 0.06 | 0.07 | 0.07 | 0.07 | 0.06 / 0.05 / 0.04 |
+
+(2026-12-29 rerun with the rule-search fixes and the two exact filters of Section 5.25. The
+one change beyond 0.02 is `lagged_fib` under the typical sensor, 0.90 before.)
 
 **What the result is — and is not.** On `lagged_fib` the proposed predictor reaches
 **1.00** top-1 where the identification-only bank manages **0.35**, and it holds
-0.90 vs 0.37 under the typical sensor. The attribution arm says where that comes
+1.00 vs 0.37 under the typical sensor. The attribution arm says where that comes
 from: the universal experts alone reach 0.84 under the near-perfect sensor but only
 0.34 under the typical one, so under realistic loss the gain is the prediction
 bank's **rule-search** expert, whose affine-recurrence family (order ≤ 3) contains
@@ -816,25 +819,26 @@ experiments measure.
 
 ![exp19_sequence_coverage.png](figures/exp19_sequence_coverage.png)
 
-*8 seeds, `T = 120`, `M = 16`, steady-state top-1 over the final 40 slots; "lock"
+*30 seeds, `T = 120`, `M = 16`, steady-state top-1 over the final 40 slots; "lock"
 = median observed slots after which the next five predictions are all right.
 "Before" is `prediction_expert_specs(structured=False)`, "after" adds
-`rule_search`, `seed_beam_weak`, `seed_beam_lcg` and `bm_wide`.*
+`rule_search`, `seed_beam_weak`, `seed_beam_lcg`, `bm_wide`, `sweep` and `cycle`
+(2026-12-29 rerun; the last two are described in Section 5.25).*
 
 | type | top-1 before → after (`P_d .95, P_fa 0`) | lock after | top-1 before → after (`P_d .85, P_fa .02`) | lock after |
 | --- | --- | --- | --- | --- |
-| arithmetic | 0.98 → **1.00** | 4 | 0.86 → **0.99** | 6 |
-| polynomial (deg 2) | 0.93 → **1.00** | 5 | 0.62 → **1.00** | 9 |
-| linear recurrence (order 3) | 0.72 → **1.00** | 7.5 | 0.42 → **0.98** | 14 |
-| nonlinear recurrence (bilinear) | 0.86 → **1.00** | 6.5 | 0.66 → **0.99** | 11 |
-| lookup table (period 8–32) | 0.86 → **1.00** | 22.5 | 0.40 → **0.95** | 36.5 |
-| hybrid: table + drift | 0.37 → **1.00** | 28.5 | 0.10 → **0.92** | 38 |
-| hybrid: rule switch every 40 | 0.50 → **0.84** | 7 | 0.27 → **0.71** | 12.5 |
-| noisy rule (10 % random jumps) | 0.84 → **0.87** | 14.5 | 0.62 → **0.72** | 13.5 |
+| arithmetic | 0.98 → **1.00** | 3 | 0.84 → **1.00** | 4 |
+| polynomial (deg 2) | 0.93 → **1.00** | 5 | 0.53 → **1.00** | 8.5 |
+| linear recurrence (order 3) | 0.78 → **1.00** | 8 | 0.38 → **0.98** | 15 |
+| nonlinear recurrence (bilinear) | 0.90 → **1.00** | 6.5 | 0.55 → **0.99** | 12.5 |
+| lookup table (period 8–32) | 0.82 → **1.00** | 21 | 0.41 → **0.99** | 28.5 |
+| hybrid: table + drift | 0.35 → **1.00** | 24.5 | 0.15 → **0.92** | 38.5 |
+| hybrid: rule switch every 40 | 0.52 → **0.86** | 6 | 0.24 → **0.81** | 10 |
+| noisy rule (10 % random jumps) | 0.86 → **0.88** | 5 | 0.64 → **0.79** | 7 |
 | weak seed, keyspace 2^18 | 0.07 → **1.00** | 5 | 0.07 → **1.00** | 7 |
-| LCG, any seed | 0.20 → **1.00** | 4 | 0.18 → **1.00** | 6 |
-| LFSR, length 16 | 0.06 → **1.00** | 15.5 | 0.04 → 0.12 | 61 |
-| keyed CSPRNG (control) | 0.06 → 0.07 | never | 0.06 → 0.07 | never |
+| LCG, any seed | 0.10 → **1.00** | 4 | 0.09 → **1.00** | 6 |
+| LFSR, length 16 | 0.05 → **1.00** | 11.5 | 0.07 → 0.18 | 73.5 |
+| keyed CSPRNG (control) | 0.07 → 0.06 | never | 0.07 → 0.08 | never |
 
 **Every structured type is now predicted at or near its ceiling.** The rule search
 is a Bayesian program search over ~140k vectorised rules with an Occam
@@ -847,17 +851,17 @@ logic: after a rule switch the old survivors are carried at half mass next to a
 re-opened library seeded only with post-switch channels (old channels would
 refute the new table rule before its period came round), and it re-locks in a
 handful of hops. The noisy rule is bounded by its own entropy (≈ 0.9 at
-`P_d = 0.95`); under false alarms a lone mismatch could be a ghost, so a rule
-re-syncs only after two disagreeing clean hops in a row.
+`P_d = 0.95`); under false alarms a mismatch could be a ghost, so a rule re-syncs
+only once a wrong history has become the likelier explanation (Section 5.25).
 
 **Secrets outside the recce range.** The seed beam keeps 2^18 weak-seed
 candidates (or all 2^16 LCG seeds) as arrays and prunes those > 25 nats behind,
 so a clean hop removes ~15/16 of them: lock in 5–7 hops where the narrow
 enumeration expert never locks. **Limits, reported:** the 16-bit LFSR needs
 ~11 *consecutive* clean hops for Berlekamp-Massey, which a lossy sensor rarely
-delivers (0.12 at `P_d = 0.85`); a keyed CSPRNG stays at chance, as it must. The
+delivers (0.18 at `P_d = 0.85`); a keyed CSPRNG stays at chance, as it must. The
 "before" lock numbers for `lcg_any_seed` and harsh `linear_rec` are lucky
-five-hit runs, not real locks (their top-1 is 0.2–0.4).
+five-hit runs, not real locks (their top-1 is 0.1–0.4).
 
 ### 5.19 Conformal next-channel prediction sets — `exp20_conformal_sets.png`
 
@@ -910,7 +914,7 @@ contested sensor (`P_d = 0.6`, `P_fa = 0.05`) `ε ≈ 0.35 > α`, so plain obser
 ACI must cover random false alarms as well and an LFSR's set holds ≈ 10 tones although
 the predictor pins the hop (true coverage 1.00). The opt-in sensor-aware update
 `label_noise="auto"` calibrates on the unbiased estimate of the *true* miss bit
-(`docs/theory.md` Remark 1) and holds 3.2 tones at the same coverage (exp38 panel D).
+(`docs/theory.md` Remark 1) and holds 3.9 tones at the same coverage (exp38 panel D).
 It trusts `P_d`/`P_fa`, so the distribution-free plain update stays the default.
 
 **Coverage becomes a jamming guarantee (Panel C, the action coupling).** The set
@@ -992,7 +996,7 @@ strictly before it.
 stationary Markov hopper every calibrated rule lands near target (ACI 0.91, DtACI
 0.92, SAOCP-style 0.89, split CP 0.95) and the plug-in set over-covers (0.96).
 Across a hard LFSR → CSPRNG → LFSR switch the **worst 50-slot coverage** separates
-them: split CP 0.04 (it froze an LFSR-sized threshold), ACI 0.66, DtACI 0.80,
+them: split CP 0.06 (it froze an LFSR-sized threshold), ACI 0.68, DtACI 0.80,
 SAOCP-style 0.83, at comparable mean set size.
 
 **Panel B — online CDT vs frozen batch CRC on `λ` (target `α = 0.5`).** Batch
@@ -1010,7 +1014,7 @@ whose true loss is 0.08, and it spends 2.1 tones; calibrating only on silent
 look-through slots (one in five) is unbiased (believed 0.10) and spends 1.2. The
 predictor must also be told which channels were blanked (`Observation.blanked`,
 which makes their emission term uninformative): a blanking-unaware predictor reads
-the gaps as misses and spends 2.7.
+the gaps as misses and spends 2.8.
 
 **Why.** Split CP and batch CRC are exchangeability methods: valid on a stationary
 stream and wrong after a switch, by construction. ACI's single step size trades
@@ -1155,29 +1159,77 @@ Mambo follows Bluetooth LE channel selection with period 37 (96 of 96 comparable
 Yuneec link has an irregular table of period 64, closed by overlaps at both ends of the two files.
 Four links do not hop and are refused or flagged.
 
-**Results.** The README section on `exp44` has the table. In short: OTS top-1 is 1.00 on the
-constant-step links as recorded and under light simulated loss, and 0.56 to 0.80 under
-contested loss, where repeating the last step scores 0.10 to 0.16. On the Mavic Pro it scores
-0.57 against 0.76 for repeating the last step. On the Mambo it scores 0.61 against 0.65 for PPM.
-On the Yuneec links it scores 0.20 and 0.21, against 0.24 and 0.21 for PPM, with only 12
-repeated hops to learn from. Conformal coverage is 0.89 to 1.00 at a target of 0.90.
-
-**Three weaknesses the simulator had not shown.**
-
-1. *False identification.* The bank declares `lcg_full` on the Mavic Pro after 11 hops, and 1 % of
-   the hops after that agree. An arithmetic run between two reflections satisfies that expert.
-2. *Early discarding.* The rule search drops a rule 18 nats behind the best. On the Mambo a
-   nearly right step rule gets that far ahead before the lag-37 rule makes its first
-   prediction. With a 400-nat limit and longer repeats, top-1 rises from 0.61 to 0.81, and
-   from 0.61 to 0.89 after the first cycle (PPM: 0.86). That ablation was chosen after seeing
-   the failure, so it explains it rather than testing a fix.
-3. *Losing a known rule.* Under contested loss the constant-step links reach only 0.79 to 0.85 over
-   the second half of about 310 replayed slots.
+**Results.** The README section on `exp44` has the table. The first run (commit `702ae36`) exposed the
+weaknesses that Section 5.25 fixes. With the fixes, OTS top-1 is 1.00 on the constant-step
+links as recorded and under light simulated loss, and 0.94 to 0.97 under contested loss (first
+run: 0.56 to 0.80; repeating the last step: 0.10 to 0.16). On the Mavic Pro it is 0.98 (first run
+0.57, last step 0.76), with three misses just after the step changes. On the Mambo it is 0.91
+(first run 0.61, PPM 0.65). On the Yuneec links it is 0.21 and 0.21 against 0.24 and 0.21 for PPM,
+with only 12 repeated hops to learn from. Conformal coverage is 0.93 to 1.00 at a target of 0.90.
 
 **What it does not show.** One recording per link, in an anechoic chamber, with simulated loss. The
-intervals cover sensor noise only. `M`, the slot clock and the noise floor are estimated
-from the whole recording, and `lfsr` / `filtered_lfsr` are left out wherever `M` is not a power of
-two, which is everywhere but the Mavic Pro.
+intervals cover sensor noise only. The fixes were made after looking at these links, so for them
+this is a check and not a test. `M`, the slot clock and the noise floor are estimated from the
+whole recording, and `lfsr` / `filtered_lfsr` are left out wherever `M` is not a power of two,
+which is everywhere but the Mavic Pro.
+
+### 5.25 Finding a hop rule, keeping it, and not over-claiming — `exp45_recorded_like_hoppers.png`
+
+![exp45_recorded_like_hoppers.png](figures/exp45_recorded_like_hoppers.png)
+
+*30 episodes per cell, 240 slots, `M` from 20 to 59 and every other parameter drawn per episode.
+Sensors: clean (0.995, 0.03 phantoms per slot), light (0.95, 0.16), typical (0.8, 0.32), contested
+(0.6, 0.8). Top-1 over the second half.*
+
+**The rule search (`RuleSearchHypothesis`).** Two changes.
+
+- *Dropping rules.* A rule used to go once it was 18 nats behind the best. A rule that reads a
+  channel 37 hops back predicts uniformly until then and so cannot keep up with a rule that is
+  right four times in ten. Now it goes only if, in addition, its own predictions have cost it
+  12 nats against guessing.
+- *Re-syncing.* When a clean detection contradicts a rule, either it is a ghost, with probability `ε`
+  (read off the two values of the emission vector), or the rule's stored history is wrong. Each
+  rule keeps the log-odds that its history is right: `+log((1 − ε) M)` for a hit, `+log ε` for a
+  miss, capped at `−log(jump)` with `jump = 0.003`, and the history is overwritten when they turn
+  negative. The old rule, two misses in a row, erased a good lock every twenty slots or so
+  at `ε ≈ 0.35`. Between 0.001 and 0.1 the jump rate moves no family by more than about 0.05.
+
+**Two exact filters.** `SweepHypothesis` keeps the posterior over all `3 M²` pairs of step and position,
+on a loop of `M` channels (a wrapped step) and one of `2 M` positions folded onto the band (a
+reflected sweep), and redraws the pair with probability 0.002 per slot. `CycleHypothesis` keeps, for
+every period up to 128, the posterior over the channel in each table entry. Both use the full
+emission of every slot, so they do not depend on clean slots.
+
+**Claims.** `lcg_full` with multiplier 1 is a constant step, and until it crosses a band edge a reflected
+sweep fits as well. `claim_tested` keeps the bank from declaring it before a clean hop has
+confirmed a wrap-around. After a declaration the bank tests an exact claim against its own
+promise: on a clean slot it can be wrong only through a ghost, with probability `ε`. The average
+likelihood ratio against "right except for a share `ρ` of hops", `ρ ∈ {0.03, 0.1, 0.25, 0.5}`, is a
+non-negative martingale with mean 1 if the claim is true, so by Ville's inequality a true claim is
+ever refuted with probability at most 0.01 (if `P_d` and `P_fa` are right). `claim_stands` reports
+the result; `declared` and `tau_stop` still record the first declaration, which the stopping-rule
+results are about.
+
+| contested sensor | before | rule-search fixes only | with the filters | same step | PPM |
+| --- | --- | --- | --- | --- | --- |
+| constant step | 0.757 | 0.984 | **0.995** | 0.148 | 0.140 |
+| reflected sweep | 0.409 | 0.462 | **0.997** | 0.089 | 0.071 |
+| reflected sweep, step changes | 0.168 | 0.257 | **0.924** | 0.082 | 0.046 |
+| random table, period 20–64 | 0.460 | 0.464 | **0.800** | 0.020 | 0.103 |
+| Bluetooth LE | 0.489 | 0.700 | **0.931** | 0.077 | 0.184 |
+| random (control) | 0.028 | 0.027 | 0.027 | 0.028 | 0.025 |
+
+"Before" is commit `702ae36` on the same episodes. The rule-search fixes hold a known rule; the filters
+supply the missing models and use the slots that are not clean. False declarations of a
+deterministic family fall from 66 to 17 of 720 episodes, 12 of them `lcg_full` on Bluetooth LE,
+which follows that rule on all but its remapped channels; one is still standing at the end.
+
+**Cost elsewhere.** On the 27 older generator families (8 paired seeds, `M = 16`, light and contested
+sensors) top-1 falls by at most 0.004 on any family and rises by more than 0.1 on twelve under the
+contested sensor. Rerunning exp14, 18, 19, 20, 24, 36, 37, 38 and 41 changes no conclusion; the
+tables above carry the new numbers. Two results are slightly worse: the contested-sensor LFSR
+set in exp38 panel D grows from 9.7 to 10.0 channels (3.2 to 3.9 debiased), and in exp18 one of 30
+switches goes undetected at the contested sensor, where none had.
 
 ## 6. Discussion of observed behaviour
 

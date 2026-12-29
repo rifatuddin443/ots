@@ -186,6 +186,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
 | `exp44_tampere_recordings` | — (new) | **Recorded drones**: the predictor, conformal sets and bank on hop sequences extracted from IQ recordings (Tampere, Zenodo 4264467), against one-line and PPM baselines, a shuffled-order control and simulated sensor loss |
+| `exp45_recorded_like_hoppers` | — (new) | **Lock and claims**: finding and keeping hop rules of the recorded kinds (steps, reflected sweeps, step changes, tables, Bluetooth LE) with random parameters, from a clean to a contested sensor; false identifications and their withdrawal |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -207,7 +208,7 @@ the exp6/exp7 protocols with the same seeds.
   CSPRNG collapses to chance (~1/16), the predictability boundary.
 - On **`lagged_fib`**, an order-2 generator the *identification* bank has no family
   for, the predictor reaches **1.00 top-1** vs **0.35** for the identification-only
-  bank (30 seeds), and 0.90 vs 0.37 under a typical sensor (P_d 0.8, P_fa 0.02).
+  bank (30 seeds), and 1.00 vs 0.37 under a typical sensor (P_d 0.8, P_fa 0.02).
   Attribution: the training-free universal experts alone give 0.84 / 0.34; the rest
   comes from the prediction bank's rule-search expert, whose affine-recurrence family
   contains the lag-2 Fibonacci rule. `quadratic_cg` is predicted by every bank
@@ -217,7 +218,7 @@ the exp6/exp7 protocols with the same seeds.
 
 ### Structured sequence types (`exp19`)
 
-The default predictor (`prediction_expert_specs`) also carries three experts that
+The default predictor (`prediction_expert_specs`) also carries five experts that
 cover the classic ways to build a hop sequence:
 
 | Expert | Covers | Locks after (perfect sensor) |
@@ -225,6 +226,8 @@ cover the classic ways to build a hop sequence:
 | `rule_search` (`RuleSearchHypothesis`) | arithmetic progressions, polynomials (degree ≤ 5), affine recurrences (order ≤ 3), quadratic / bilinear / XOR / rotate rules, periodic lookup tables (period ≤ 64), table + drift and rule-switching hybrids, rules with random jumps | 3 hops (AP), ~d+3 (degree-d polynomial), P+1 (period-P table) |
 | `seed_beam_weak` / `seed_beam_lcg` (`SeedBeamHypothesis`) | weak-seed PRNG with any seed in 2^18; the truncated LCG with *any* seed of its modulus | ~log_M(keyspace) clean hops |
 | `bm_wide` (`AdaptiveBMHypothesis`) | LFSRs and other GF(2)-linear generators up to length 32 | ~(8/3)·L/b consecutive clean hops |
+| `sweep` (`SweepHypothesis`) | a constant step, wrapped or reflected at the band edges, that may change (`exp45`) | 3 hops; needs no clean slots |
+| `cycle` (`CycleHypothesis`) | any table that repeats within 128 hops (`exp45`) | one period; needs no clean slots |
 
 What stays out of reach is reported, not hidden: keyed CSPRNGs (by design), and
 filtered LFSRs with an unknown high-degree filter or long registers under a lossy
@@ -375,9 +378,9 @@ python -m dashboard.control --hops 150 --sensor clear  --plan csprng:0 \
 | Perfect (`P_d=1, P_fa=0`) | 100 % | 0 / 6 hops | 0.04 | 81 % (+19 %) | 0 % |
 | Strong (0.95, 0.01) | 97 % | 1 / 6 | 0.04 | 72 % (+28 %) | 0 % |
 | Typical (0.8, 0.02) | 97 % | 4 / 11 | 0.08 | 75 % (+25 %) | 0 % |
-| Contested (0.6, 0.05) | 100 % | 12 / 28 | 0.08 | 75 % (+17 %) | 3 % (1 of 36) |
+| Contested (0.6, 0.05) | 97 % | 9 / 23 | 0.04 | 72 % (+19 %) | 3 % (1 of 36) |
 
-Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-05
+Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-29
 rerun); in brackets, the same plans without the recurrence learner and the
 LCG-anchoring fix (earlier run):
 
@@ -385,8 +388,8 @@ LCG-anchoring fix (earlier run):
 | --- | --- | --- | --- | --- |
 | Perfect | 27 % (30) | **77 % (66)** | **76 % (64)** | 77 % (73) |
 | Strong | 21 % (19) | **69 % (59)** | **74 % (60)** | **75 % (64)** |
-| Typical | 11 % (11) | 55 % (51) | **70 % (58)** | **75 % (60)** |
-| Contested | 3 % (4) | 19 % (21) | 48 % (44) | 60 % (52) |
+| Typical | 11 % (11) | 55 % (51) | **71 % (58)** | **75 % (60)** |
+| Contested | 3 % (4) | 21 % (21) | 50 % (44) | 61 % (52) |
 
 - From hop 6 on, the tracker matches an oracle restarted at the exact switch hop;
   hops 1–5 are the evidence any detector needs to notice the switch. What remains
@@ -733,7 +736,7 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
 - **Scaling to M = 64 / 128** (`exp36`, 30 seeds, load-matched false alarms). What holds:
   deterministic families are identified with accuracy 1.00 and *faster* as M grows
   (4.5 -> 2.6 hops: more bits per hop) and predicted at >= 0.99; held-out lagged-Fibonacci
-  stays at 0.98-1.00 and quadratic-CG (coefficients drawn per instance) at 0.85-1.00; ACI coverage stays at ~0.90; LFSR denial
+  stays at 0.99-1.00 and quadratic-CG (coefficients drawn per instance) at 0.87-1.00; ACI coverage stays at ~0.90; LFSR denial
   stays at 0.66-0.81; CSPRNG denial tracks Theorem 3's ceiling (0.181 / 0.047 / 0.019 vs
   0.188 / 0.047 / 0.023). What does not: first-order Markov hoppers, whose M x M law cannot
   be learned in 120 slots (identification 1.00 -> 0.63, prediction 0.28 -> 0.01 at M = 128),
@@ -749,7 +752,7 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
   +0.23 over a fixed top-3, MHT sorting -1.00 on the decoy attack, reactive-refit DQN
   -0.08 denial, MLP head +0.028 optimality over greedy. Not significant after
   correction: in-bank accuracy vs the SPRT (tied), proposed vs PPM-C on held-out families
-  (+0.015), and -- on the smaller four-family conference bank -- the bank-vs-SPRT safety
+  (+0.014), and -- on the smaller four-family conference bank -- the bank-vs-SPRT safety
   gap (0.000 vs 0.033): its size depends on how many algebraic families the closed-set
   test can wrongly name.
 - **Sensitivity** (`exp38`). ACI coverage tracks 1 - alpha for every gamma in
@@ -763,11 +766,11 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
 - **Label noise in the calibration label** (`exp38` panel D). A clean slot's single
   detection is a false alarm with probability eps = 0.008 / 0.07 / 0.35 (strong /
   typical / contested). Plain observed-label ACI must then cover random false alarms
-  too, so on the contested sensor its set holds **9.7 tones on an LFSR** the predictor
+  too, so on the contested sensor its set holds **10.0 tones on an LFSR** the predictor
   pins down (true coverage 1.00). The opt-in sensor-aware debiased update
   (`ConformalChannelPredictor(label_noise="auto")`, `docs/theory.md` Remark 1) cuts that
-  to **3.2 tones** at the same true coverage (lagged-Fib 11.9 -> 10.1 at 0.95; typical
-  LFSR 1.39 -> 1.22; Markov and CSPRNG unchanged). It trusts `P_d`/`P_fa`, so the
+  to **3.9 tones** at the same true coverage (lagged-Fib 10.7 -> 6.0 at 0.97; typical
+  LFSR 1.43 -> 1.25; Markov and CSPRNG unchanged). It trusts `P_d`/`P_fa`, so the
   distribution-free plain update stays the default.
 
 ```bash
@@ -792,8 +795,8 @@ Figure and method details: `docs/methodology_and_results.md` §5.21.
   calibrated rule lands near target (ACI 0.91, DtACI 0.92, SAOCP-style 0.89; split CP
   0.95) with ~10 channels per set, and the uncalibrated plug-in set over-covers (0.96)
   with ~13. Across a hard LFSR → CSPRNG → LFSR switch, **split conformal collapses**
-  (worst 50-slot coverage 0.04: it froze an LFSR-sized threshold), plain ACI dips to
-  0.66, and the strongly adaptive rules hold **0.80 (DtACI) / 0.83 (SAOCP-style)** at
+  (worst 50-slot coverage 0.06: it froze an LFSR-sized threshold), plain ACI dips to
+  0.68, and the strongly adaptive rules hold **0.80 (DtACI) / 0.83 (SAOCP-style)** at
   the same mean set size. Selectable in the jammer via
   `OTSJammer(plan="conformal", set_calibrator="dtaci"|"saocp")`.
 - **Online CDT vs batch CRC on `λ` (target `α = 0.5`).** Batch conformal risk control
@@ -809,7 +812,7 @@ Figure and method details: `docs/methodology_and_results.md` §5.21.
   0.08, and it doubles its spend (2.1 tones vs 1.0 unblanked); calibrating only on
   silent look-through slots (1 in 5) is unbiased (believed 0.10) and spends 1.2.
   Telling the predictor which channels were blanked (`Observation.blanked`) matters
-  too: a blanking-unaware predictor spends 2.7. On a Markov hopper the budget binds
+  too: a blanking-unaware predictor spends 2.8. On a Markov hopper the budget binds
   either way, but the naive belief is still badly biased (0.87 vs a true 0.57).
 
 ```bash
@@ -930,42 +933,37 @@ python -m scripts.extract_hops --selftest         # no data needed: render, extr
 The Mavic Mini, the Parrot Disco, the Mambo's video link and the Yuneec's 5.7 GHz link do not
 hop, and the front end refuses them.
 
-**How OTS does** (next-channel top-1; the figure has every link):
+**How OTS does** (next-channel top-1; the figure has every link). The first run on these
+recordings exposed four weaknesses, which are now fixed (next section). "First run" is the
+code before the fixes, commit `702ae36`.
 
-| | OTS | OTS, patient search | same step again | PPM |
+| | OTS, first run | OTS now | same step again | PPM |
 |---|---|---|---|---|
 | 8 constant-step DJI links, as recorded | 1.00 | 1.00 | 1.00 | 0.12 to 0.56 |
 | ... light simulated loss (`P_d` 0.95) | 1.00 | 1.00 | 0.80 to 0.82 | 0.05 to 0.31 |
-| ... contested simulated loss (`P_d` 0.6) | 0.56 to 0.80 | 0.56 to 0.80 | 0.10 to 0.16 | 0.01 to 0.02 |
-| Mavic Pro, as recorded | 0.57 | 0.60 | **0.76** | 0.36 |
-| Mambo, as recorded | 0.61 | **0.81** | 0.10 | 0.65 |
-| Mambo, once a full cycle was heard | 0.61 | **0.89** | 0.10 | 0.86 |
-| Yuneec strong / weak, as recorded | 0.20 / 0.21 | 0.20 / 0.21 | 0.09 / 0.09 | 0.24 / 0.21 |
+| ... contested simulated loss (`P_d` 0.6) | 0.56 to 0.80 | **0.94 to 0.97** | 0.10 to 0.16 | 0.01 to 0.02 |
+| Mavic Pro, as recorded | 0.57 | **0.98** | 0.76 | 0.36 |
+| Mambo, as recorded | 0.61 | **0.91** | 0.10 | 0.65 |
+| Mambo, once a full cycle was heard | 0.61 | **0.99** | 0.10 | 0.86 |
+| Yuneec strong / weak, as recorded | 0.20 / 0.21 | 0.21 / 0.21 | 0.09 / 0.09 | 0.24 / 0.21 |
 
 ![exp44](docs/figures/exp44_tampere_recordings.png)
 
-- **On a constant step OTS is right, and robust to missed hops.** As recorded this proves little,
-  since a one-line predictor also scores 1.00. Under loss it does not, and OTS does.
-- **OTS loses to that one-liner on the Mavic Pro.** No expert models a reflected sweep. When the
-  step changes from 3 to 5 at hop 128, OTS falls from 0.75 to 0.26, the one-liner from 0.82
-  to 0.67.
-- **The bank makes a confident false identification there.** It declares `lcg_full` after 11 hops
-  and is right on 1 % of the hops that follow. The hops between two reflections *are* an
-  exact arithmetic run, which is all the evidence that expert asks for.
-- **The rule search discards the right rule too early on the Mambo.** "+11" is right often enough
-  to pull 18 nats ahead before "same as 37 hops ago" can make its first prediction, and the
-  search drops whatever is that far behind. "Patient search" raises the limit to 400 nats and
-  allows longer repeats. It was chosen after seeing this recording, so the gain here is a
-  diagnosis, not a test. It lowers no recording's top-1. The default is unchanged.
+- **As recorded, the constant-step links prove little**, since a one-line predictor also scores
+  1.00. Under loss it does not, and OTS does.
+- **On the Mavic Pro three hops are missed**, all of them just after the step changes from 3 to 5.
+  The bank no longer names a family there.
 - **An irregular table can only be learned by hearing it.** The Yuneec's files hold 64 hops plus a
-  repeat of 12, so there is little to score. With the cycle replayed five times under light
-  loss, OTS reaches 0.98 in the second half, but 0.46 under contested loss.
-- **The conformal sets hold.** Coverage is 0.89 to 1.00 for a target of 0.90 on every link, also where
-  the predictor fails: the set grows to 8 of 32 channels on the Mavic Pro and 20 of 40 on
-  the Mambo.
-- **Controls.** With the hops in random order OTS falls to 0.19 at most, below its score on every
-  link. Both lossy conditions use the recorded sequence behind a *simulated* sensor, since the
-  recordings were made in an anechoic chamber and have no misses of their own.
+  repeat of 12, so there is little to score, and OTS is no better than PPM. With the cycle
+  replayed five times, OTS reaches 0.99 in the second half under light loss and 0.76 under
+  contested loss (first run: 0.98 and 0.46).
+- **Controls.** With the hops in random order OTS falls to 0.17 at most, below its score on every
+  link. Conformal coverage is 0.93 to 1.00 as recorded and at least 0.91 under loss, for a
+  target of 0.90. Both lossy conditions use the recorded sequence behind a *simulated*
+  sensor, since the recordings were made in an anechoic chamber and have no misses of
+  their own.
+- **This is no longer a blind test of OTS.** The fixes were designed after looking at these links,
+  so the gains above are a check. `exp45` is the test.
 
 **Where the plan met reality**
 
@@ -977,10 +975,54 @@ hop, and the front end refuses them.
   channels, which is outside knowledge that the signal alone does not give.
 - Slots are not always even. The Mavic Pro's hops are 6 and 4 ms apart, so the raster keeps only
   the positions that are ever used.
-- DJI, Mambo and Mavic Pro hop starts are within 10 us rms of the grid, the limit of the method. The
-  Yuneec's stray by about 0.8 ms.
+- DJI and Mambo hop starts are within 10 us rms of the grid, the limit of the method. The Yuneec's
+  stray by about 0.8 ms.
 - `M`, the slot clock and the noise floor come from the whole recording. They stand in for the
   reconnaissance prior.
+
+## Finding a hop rule, keeping it, and not over-claiming (`exp45`)
+
+What the recordings showed was wrong, and what was done about it. All of it is on by default.
+
+| Weakness | Cause | Fix |
+|---|---|---|
+| The right rule was discarded | The rule search dropped any rule 18 nats behind the best, including one still waiting for its first turn | A rule goes only once its *own* misses have cost it 12 nats |
+| A known rule was lost under heavy loss | Two clean disagreements in a row overwrote a rule's history, and a third of clean slots can be ghosts | Each rule carries the log-odds that its history is right; ghosts and real jumps are weighed by their probabilities |
+| No model of a sweep that turns at the band edges | — | `SweepHypothesis`: exact filter over every (step, position), wrapped or reflected, with step changes |
+| Repeating tables needed clean slots | One ghost could spoil a table entry for good | `CycleHypothesis`: exact posterior over every table entry, for all periods up to 128 |
+| The bank declared `lcg_full` on a reflected sweep | Six hops of a straight run fit an LCG with multiplier 1 | The claim waits until a clean hop has confirmed a wrap-around |
+| A refuted claim stayed on record as if true | The posterior only ranks families *in* the bank | `bank.claim_stands` turns false when later hops break an exact claim more often than ghosts explain (anytime-valid, 1 % error). `declared` and `tau_stop` still record the first declaration |
+
+`exp45` tests this on simulated hoppers of the recorded kinds with every parameter drawn afresh:
+`M` from 20 to 59, step, phase, period, table, channel map. 30 episodes per cell, 240 slots,
+top-1 over the second half. "Before" is commit `702ae36` on the same episodes.
+
+| Contested sensor | OTS before | without the two filters | OTS now | same step | PPM |
+|---|---|---|---|---|---|
+| constant step | 0.76 | 0.98 | **1.00** | 0.15 | 0.14 |
+| reflected sweep | 0.41 | 0.46 | **1.00** | 0.09 | 0.07 |
+| ... step changes half way | 0.17 | 0.26 | **0.92** | 0.08 | 0.05 |
+| random table, period 20 to 64 | 0.46 | 0.46 | **0.80** | 0.02 | 0.10 |
+| Bluetooth LE | 0.49 | 0.70 | **0.93** | 0.08 | 0.18 |
+| random hops (control) | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 |
+
+![exp45](docs/figures/exp45_recorded_like_hoppers.png)
+
+- **False identifications fall from 66 to 17** in 720 episodes, and one still stands at the end.
+  Twelve of the 17 are `lcg_full` on Bluetooth LE hopping, which follows that rule except on
+  remapped channels.
+- **Everything else was re-measured.** No conclusion of the simulated experiments changes.
+  Over the 27 older generator families (8 paired seeds, light and contested sensor) top-1
+  falls by at most 0.004 on any family, and rises by more than 0.1 on twelve of them
+  under the contested sensor.
+- **Two results got slightly worse.** Conformal sets on an LFSR under the contested sensor grow from
+  9.7 to 10.0 channels (3.2 to 3.9 with label-noise debiasing), since two more experts share the
+  mixture. In `exp18` the tracker misses one of 30 switches under the contested sensor, where it
+  had missed none, and finds the others sooner (median 9 hops, not 12).
+
+```bash
+python -m experiments.exp45_recorded_like_hoppers    # ~20 min on 4 cores
+```
 
 ## Package layout
 
@@ -1053,10 +1095,10 @@ fhew/
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml, tampere.yaml (recording formats)
-experiments/         exp1..exp44 + shared style/harness
+experiments/         exp1..exp45 + shared style/harness
 scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
-                     baseline exp23, the runtime benchmark exp25 and the recorded drones of
-                     exp44 are opt-in via --only)
+                     baseline exp23, the runtime benchmark exp25, the recorded drones of
+                     exp44 and exp45 are opt-in via --only)
 scripts/extract_hops.py     IQ recordings -> small .hops.json files for exp44
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
@@ -1089,6 +1131,7 @@ tests/test_learners.py            11 tests for learner replay, rule identificati
 tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
 tests/test_online_conformal.py    15 tests for DtACI / SAOCP / split CP / batch CRC and look-through
 tests/test_paper_additions.py      4 tests for the conference-paper baselines and response set
+tests/test_lock_and_claims.py     23 tests for the exact filters, the rule search's re-sync, and tested / refuted claims
 tests/test_recordings.py          26 tests for the IQ front end (known sequences back exactly) and exp44
 ```
 
@@ -1163,5 +1206,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 468 tests (1 skips without torch)
+python -m pytest        # 491 tests (1 skips without torch)
 ```

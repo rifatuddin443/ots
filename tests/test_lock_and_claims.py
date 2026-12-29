@@ -99,7 +99,7 @@ def test_filters_stay_near_uniform_on_random_hops_and_reset(make):
 
 def test_filters_are_in_the_default_predictor():
     assert {"sweep", "cycle"} <= {s.label for s in prediction_expert_specs(M)}
-    assert not {"sweep", "cycle"} & {s.label for s in prediction_expert_specs(M, extended=False)}
+    assert not {"sweep", "cycle"} & {s.label for s in prediction_expert_specs(M, structured=False)}
 
 
 # ------------------------------------------------------------------- the rule search

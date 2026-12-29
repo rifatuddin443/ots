@@ -11,6 +11,33 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-29 — Fixes for the weaknesses the recorded drones exposed (exp45)
+
+**Changed (`fhew/experts.py`, `fhew/tracker.py`, `fhew/config.py`), all on by default.**
+
+- `RuleSearchHypothesis` drops a rule for its own misses and not for being behind, and re-syncs a
+  rule's history by weighing ghosts against jumps, not after two misses in a row.
+- New prediction experts `sweep` (constant step, wrapped or reflected, may change) and `cycle` (any
+  table repeating within 128 hops), both exact filters that need no clean slots.
+- The bank and the switch tracker hold back an LCG with multiplier 1 until a wrap-around is
+  confirmed. `HypothesisBank.claim_stands` / `refuted_at` say whether later hops have refuted a
+  declared family. `declared` and `tau_stop` keep their meaning.
+
+**Measured.** `exp45` (new): simulated hoppers of the recorded kinds with random parameters, against the
+code before the fixes on the same episodes. Contested sensor, second half: constant step 0.76 →
+1.00, reflected sweep 0.41 → 1.00, with a step change 0.17 → 0.92, random table 0.46 → 0.80,
+Bluetooth LE 0.49 → 0.93, random 0.03 → 0.03. False declarations 66 → 17 of 720, one still standing at
+the end. On the recordings (a check, since they prompted the fixes): Mavic Pro 0.57 → 0.98, Mambo
+0.61 → 0.91, constant-step links under contested loss 0.56–0.80 → 0.94–0.97.
+
+**Re-measured.** exp14, 18, 19, 20, 24, 36, 37, 38, 41; README, methodology and figures updated. No
+conclusion changes. Slightly worse: the contested LFSR conformal set (exp38 D) and one missed
+switch of 30 (exp18, contested).
+
+**Not re-measured.** The paper's data and text (`docs/paper`), the recorded dashboard traces, exp23 and
+exp43 (need torch), exp25 (runtime), exp26 and exp27 (closed-loop evasion and deception) and exp30
+still come from the predictor before this change.
+
 ## 2026-12-29 — Recorded drones: OTS on the Tampere dataset (exp44)
 
 **New.** `fhew/recordings.py` turns an int16 IQ recording into the `Observation` stream.
@@ -30,13 +57,9 @@ real `M`. The strongest signal is often a video downlink, and once a Bluetooth a
 per-bin *median* is not a noise floor. Slots are not always evenly spaced. The 5.8 GHz files
 hold hopping links too.
 
-**Open, in OTS itself.**
-
-- The bank falsely declares `lcg_full` on the Mavic Pro's reflected sweep.
-- The rule search discards a repeat rule before its cycle comes round (`prune` = 18). Raising it
-  helps on the Mambo, but it is a shared default and has not been re-measured elsewhere.
-- OTS does not hold its lock on a known rule under the contested sensor.
-- No expert models a reflected sweep.
+**Open, in OTS itself.** Four weaknesses: a false `lcg_full` on the Mavic Pro, repeat rules discarded too
+early, a known rule lost under the contested sensor, no model of a reflected sweep. Fixed the
+same day, see the entry above. The scores in this entry are from before the fixes.
 
 ## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
 
