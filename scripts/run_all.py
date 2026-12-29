@@ -61,6 +61,7 @@ from experiments import (
     exp42_private_hopper,
     exp43_propose_verify_mix,
     exp44_tampere_recordings,
+    exp45_recorded_like_hoppers,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -112,6 +113,7 @@ EXPERIMENTS = {
     "exp42": exp42_private_hopper,
     "exp43": exp43_propose_verify_mix,
     "exp44": exp44_tampere_recordings,
+    "exp45": exp45_recorded_like_hoppers,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -119,7 +121,8 @@ EXPERIMENTS = {
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
-                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44"}
+                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44",
+                   "exp45"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -317,6 +320,10 @@ def _headline(name: str, r: dict) -> dict:
                                   "contested_top1": rec["lossy"]["contested"]["ots"]["top1"]["mean"],
                                   "bank": rec["identification"]["declared"]}
                     for rec in r["recordings"]} or {"note": r["meta"].get("error", "none usable")}
+        if name == "exp45":
+            return {k: {a: round(c[a]["top1_late"]["mean"], 3)
+                        for a in ("ots", "ots_no_filters", "same_step", "ppm")}
+                    | {"false_claims": c["false_claims"]} for k, c in r["cells"].items()}
         if name == "exp41":
             A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
             return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)

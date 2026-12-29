@@ -107,7 +107,7 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
                             weak_keyspace=256, lcg_seed_max=1024,
                             max_order: int = 4, structured: bool = True,
                             beam_keyspace: int = 2 ** 18,
-                            max_lag: int = 64, extended: bool = True,
+                            max_lag: int = 64, max_period: int = 128, extended: bool = True,
                             subband_n_bands: int = 4,
                             neural: str | None = None,
                             neural_pretrain: dict | None = None) -> list[HypothesisSpec]:
@@ -129,13 +129,16 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     ``beam_keyspace`` / full-modulus keyspace) and `bm_wide` (LFSRs and other
     GF(2)-linear generators up to length 32).
 
-    With ``extended=True`` (the default) three more structural experts cover the
+    With ``extended=True`` (the default) five more structural experts are added. Three cover the
     extended survey families with no identification expert: `pary_bm` (GF(p)
     linear-recurrence recovery, for p-ary m-sequences such as Lempel-Greenberger),
     `without_replacement` (per-frame permutation hoppers, which leak the frame's
-    last hop), and `subband` (two-level band prediction). Each degrades to the
+    last hop), and `subband` (two-level band prediction). Two exact filters cover what
+    recorded drones turned out to do (exp44) and hold their lock when a third of the clean
+    slots are ghosts: `sweep` (a constant step, wrapped or reflected at the band edges) and
+    `cycle` (any table that repeats within ``max_period`` hops). Each degrades to the
     uniform floor on a source it does not match, so Fixed-Share simply downweights
-    it there; they never lower accuracy on the existing families.
+    it there.
 
     ``neural`` (``"gru"``, ``"transformer"`` or ``"mamba2"``) adds the pretrained
     neural next-hop expert (:class:`~fhew.experts.NeuralPredictorHypothesis`) as one
@@ -169,6 +172,8 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
             HypothesisSpec("without_replacement", "permutation_frame", "without_replacement"),
             HypothesisSpec("subband", "subband_hop", "subband",
                            options={"n_bands": subband_n_bands}),
+            HypothesisSpec("sweep", "structured", "sweep"),
+            HypothesisSpec("cycle", "structured", "cycle", options={"max_period": max_period}),
         ]
     if neural:
         specs.append(HypothesisSpec("neural", "any", "neural",
@@ -190,6 +195,7 @@ EXPERT_TARGET_FAMILY = {
     "rule_search": "structured", "seed_beam_weak": "weak_seed",
     "seed_beam_lcg": "lcg", "bm_wide": "lfsr", "neural": "markov",
     "pary_bm": "unknown", "without_replacement": "unknown", "subband": "unknown",
+    "sweep": "structured", "cycle": "structured",
     "barrage": "unknown", "H0": "unknown",
 }
 

@@ -24,11 +24,10 @@ then run on it. ``python -m scripts.extract_hops`` did the extraction; its small
 **Baselines.** ``same_step`` repeats the last step modulo ``M``, ``ppm`` and ``markov1``
 are the training-free predictors of exp23, ``unigram`` guesses the commonest channel.
 
-**Two predictors.** ``ots`` is the default predictor. ``ots_patient`` changes two settings
-of its rule search: it hardly ever discards a rule (``prune`` 400 nats, not 18), and it looks
-for repeats up to half the stream, not 64 slots. It is an ablation chosen *after* seeing the
-Mambo recording, where the default discards the right rule ("same as 37 hops ago") before
-the first cycle is over, because "+11" is right often enough to pull far ahead.
+**Two predictors.** ``ots`` is the default predictor. ``ots_no_filters`` leaves out its
+``sweep`` and ``cycle`` experts. Those two were added after the first run on these
+recordings showed what was missing, so for them this data is a check and not a blind test;
+the simulated hoppers of exp45 are where they are measured.
 
 **Not scored.** The true generator of a commercial link is not known, so there is no
 identification accuracy. The bank's answer is reported, and if it names a deterministic
@@ -70,26 +69,21 @@ from fhew.tracker import POWER_OF_TWO_FAMILIES, is_power_of_two, tracker_bank_sp
 NAME = "exp44_tampere_recordings"
 HOPS_DIR = Path("data/tampere/hops")
 
-#: rule-search settings: (longest repeat, nats behind the best at which a rule is dropped)
-DEFAULT_SEARCH = (64, 18.0)
-PATIENT_PRUNE = 400.0
+#: the experts added after the first run on these recordings
+FILTERS = frozenset({"sweep", "cycle"})
 WARMUP = 5
 #: simulated sensors for the recorded sequence: P_d, expected phantoms per slot
 LOSSY = {"light": (0.95, 0.16), "contested": (0.6, 0.8)}
 
 
 # --------------------------------------------------------------------- set-up
-def predictor_specs(M: int, search: tuple[int, float] = DEFAULT_SEARCH):
+def predictor_specs(M: int, without: frozenset = frozenset()):
     """The default prediction experts that exist for ``M`` channels.
 
     The two register experts expand ``log2 M`` bits per hop, so they cannot be built
     unless ``M`` is a power of two (the same rule as ``tracker_bank_specs``).
     """
-    max_lag, prune = search
-    specs = prediction_expert_specs(M, max_lag=max_lag)
-    for s in specs:
-        if s.kind == "rule_search":
-            s.options["prune"] = prune
+    specs = [s for s in prediction_expert_specs(M) if s.label not in without]
     if not is_power_of_two(M):
         specs = [s for s in specs if s.family not in POWER_OF_TWO_FAMILIES]
     return specs
@@ -231,6 +225,7 @@ def run_identification(observations, reference, channels: ChannelSet,
     result = {"declared": declared, "hops": int(bank.tau_stop) if bank.declared else None,
               "posterior": {lab: float(p) for lab, p in zip(out.labels, out.posterior)},
               "top1_after_declaration": float(np.mean(after)) if after else None,
+              "refuted_at": bank.refuted_at,
               "scored_after_declaration": len(after), "claim_holds": None}
     if declared in deterministic and after:
         # a broken generator is predicted outright, save for misses and ghosts
@@ -246,13 +241,10 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
     n = len(obs)
     sensor = fit_sensor(obs)
 
-    def ots(sens: SensorModel, slots: int, search=DEFAULT_SEARCH):
+    def ots(sens: SensorModel, slots: int, without: frozenset = frozenset()):
         return ConformalChannelPredictor(
-            ChannelPredictor(ch, sens, specs=predictor_specs(M, search), horizon=slots + 8),
+            ChannelPredictor(ch, sens, specs=predictor_specs(M, without), horizon=slots + 8),
             alpha=alpha, gamma=gamma)
-
-    def patient(slots: int):
-        return max(DEFAULT_SEARCH[0], slots // 2), PATIENT_PRUNE
 
     out = {"name": rec.name, "source": rec.source, "M": M, "occupied": rec.grid.occupied,
            "quality": rec.quality(), "timing": {
@@ -270,7 +262,7 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
     # ---- the stream as measured
     default = ots(sensor, n)
     measured = {"ots": run_ots(default, ref, obs),
-                "ots_patient": run_ots(ots(sensor, n, patient(n)), ref, obs)}
+                "ots_no_filters": run_ots(ots(sensor, n, FILTERS), ref, obs)}
     for key, model in BASELINES.items():
         measured[key] = run_baseline(model(M), ref, obs)
     out["curves"] = {k: {"slots": v["slots"], "hits": v["hits"]} for k, v in measured.items()}
@@ -295,12 +287,12 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
     out["lossy"] = {}
     for key, (p_d, phantoms) in LOSSY.items():
         sens = SensorModel(p_d=p_d, p_fa=phantoms / M)
-        pred, careful = ots(sens, n), ots(sens, n, patient(n))
+        pred, bare = ots(sens, n), ots(sens, n, FILTERS)
         streams = [resense(ref, ch, sens, np.random.default_rng(s)) for s in C.seeds(n_seeds)]
         out["lossy"][key] = {
             "p_d": p_d, "p_fa": phantoms / M,
             "ots": _over_seeds([run_ots(pred, ref, o) for o in streams]),
-            "ots_patient": _over_seeds([run_ots(careful, ref, o) for o in streams]),
+            "ots_no_filters": _over_seeds([run_ots(bare, ref, o) for o in streams]),
             **{b: _over_seeds([run_baseline(BASELINES[b](M), ref, o) for o in streams])
                for b in ("same_step", "ppm")}}
 
@@ -314,8 +306,8 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
             streams = [resense(long, ch, sens, np.random.default_rng(s))
                        for s in C.seeds(n_seeds)]
             out["looped"]["sensors"][cond] = row = {}
-            for key, search in (("ots", DEFAULT_SEARCH), ("ots_patient", patient(long.size))):
-                pred = ots(sens, long.size, search)
+            for key, without in (("ots", frozenset()), ("ots_no_filters", FILTERS)):
+                pred = ots(sens, long.size, without)
                 runs = [run_ots(pred, long, o) for o in streams]
                 row[key] = {**_over_seeds(runs), "late_by_seed": [r["top1_late"] for r in runs]}
 
@@ -447,7 +439,7 @@ def report(results: dict) -> str:
             o = v["ots"]
             lines.append(f"  {k:11s} P_d={v['p_d']:.2f} P_fa={v['p_fa']:.4f}: top-1 " + "  ".join(
                 f"{b} {v[b]['top1']['mean']:.3f}"
-                for b in ("ots", "ots_patient", "same_step", "ppm"))
+                for b in ("ots", "ots_no_filters", "same_step", "ppm"))
                 + f"   (ots 2nd half {o['top1_late']['mean']:.3f}, coverage "
                 f"{o['coverage']['mean']:.3f}, set {o['set_size']['mean']:.1f})")
         if "looped" in r:
@@ -463,7 +455,8 @@ def report(results: dict) -> str:
             f"no declaration; leading '{top}' at {d['posterior'][top]:.2f}") + (
             "" if d["claim_holds"] is None else
             f"; top-1 afterwards {d['top1_after_declaration']:.2f}, claim "
-            + ("holds" if d["claim_holds"] else "REFUTED")))
+            + ("holds" if d["claim_holds"] else "REFUTED")) + (
+            f"; the bank itself withdrew it at hop {d['refuted_at']}" if d["refuted_at"] else ""))
         if r["experts_left_out"]:
             lines.append(f"  left out    {', '.join(r['experts_left_out'])} "
                          "(need a power-of-two M)")
