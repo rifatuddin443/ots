@@ -14,7 +14,8 @@ zero-shot *universal predictor*; on a brand-new generator it keeps predicting th
 next channel where an identification-only bank collapses to the uniform floor (see
 `exp14`, and `fhew.predict.ChannelPredictor`).
 
-Everything here is software-only and simulation-only. The code is organised so
+Everything here is software-only, and simulation-only except `exp44`, which runs the
+predictor on recorded hops of a real DJI Mavic 3 Pro. The code is organised so
 that the gym core, the generator registry, the HMM likelihood, and the bank
 carry over unchanged into the full thesis (the journal adds experts, probing and
 allocation *on top of* this, without editing it).
@@ -184,6 +185,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
 | `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
+| `exp44_real_mavic3pro` | thesis §4.2 (new) | **Real hops**: the default predictor on the control link of a DJI Mavic 3 Pro (public RFUAV recordings, 1,973 hops): top-1 0.84 untrained; tied with PPM-C on clean data once both know which hops were out of band, ahead of it under added noise; next-25 ms overlap against re-implemented CNN predictors (needs `torch` for the networks) |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -951,6 +953,8 @@ fhew/
                      classical MHT deinterleaver, Ward and DBSCAN clustering — §3.2
   theory.py          computable bounds of the seven theoretical results (docs/theory.md)
   grounding.py       RFUAV-calibrated parameter ranges (data/rfuav_table4.csv)
+  realdata.py        real Mavic 3 Pro hop slots (data/rfuav_mavic3pro_hops.csv), added-noise
+                     detections and the time-frequency overlap score — exp44
   stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
   learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
                      replayed from the jam log, in the same bank — thesis headline
@@ -963,10 +967,11 @@ fhew/
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp43 + shared style/harness
-scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
+experiments/         exp1..exp44 + shared style/harness
+scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42-exp44, the torch
                      baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
+scripts/extract_rfuav_hops.py  raw RFUAV IQ -> data/rfuav_mavic3pro_hops.csv
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
                      control.py (the Control room session + CLI),
                      paper.py (the paper's saved results for the Proof / How pages)
@@ -981,6 +986,7 @@ tests/test_private_learners.py    16 tests for the DP hoppers, accounting, exact
 tests/test_pvm.py                 12 tests for Propose→Verify→Mix (1 torch test skips if absent)
 tests/test_extended_generators.py 35 tests for the 16 extended FH families (coding-theory, hard keyed, new schemes)
 tests/test_extended_experts.py   13 tests for the pary_bm / without_replacement / subband experts
+tests/test_realdata.py             7 tests for the real hop table, its noise model and exp44's scoring
 tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
 tests/test_rl.py                  22 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay, random-barrage floor)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh

@@ -16,6 +16,7 @@ data/*.json
 !data/.gitkeep
 # Vendored dataset provenance (RFUAV Table 4) is source, not generated output
 !data/rfuav_table4.source.json
+!data/rfuav_mavic3pro_hops.source.json
 
 # venv / tooling
 .venv/

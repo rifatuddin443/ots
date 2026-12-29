@@ -1,0 +1,26 @@
+{
+  "dataset": "RFUAV",
+  "citation": "R. Shi, X. Yu, S. Wang, Y. Zhang, L. Xu, P. Pan, C. Ma, \"RFUAV: A Benchmark Dataset for Unmanned Aerial Vehicle Detection and Identification\", arXiv:2503.09033",
+  "url": "https://arxiv.org/abs/2503.09033",
+  "data_url": "https://huggingface.co/datasets/kitofrank/RFUAV",
+  "file": "DJI MAVIC3 PRO.rar (5159757084 bytes)",
+  "license": "apache-2.0 (dataset card)",
+  "retrieved": "2026-12-29",
+  "generated_by": "python -m scripts.extract_rfuav_hops \"<unpacked>/DJI MAVIC3 PRO\"",
+  "captures": {
+    "pack1": "VTSBW=10/pack1_*.iq, 100 MS/s complex64, centre 5.8 GHz, 8.8 s; first 3.78 s used",
+    "pack2": "VTSBW=20/pack2_*.iq, 100 MS/s complex64, centre 5.8 GHz, 9.0 s; first 8.39 s used"
+  },
+  "columns": {
+    "slot": "hop slot index inside the continuous part; two slots per 10 ms, alternately 6 and 4 ms apart",
+    "t_ms": "nominal slot start (slot grid)",
+    "channel": "strongest channel, 3 MHz raster from 5751.5 MHz; empty = no hop inside the 100 MHz recorded",
+    "start_ms, dur_ms, fc_mhz": "measured burst start, duration and centre frequency relative to 5.8 GHz",
+    "e00..e31": "mean power of each channel during the slot, dB over its noise floor"
+  },
+  "notes": [
+    "Both recordings are cut where the burst timing starts to jump at random (lost samples): elapsed time across a jump is unknown.",
+    "Channel labels are measured from the signal; the dataset has no hop log.",
+    "The 12-slot (60 ms) cycle found here equals the pattern period RFUAV Table 4 reports for this model."
+  ]
+}

@@ -11,6 +11,23 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-29 — First test on real hops: DJI Mavic 3 Pro (`exp44`)
+
+**Data.** `scripts/extract_rfuav_hops.py` turns the raw IQ of RFUAV's DJI Mavic 3 Pro captures
+into `data/rfuav_mavic3pro_hops.csv` (2,436 continuous hop slots, 1,973 in-band hops, per-channel
+energies; provenance in the `.source.json`). `fhew/realdata.py` loads it, draws detections at
+lower SNR and scores time-frequency overlap.
+
+**Result.** The untuned default predictor gets 0.843 top-1 (0.858 when told which slots were
+empty; chance 0.03). PPM-C with the same information gets 0.867: a tie. OTS is ahead under added
+noise (0.58 against 0.35 with 72 % of hops detected). Errors sit in the first ~120 ms after the
+link changes its pattern, where PPM-C re-locks faster. Details and limits: methodology §5.24.
+
+**Not tested.** DroneRFa (its host is not reachable from the build environment). The recordings of
+Thiele et al. 2023 are not public as far as we found. The public DroneRF set also has a "Phantom" but its
+samples are real-valued (the band folds onto itself) and the segment inspected shows wideband
+bursts, not narrowband hops, so it was not used.
+
 ## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
 
 The exp28 certificate reported a meta-Nash denial of **0.074** with exploitability
