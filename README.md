@@ -187,6 +187,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
 | `exp44_tampere_recordings` | — (new) | **Recorded drones**: the predictor, conformal sets and bank on hop sequences extracted from IQ recordings (Tampere, Zenodo 4264467), against one-line and PPM baselines, a shuffled-order control and simulated sensor loss |
 | `exp45_recorded_like_hoppers` | — (new) | **Lock and claims**: finding and keeping hop rules of the recorded kinds (steps, reflected sweeps, step changes, tables, Bluetooth LE) with random parameters, from a clean to a contested sensor; false identifications and their withdrawal |
+| `exp46_tampere_literature` | — (new) | **Published hop predictors on the recorded drones**: TCN, TCN-GRU, CNN-LSTM, CNN + attention, phase-space Transformer and Bluetooth LE recovery, each network trained on the recording's first half, on simulated hoppers, or both, against OTS on the same hops |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -916,7 +917,7 @@ python -m scripts.extract_hops --overwrite
 python -m scripts.extract_hops --selftest         # no data needed: render, extract, compare
 ```
 
-The results of `exp44` and `exp45`, with graphs, are also in one Word file:
+The results of `exp44`, `exp45` and `exp46`, with graphs, are also in one Word file:
 [`docs/OTS_drone_results.docx`](docs/OTS_drone_results.docx).
 
 **What the drones do.** Eight of the ten hop, over twelve links, and every hop was recovered.
@@ -1025,6 +1026,57 @@ top-1 over the second half. "Before" is commit `702ae36` on the same episodes.
 
 ```bash
 python -m experiments.exp45_recorded_like_hoppers    # ~20 min on 4 cores
+```
+
+## Published hop predictors on the recorded drones (`exp46`)
+
+Six methods from recent papers, re-implemented from their abstracts in `experiments/rfuav_baselines.py`, on the twelve links
+of `exp44`. All are scored on the second half of each recording. "First half" is the papers' protocol, training on the start of the same
+recording; "simulated" is training on random hoppers of the `exp45` kinds; "both" is one after the other.
+
+| Mean top-1, 12 links | recorded: first half | recorded: simulated | recorded: both | contested: first half | contested: simulated | contested: both |
+|---|---|---|---|---|---|---|
+| **OTS** (no training) | | 0.88 | | | 0.82 | |
+| BLE recovery (no training) | | 0.69 | | | 0.07 | |
+| same step again (no training) | | 0.75 | | | 0.12 | |
+| PPM (no training) | | 0.57 | | | 0.03 | |
+| TCN | 0.55 | 0.74 | 0.86 | 0.36 | 0.40 | 0.51 |
+| TCN-GRU | 0.56 | 0.73 | 0.79 | 0.37 | 0.30 | 0.38 |
+| CNN-LSTM | 0.29 | 0.73 | 0.81 | 0.11 | 0.27 | 0.41 |
+| CNN + attention | 0.22 | 0.75 | 0.81 | 0.09 | 0.34 | 0.37 |
+| Transformer (phase space) | 0.08 | 0.40 | 0.25 | 0.04 | 0.05 | 0.07 |
+
+Methods without training have one value per condition, shown in the middle column.
+
+![exp46](docs/figures/exp46_tampere_literature.png)
+
+- **As recorded, the best published method nearly ties OTS**: 0.86 for the TCN trained on both sources, 0.88
+  for OTS, which needs neither training nor labels.
+- **Under contested loss OTS leads by 0.82 to 0.51**, and on 9 of the 12 links it beats every method.
+- **OTS is beaten** on the Mambo under contested loss (TCN trained on its own first half 0.82, a
+  follower that knows the Bluetooth standard 0.74, OTS 0.68), and on the two Yuneec links, where nobody does
+  well (as recorded PPM 0.36, OTS 0.29; contested TCN-GRU 0.20, OTS 0.09; chance 0.07).
+- **The papers' own protocol cannot work on recordings this short.** On six links a quarter to three quarters of the test hops
+  go to channels absent from the training half.
+
+On 40 new simulated hoppers per cell (`M` = 32 and 45, second half, networks trained on simulated hoppers):
+
+| Contested sensor | OTS | TCN | TCN-GRU | CNN-LSTM | CNN + attention | Transformer | PPM |
+|---|---|---|---|---|---|---|---|
+| constant step | **0.998** | 0.49 | 0.50 | 0.37 | 0.54 | 0.15 | 0.14 |
+| reflected sweep | **0.996** | 0.46 | 0.44 | 0.40 | 0.43 | 0.13 | 0.12 |
+| ... step changes half way | **0.93** | 0.40 | 0.34 | 0.33 | 0.34 | 0.08 | 0.06 |
+| random table, period 20 to 64 | **0.80** | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.10 |
+| Bluetooth LE | **0.94** | 0.31 | 0.37 | 0.25 | 0.41 | 0.14 | 0.19 |
+
+**Limits.** The networks follow the papers' abstracts, not their code or settings, and see a window of 32
+slots, shorter than most of the repeating tables. Each was trained once per channel count; a second run of the TCN moved
+its means by at most 0.02. Two runs of the attention CNN failed on simulated data and were restarted (`SIM_RESTART`). The
+Transformer is undertrained: three times the steps took it from 0.34 to 0.48 on simulated constant steps. OTS is told the
+true sensor rates of the simulated loss; the networks were trained at those rates. OTS's fixes came after looking at these links.
+
+```bash
+python -m experiments.exp46_tampere_literature --cache results/models/exp46   # ~55 min on 4 cores; the cache lets it resume
 ```
 
 ## Package layout

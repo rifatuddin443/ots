@@ -65,9 +65,10 @@ def reflect(x, M: int) -> np.ndarray:
     return np.where(x < M, x, 2 * M - 1 - x)
 
 
-def draw_hops(kind: str, slots: int, rng: np.random.Generator) -> tuple[int, np.ndarray]:
-    """``(M, hop sequence)`` of one emitter, all parameters random."""
-    M = int(rng.integers(20, 60))
+def draw_hops(kind: str, slots: int, rng: np.random.Generator,
+              M: int | None = None) -> tuple[int, np.ndarray]:
+    """``(M, hop sequence)`` of one emitter, all parameters random (or ``M`` as given)."""
+    M = int(rng.integers(20, 60)) if M is None else M
     t = np.arange(slots)
     if kind == "step":
         return M, (rng.integers(M) + rng.integers(1, M) * t) % M

@@ -62,6 +62,7 @@ from experiments import (
     exp43_propose_verify_mix,
     exp44_tampere_recordings,
     exp45_recorded_like_hoppers,
+    exp46_tampere_literature,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -114,6 +115,7 @@ EXPERIMENTS = {
     "exp43": exp43_propose_verify_mix,
     "exp44": exp44_tampere_recordings,
     "exp45": exp45_recorded_like_hoppers,
+    "exp46": exp46_tampere_literature,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -122,7 +124,7 @@ EXPERIMENTS = {
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44",
-                   "exp45"}
+                   "exp45", "exp46"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -324,6 +326,9 @@ def _headline(name: str, r: dict) -> dict:
             return {k: {a: round(c[a]["top1_late"]["mean"], 3)
                         for a in ("ots", "ots_no_filters", "same_step", "ppm")}
                     | {"false_claims": c["false_claims"]} for k, c in r["cells"].items()}
+        if name == "exp46":
+            return {c: {m: round(v["mean"], 3) for m, v in row.items()}
+                    for c, row in r["summary"].items()}
         if name == "exp41":
             A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
             return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)

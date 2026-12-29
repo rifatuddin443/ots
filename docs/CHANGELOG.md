@@ -11,6 +11,20 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-29 — Published hop predictors on the recorded drones (exp46)
+
+**New.** `experiments/exp46_tampere_literature.py` runs the six re-implemented methods of `experiments/rfuav_baselines.py` (copied
+unchanged from `claude/inspiring-feynman-bsrjoy`, commit `950843b`) on the twelve Tampere links and on simulated hoppers. It trains the networks in
+three ways and adds `BLEFollower`, a Bluetooth LE follower that knows the standard. `exp45.draw_hops` takes an optional `M`. 8 tests. The Word
+report has a new section 3 and an appendix with every method on every link.
+
+**Result.** Mean top-1 over the links, second half: as recorded OTS 0.88, best published 0.86; contested 0.82 against 0.51.
+OTS is beaten on the Mambo under contested loss and on both Yuneec links.
+
+**Note for `exp44_rfuav`.** Early stopping on the last 15 % of a short training half can keep a barely trained network: when the
+held-out score stays at zero, the first checkpoint wins. That lowered the TCN here by up to 0.2 on single links, and may do the same to the
+trained networks on the shorter RFUAV records.
+
 ## 2026-12-29 — Fixes for the weaknesses the recorded drones exposed (exp45)
 
 **Changed (`fhew/experts.py`, `fhew/tracker.py`, `fhew/config.py`), all on by default.**

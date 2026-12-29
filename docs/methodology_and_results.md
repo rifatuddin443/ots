@@ -1231,6 +1231,61 @@ tables above carry the new numbers. Two results are slightly worse: the conteste
 set in exp38 panel D grows from 9.7 to 10.0 channels (3.2 to 3.9 debiased), and in exp18 one of 30
 switches goes undetected at the contested sensor, where none had.
 
+### 5.26 Published hop predictors on the recorded links — `exp46_tampere_literature.png`
+
+![exp46_tampere_literature.png](figures/exp46_tampere_literature.png)
+
+*Top-1 over the second half of each recording; contested and light values average 10 noise draws.*
+
+**Methods.** `experiments/rfuav_baselines.py` holds a TCN (after Li et al., ISAES 2026), a TCN-GRU (Zhong et al., IEICE Trans.
+Fundamentals 2024), a CNN-LSTM (Basak et al., IEEE TCCN 2023), a CNN with attention over the recent hops (Li et al., CNIOT 2026), a
+Transformer over delay vectors (Cao et al., ICSPS 2025) and Bluetooth LE parameter recovery (Karoliny et al., ICC 2023). `BLEFollower`
+adds what a receiver that knows the Bluetooth standard would do: 37 data channels, increments 5 to 16, and the remapping rule.
+
+**Training.** A recording gives 23 to 99 labelled hops in its first half, so the networks are trained in three ways: on that half alone, on
+simulated hoppers of the `exp45` kinds at the link's `M`, and on both. Nothing is held out of the half for early stopping, as that would be
+3 to 15 hops; with it, the TCN kept a network from step 25 and scored 0.64 instead of 0.72 on the Inspire 2.
+
+| Mean top-1, 12 links | recorded: first half | recorded: simulated | recorded: both | contested: first half | contested: simulated | contested: both |
+|---|---|---|---|---|---|---|
+| **OTS** (no training) | | 0.88 | | | 0.82 | |
+| BLE recovery (no training) | | 0.69 | | | 0.07 | |
+| same step again (no training) | | 0.75 | | | 0.12 | |
+| PPM (no training) | | 0.57 | | | 0.03 | |
+| TCN | 0.55 | 0.74 | 0.86 | 0.36 | 0.40 | 0.51 |
+| TCN-GRU | 0.56 | 0.73 | 0.79 | 0.37 | 0.30 | 0.38 |
+| CNN-LSTM | 0.29 | 0.73 | 0.81 | 0.11 | 0.27 | 0.41 |
+| CNN + attention | 0.22 | 0.75 | 0.81 | 0.09 | 0.34 | 0.37 |
+| Transformer (phase space) | 0.08 | 0.40 | 0.25 | 0.04 | 0.05 | 0.07 |
+
+Methods without training have one value per condition, shown in the middle column.
+
+- **As recorded, the best published method nearly ties OTS**: 0.86 for the TCN trained on both sources, 0.88
+  for OTS, which needs neither training nor labels.
+- **Under contested loss OTS leads by 0.82 to 0.51**, and on 9 of the 12 links it beats every method.
+- **OTS is beaten** on the Mambo under contested loss (TCN trained on its own first half 0.82, a
+  follower that knows the Bluetooth standard 0.74, OTS 0.68), and on the two Yuneec links, where nobody does
+  well (as recorded PPM 0.36, OTS 0.29; contested TCN-GRU 0.20, OTS 0.09; chance 0.07).
+- **The papers' own protocol cannot work on recordings this short.** On six links a quarter to three quarters of the test hops
+  go to channels absent from the training half.
+
+**Simulated hoppers.** The same 40 episodes per cell for every method (`M` = 32 and 45, 240 slots, second half), networks trained on
+simulated hoppers:
+
+| Contested sensor | OTS | TCN | TCN-GRU | CNN-LSTM | CNN + attention | Transformer | PPM |
+|---|---|---|---|---|---|---|---|
+| constant step | **0.998** | 0.49 | 0.50 | 0.37 | 0.54 | 0.15 | 0.14 |
+| reflected sweep | **0.996** | 0.46 | 0.44 | 0.40 | 0.43 | 0.13 | 0.12 |
+| ... step changes half way | **0.93** | 0.40 | 0.34 | 0.33 | 0.34 | 0.08 | 0.06 |
+| random table, period 20 to 64 | **0.80** | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.10 |
+| Bluetooth LE | **0.94** | 0.31 | 0.37 | 0.25 | 0.41 | 0.14 | 0.19 |
+
+**Limits.** The networks follow the papers' abstracts, not their code or settings, and see a window of 32
+slots, shorter than most of the repeating tables. Each was trained once per channel count; a second run of the TCN moved
+its means by at most 0.02. Two runs of the attention CNN failed on simulated data and were restarted (`SIM_RESTART`). The
+Transformer is undertrained: three times the steps took it from 0.34 to 0.48 on simulated constant steps. OTS is told the
+true sensor rates of the simulated loss; the networks were trained at those rates. OTS's fixes came after looking at these links.
+
 ## 6. Discussion of observed behaviour
 
 **Prediction, not identification, is the deliverable.** Identification is fast and
