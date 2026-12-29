@@ -11,6 +11,26 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-29 — exp44: three more literature predictors (CNN-LSTM, TCN-GRU, Transformer)
+
+`experiments/rfuav_baselines.py` adds three re-implementations, again from the abstracts:
+a **CNN-LSTM** (after Basak et al., IEEE TCCN 2023) pretrained on 14 families of simulated
+hoppers and fine-tuned on each radio, the paper's transfer learning; a **TCN-GRU** (after
+Zhong et al., IEICE Trans. Fund. 2024) with a four-configuration search on held-out data
+in place of its Bayesian optimisation; and a **Transformer over phase-space delay vectors**
+(after Cao et al., 2025). Same protocol and hops as the first three. The literature
+figure becomes an annotated heatmap (eight methods); `tests/test_rfuav_baselines.py` now
+has 17 tests (phase-space embedding, pretraining source, causality and fitting a fixed
+table for every network).
+
+**Found.** TCN-GRU is the strongest trained model: 1.00 on FrSky and Futaba as captured,
+0.88 very noisy (OTS 0.98 and 0.90), and 0.98 on the T10J against OTS's 0.89. Every
+trained network still collapses on the DJI radios (best 0.40), CNN-LSTM's transfer
+included. The phase-space Transformer falls from 0.85 to 0.24 on FrSky and Futaba under
+heavy noise, and training three times longer did not change it.
+
+---
+
 ## 2026-12-29 — exp44: the literature's hop predictors on the RFUAV recordings
 
 No published hop predictor has been run on RFUAV (its own benchmark and every paper

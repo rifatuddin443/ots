@@ -1,8 +1,8 @@
 """Next-hop predictors from the frequency-hopping literature, for the RFUAV hop records.
 
 exp44's own baselines are training-free counters. The published hop predictors are not:
-they are trained on recordings of the emitter and then predict it. Three are
-re-implemented here, in the order they were asked for:
+they are trained on recordings of the emitter and then predict it. Six are
+re-implemented here:
 
 1. :class:`TCN` -- after Li et al., "UAV Frequency-Hopping Signal Prediction via
    Time-Frequency Feature Extraction and TCN" (ISAES 2026): hop time-frequency
@@ -19,12 +19,25 @@ re-implemented here, in the order they were asked for:
    ``u -> (u + h) mod N`` and remaps an unused channel onto the used ones; ``h`` and ``N``
    are recovered from consecutive observed channels and the event counter is advanced
    across missed slots. Training-free.
+4. :class:`CNNLSTM` -- after Basak et al., "Spectrum Prediction for Protocol-Aware RF
+   Jamming" (IEEE TCCN 2023): a CNN reads each time step of the spectrogram and an LSTM
+   runs over the steps; trained on synthetic drone hopping signals and carried to unseen
+   hop patterns by transfer learning. Here it is pretrained on hop sequences from the
+   generator library (:func:`pretrain_synthetic`) and fine-tuned on the radio.
+5. :class:`TCNGRU` -- after Zhong et al., "A Novel Frequency Hopping Prediction Model
+   Based on TCN-GRU" (IEICE Trans. Fundamentals 2024): dilated causal convolutions, then
+   a GRU, on the CFAR-detected hop sequence, with hyperparameters chosen by Bayesian
+   optimisation. Here a small search over four configurations, picked on the held-out
+   part of the training half, stands in for the Bayesian optimisation.
+6. :class:`PSRTransformer` -- after Cao et al., "High-Accuracy Transformer-Based Procedure
+   for Frequency Hopping Sequence Prediction" (2025): phase-space reconstruction of the
+   hop sequence (delay vectors of the last ``m`` hop values), then a Transformer.
 
 The full texts are behind publisher paywalls, so these follow each paper's abstract
 (inputs and architecture), not its code or hyperparameters. The papers predict a
 time-frequency occupancy picture or a frequency; to be scored like everything else in
-exp44, every model here outputs a distribution over the channel raster and the two
-networks are trained with cross-entropy on the next channel.
+exp44, every model here outputs a distribution over the channel raster and every
+network is trained with cross-entropy on the next channel.
 
 Protocol (the literature's: train on the emitter, then predict it). Each recording is
 split in time: the networks train on the first half -- the detection maps of all three
@@ -41,7 +54,8 @@ from dataclasses import dataclass
 import numpy as np
 
 from fhew import nn
-from fhew.neural import _AttnBlock
+from fhew.generators import make_generator
+from fhew.neural import _AttnBlock, sense_masks
 
 NONE = -1
 
@@ -155,7 +169,143 @@ class CNNAttention(nn.Module):
         return self.out(nn.relu(self.fc1(nn.concat([z, h[:, -1, :]], axis=-1))))
 
 
-MODELS = {"tcn": TCN, "cnn_attention": CNNAttention}
+class LSTMCell(nn.Module):
+    def __init__(self, n_in: int, n_hid: int, rng: np.random.Generator):
+        self.H = n_hid
+        self.lin = nn.Linear(n_in + n_hid, 4 * n_hid, rng)
+        self.lin.b.data[n_hid:2 * n_hid] = 1.0                      # forget-gate bias
+
+    def __call__(self, x: nn.Tensor) -> nn.Tensor:
+        """Run over ``(B, T, n_in)``; return the last hidden state ``(B, H)``."""
+        B, T, _ = x.shape
+        H = self.H
+        h = nn.Tensor(np.zeros((B, H), dtype=nn.DTYPE))
+        c = nn.Tensor(np.zeros((B, H), dtype=nn.DTYPE))
+        for t in range(T):
+            z = self.lin(nn.concat([x[:, t, :], h], axis=-1))
+            i, f = nn.sigmoid(z[:, :H]), nn.sigmoid(z[:, H:2 * H])
+            g, o = nn.tanh(z[:, 2 * H:3 * H]), nn.sigmoid(z[:, 3 * H:])
+            c = f * c + i * g
+            h = o * nn.tanh(c)
+        return h
+
+
+class GRUCell(nn.Module):
+    def __init__(self, n_in: int, n_hid: int, rng: np.random.Generator):
+        self.H = n_hid
+        self.gates = nn.Linear(n_in + n_hid, 2 * n_hid, rng)
+        self.cand_x = nn.Linear(n_in, n_hid, rng)
+        self.cand_h = nn.Linear(n_hid, n_hid, rng, bias=False)
+
+    def __call__(self, x: nn.Tensor) -> nn.Tensor:
+        """Run over ``(B, T, n_in)``; return the last hidden state ``(B, H)``."""
+        B, T, _ = x.shape
+        H = self.H
+        h = nn.Tensor(np.zeros((B, H), dtype=nn.DTYPE))
+        for t in range(T):
+            xt = x[:, t, :]
+            zr = nn.sigmoid(self.gates(nn.concat([xt, h], axis=-1)))
+            z, r = zr[:, :H], zr[:, H:]
+            n = nn.tanh(self.cand_x(xt) + r * self.cand_h(h))
+            h = h + z * (n - h)
+        return h
+
+
+class CNNLSTM(nn.Module):
+    """A CNN over each slot's channel axis, then an LSTM over the slots."""
+
+    name = "cnn_lstm"
+
+    def __init__(self, M: int, rng: np.random.Generator, *, ch: int = 8, d: int = 32,
+                 hidden: int = 48):
+        self.M = M
+        self.conv = nn.Linear(3, ch, rng)
+        self.proj = nn.Linear(M * ch, d, rng)
+        self.lstm = LSTMCell(d, hidden, rng)
+        self.head = nn.Linear(hidden, M, rng)
+
+    def __call__(self, win: np.ndarray, prior: np.ndarray) -> nn.Tensor:
+        B, T = win.shape[:2]
+        m = np.pad(win[:, :, : self.M], ((0, 0), (0, 0), (1, 1)))          # freq padding
+        cols = np.stack([m[:, :, j:j + self.M] for j in range(3)], axis=-1)  # (B,T,M,3)
+        x = nn.relu(self.conv(nn.Tensor(cols.astype(nn.DTYPE))))
+        x = nn.relu(self.proj(x.reshape(B, T, -1)))
+        return self.head(self.lstm(x))
+
+
+class TCNGRU(nn.Module):
+    """Causal dilated convolutions, then a GRU over their output."""
+
+    name = "tcn_gru"
+
+    def __init__(self, M: int, rng: np.random.Generator, *, width: int = 32,
+                 hidden: int = 48, dilations=(1, 2, 4), k: int = 3):
+        self.k, self.dil = k, tuple(dilations)
+        self.inp = nn.Linear(M + 1, width, rng)
+        self.convs = [nn.Linear(k * width, width, rng) for _ in self.dil]
+        self.gru = GRUCell(width, hidden, rng)
+        self.head = nn.Linear(hidden, M, rng)
+
+    def __call__(self, win: np.ndarray, prior: np.ndarray) -> nn.Tensor:
+        h = self.inp(nn.Tensor(win))
+        for lin, d in zip(self.convs, self.dil):
+            h = h + nn.relu(causal_conv(h, lin, self.k, d))
+        return self.head(self.gru(h))
+
+
+def delay_vectors(win: np.ndarray, M: int, m: int, tau: int) -> np.ndarray:
+    """Phase-space reconstruction of the hop sequence in each window.
+
+    Slot ``t`` becomes ``[x_t, x_{t-tau}, .., x_{t-(m-1)tau}]`` with ``x`` the clean
+    channel scaled to [0, 1], each paired with a "seen" flag (0 where the slot had no
+    single detection, or lies before the window). Shape ``(B, T, 2m)``.
+    """
+    masks = win[:, :, :M]
+    one = masks.sum(-1) == 1
+    x = np.where(one, masks.argmax(-1) / max(1, M - 1), 0.0)
+    B, T = x.shape
+    out = np.zeros((B, T, 2 * m), dtype=nn.DTYPE)
+    for j in range(m):
+        lag = j * tau
+        out[:, lag:, 2 * j] = x[:, : T - lag]
+        out[:, lag:, 2 * j + 1] = one[:, : T - lag]
+    return out
+
+
+class PSRTransformer(nn.Module):
+    """A causal Transformer over delay vectors of the hop sequence."""
+
+    name = "transformer"
+
+    def __init__(self, M: int, rng: np.random.Generator, *, m: int = 4, tau: int = 1,
+                 d: int = 32, layers: int = 2, heads: int = 4, W: int = 32):
+        self.M, self.m, self.tau = M, m, tau
+        self.embed = nn.Linear(2 * m, d, rng)
+        self.pos = nn.param((W, d), rng, scale=0.1)
+        self.blocks = [_AttnBlock(d, heads, 2 * d, rng) for _ in range(layers)]
+        self.lnf_g, self.lnf_b = nn.param((d,), rng, value=1.0), nn.param((d,), rng, zero=True)
+        self.head = nn.Linear(d, M, rng)
+
+    def __call__(self, win: np.ndarray, prior: np.ndarray) -> nn.Tensor:
+        T = win.shape[1]
+        h = self.embed(nn.Tensor(delay_vectors(win, self.M, self.m, self.tau))) + self.pos[:T]
+        causal = np.triu(np.full((T, T), -1e9, dtype=nn.DTYPE), k=1)
+        for blk in self.blocks:
+            h = blk(h, causal)
+        return self.head(nn.layer_norm(h[:, -1, :], self.lnf_g, self.lnf_b))
+
+
+MODELS = {"tcn": TCN, "cnn_attention": CNNAttention, "cnn_lstm": CNNLSTM,
+          "tcn_gru": TCNGRU, "transformer": PSRTransformer}
+
+#: TCN-GRU's hyperparameter search (stands in for the paper's Bayesian optimisation)
+TCN_GRU_SEARCH = ({"width": 16, "hidden": 32, "lr": 3e-3}, {"width": 32, "hidden": 48, "lr": 3e-3},
+                  {"width": 32, "hidden": 48, "lr": 1e-3}, {"width": 48, "hidden": 64, "lr": 1e-3})
+
+#: generator families that make CNN-LSTM's synthetic pretraining set (any channel count)
+SYNTH_FAMILIES = ("arithmetic", "polynomial", "linear_rec", "lookup_table", "markov",
+                  "lcg_full", "weak_seed", "logistic", "tent", "hybrid_sum",
+                  "permutation_frame", "welch_costas", "random_dwell", "noisy_rule")
 
 
 # ----------------------------------------------------------------- training
@@ -199,10 +349,13 @@ def predict(model, win, pri, batch: int = 256) -> np.ndarray:
 
 
 def train(name: str, split: Split, *, seed: int = 0, W: int = 32, K: int = 16,
-          steps: int = 400, batch: int = 64, lr: float = 3e-3, every: int = 25) -> tuple:
-    """Fit one model; keep the weights with the best held-out accuracy."""
+          steps: int = 400, batch: int = 64, lr: float = 3e-3, every: int = 25,
+          init: dict | None = None, model_kw: dict | None = None) -> tuple:
+    """Fit one model (from ``init`` weights if given); keep the best held-out weights."""
     rng = np.random.default_rng(seed)
-    model = MODELS[name](split.M, rng)
+    model = MODELS[name](split.M, rng, **(model_kw or {}))
+    if init is not None:
+        model.load_state_dict(init)
     opt = nn.Adam(model.parameters(), lr=lr, weight_decay=1e-4)
     win, pri, y = _inputs(split.train, W, K)
     vwin, vpri, vy = _inputs(split.val, W, K)
@@ -233,13 +386,81 @@ def scores(p: np.ndarray, targets: np.ndarray, prev: np.ndarray) -> dict:
             "n": int(len(targets))}
 
 
+def pretrain_synthetic(name: str, M: int, *, seed: int = 0, W: int = 32, steps: int = 300,
+                       batch: int = 64, lr: float = 3e-3, length: int = 96,
+                       n_per_family: int = 8, p_d=(0.5, 1.0), p_fa=(0.0, 0.02)) -> tuple:
+    """Train on simulated hoppers at ``M`` channels, sensed at random (P_d, P_fa).
+
+    The source domain of the transfer: library families that run at any channel count,
+    none of them fitted to a radio. Returns the weights and the families used.
+    """
+    rng = np.random.default_rng(10_000 + seed)
+    seqs, fams = [], []
+    for fam in SYNTH_FAMILIES:
+        try:
+            got = [make_generator(fam, M, rng=rng).sequence(length) for _ in range(n_per_family)]
+        except Exception:                       # family needs another channel count
+            continue
+        if all(g.min() >= 0 and g.max() < M for g in got):
+            seqs += got
+            fams.append(fam)
+    seqs = np.asarray(seqs)
+    model = MODELS[name](M, rng)
+    opt = nn.Adam(model.parameters(), lr=lr, weight_decay=1e-4)
+    for _ in range(steps):
+        i = rng.integers(0, len(seqs), size=batch)
+        o = rng.integers(0, length - W, size=batch)
+        true = np.stack([seqs[a, b:b + W + 1] for a, b in zip(i, o)])
+        masks = sense_masks(true[:, :W], M, rng.uniform(*p_d, size=batch),
+                            rng.uniform(*p_fa, size=batch), rng).astype(nn.DTYPE)
+        win = np.concatenate([masks, (masks.sum(-1, keepdims=True) == 0)], axis=-1)
+        opt.zero_grad()
+        nn.cross_entropy(model(win.astype(nn.DTYPE), None), true[:, W]).backward()
+        opt.step()
+    return model.state_dict(), fams
+
+
+def fit(name: str, split: Split, *, seed: int = 0, **kw) -> tuple:
+    """One trained model the way its paper trains it."""
+    pretrain_steps = kw.pop("pretrain_steps", 300)
+    if name == "cnn_lstm":                      # transfer: synthetic source, then the radio
+        init, fams = pretrain_synthetic(name, split.M, seed=seed, steps=pretrain_steps)
+        model, meta = train(name, split, seed=seed, init=init, lr=1e-3, **kw)
+        meta["pretrain_families"] = fams
+        return model, meta
+    if name == "tcn_gru":                       # hyperparameter search on the held-out part
+        cfg = kw.pop("config", None)
+        if cfg is None:
+            tried = []
+            for c in TCN_GRU_SEARCH:
+                c = dict(c)
+                lr = c.pop("lr")
+                model, meta = train(name, split, seed=seed, lr=lr, model_kw=c, **kw)
+                tried.append((meta["val_acc"], model, meta, {**c, "lr": lr}))
+            acc, model, meta, cfg = max(tried, key=lambda x: x[0])
+            meta["config"] = cfg
+            return model, meta
+        c = dict(cfg)
+        lr = c.pop("lr")
+        model, meta = train(name, split, seed=seed, lr=lr, model_kw=c, **kw)
+        meta["config"] = cfg
+        return model, meta
+    return train(name, split, seed=seed, **kw)
+
+
 def evaluate_trained(name: str, split: Split, true: np.ndarray, *, seeds=(0, 1, 2),
                      **kw) -> dict:
-    """Train ``len(seeds)`` models and score their mean on every sensor's test half."""
+    """Train ``len(seeds)`` models and score their mean on every sensor's test half.
+
+    TCN-GRU searches its configuration with the first seed and reuses it for the rest.
+    """
     out, info = {}, []
     probs = {s: [] for s in split.test}
+    cfg = None
     for seed in seeds:
-        model, meta = train(name, split, seed=seed, **kw)
+        extra = {"config": cfg} if name == "tcn_gru" and cfg is not None else {}
+        model, meta = fit(name, split, seed=seed, **kw, **extra)
+        cfg = meta.get("config", cfg)
         info.append({k: v for k, v in meta.items() if k != "curve"})
         for s, part in split.test.items():
             win, pri, _ = _inputs([part], kw.get("W", 32), kw.get("K", 16))

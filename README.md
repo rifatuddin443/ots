@@ -184,7 +184,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
 | `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
-| `exp44_rfuav` | thesis §12 (new) | **Real radios (RFUAV)**: OTS on over-the-air IQ of 16 drone controllers: hop tracks recovered from the raw samples, real detections at three SNRs, next-hop top-1 vs five baselines, algebraic claims checked against each radio's own rule, switch tracking against the reference's table changes, conformal coverage, and the literature's trained predictors (TCN, CNN + attention, BLE parameter recovery) trained on each recording's first half |
+| `exp44_rfuav` | thesis §12 (new) | **Real radios (RFUAV)**: OTS on over-the-air IQ of 16 drone controllers: hop tracks recovered from the raw samples, real detections at three SNRs, next-hop top-1 vs five baselines, algebraic claims checked against each radio's own rule, switch tracking against the reference's table changes, conformal coverage, and six predictors from the literature (TCN, TCN-GRU, CNN-LSTM with transfer learning, CNN + attention, phase-space Transformer, BLE parameter recovery) trained on each recording's first half |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -963,47 +963,53 @@ channel.
 - Sensor rates estimated from the detection counts against the detector's design point
   change top-1 by at most 0.035.
 
-**Against the literature's trained predictors** (`docs/figures/exp44_rfuav_literature.png`,
-`experiments/rfuav_baselines.py`). No published hop predictor has been run on RFUAV; the
-three asked for are re-implemented from their abstracts (the full texts are paywalled) and
-scored on next-hop top-1 over the channel raster:
+**Against the literature's predictors** (`docs/figures/exp44_rfuav_literature.png`,
+`experiments/rfuav_baselines.py`). No published hop predictor has been run on RFUAV. Six
+are re-implemented from their abstracts (the full texts are paywalled), all on the numpy
+autograd, all scored on next-hop top-1 over the channel raster:
 
-- **TCN** (after Li et al., ISAES 2026): causal dilated convolutions over the per-slot hop
-  coordinates (detection maps on the raster), about 13-16k parameters.
-- **CNN + temporal attention + hop prior** (after Li et al., CNIOT 2026): a 2-D CNN over
-  the last 32 slots' detection map, with the last 16 hop indices through multi-head
-  self-attention, concatenated before the dense head; 22-117k parameters.
-- **Bluetooth LE parameter recovery** (after Karoliny et al., ICC 2023): channel
-  selection #1, `u -> (u + h) mod N`, with `h` and `N` recovered by listening and the
-  event counter advanced across missed slots. Training-free. None of the 16 radios is a
-  Bluetooth LE link, so this tests whether that rule fits them.
+| Method | After | Input here | Trained |
+| --- | --- | --- | --- |
+| TCN | Li et al., ISAES 2026 | detection map per slot | on the radio |
+| TCN-GRU | Zhong et al., IEICE Trans. Fund. 2024 | detection map per slot | on the radio; 4 configurations searched on held-out data in place of the paper's Bayesian optimisation |
+| CNN-LSTM | Basak et al., IEEE TCCN 2023 | detection map per slot | pretrained on simulated hoppers (14 library families), then fine-tuned on the radio (the paper's transfer learning) |
+| CNN + attention | Li et al., CNIOT 2026 | 32-slot detection map + last 16 hop indices | on the radio |
+| Transformer | Cao et al., 2025 | phase-space delay vectors of the hop values (m = 4, tau = 1) | on the radio |
+| BLE recovery | Karoliny et al., ICC 2023 | clean hops | no training: recovers `h`, `N` of `u -> (u + h) mod N` by listening |
 
 The papers' protocol is train-then-predict on the same emitter, so each recording is
-split in time. The two networks train on the first half (inputs: the detection maps of
-all three sensor conditions; labels: the reference channels; three seeds, early stopping
-on the last 15% of the half) and predict the second half. OTS and the training-free
-methods run online over the whole stream without labels. All are scored on the same
-second-half hops. Mean top-1:
+split in time. The networks train on the first half (inputs: the detection maps of all
+three sensor conditions; labels: the reference channels; three seeds, early stopping on
+the last 15% of the half) and predict the second half. OTS, BLE recovery and repeat run
+online over the whole stream without labels. All are scored on the same second-half
+hops. Mean top-1:
 
-| Radios | Condition | OTS | TCN | CNN + attention | BLE recovery | repeat |
-| --- | --- | --- | --- | --- | --- | --- |
-| FrSky + Futaba (7) | as captured | 0.98 | 0.99 | 0.89 | 0.45 | 0.94 |
-| | very noisy | 0.90 | 0.88 | 0.55 | 0.36 | 0.63 |
-| FlySky, DJI, Devo (9) | as captured | 0.95 | 0.57 | 0.59 | 0.21 | 0.95 |
-| | very noisy | 0.85 | 0.57 | 0.52 | 0.18 | 0.81 |
+| Radios | Condition | OTS | TCN | TCN-GRU | CNN-LSTM | CNN + attn | Transformer | BLE | repeat |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| FrSky + Futaba (7) | as captured | 0.98 | 0.99 | **1.00** | 0.96 | 0.89 | 0.85 | 0.45 | 0.94 |
+| | very noisy | **0.90** | 0.88 | 0.88 | 0.73 | 0.55 | 0.24 | 0.36 | 0.63 |
+| FlySky, DJI, Devo (9) | as captured | **0.95** | 0.57 | 0.62 | 0.58 | 0.59 | 0.61 | 0.21 | **0.95** |
+| | very noisy | **0.85** | 0.57 | 0.60 | 0.54 | 0.52 | 0.53 | 0.18 | 0.81 |
 
-- On the algebraic hoppers the **TCN matches OTS** (0.99 vs 0.98 as captured, 0.88 vs
-  0.90 very noisy) and beats it on the Futaba T10J (0.97 vs 0.89), whose 31-hop cycle it
-  learns whole, inserted fixed point included. It needs half the recording, labelled;
-  OTS needs neither.
-- The **trained networks collapse on the DJI radios** (TCN 0.01-0.74 as captured): their
-  hop table changes after the training half (the Mini 3 uses a channel in its second
-  half that never occurs in its first), and a network trained on the old table keeps
-  predicting it. OTS and repeat follow the change online. On the fixed tables (FlySky,
-  Devo) every trained or repeating method is at 0.94-1.00 as captured.
+- **TCN-GRU is the strongest trained model.** On the algebraic hoppers it reaches 1.00 as
+  captured and ties the TCN under heavy noise (0.88 against OTS's 0.90). Both beat OTS on
+  the Futaba T10J (0.98 and 0.97 against 0.89), whose 31-hop cycle they learn whole,
+  inserted fixed point included. They need half the recording labelled; OTS needs
+  neither.
+- **Every trained network collapses on the DJI radios** (0.01-0.74 as captured; best the
+  TCN-GRU's 0.40 on the Mavic 3 Pro): the hop table changes after the training half (the
+  Mini 3 uses a channel in its second half that never occurs in its first), and a
+  network trained on the old table keeps predicting it. CNN-LSTM's pretraining on
+  simulated hoppers does not rescue it. OTS and repeat follow the change online.
+- **The phase-space Transformer breaks under noise** (0.85 on the algebraic hoppers as
+  captured, 0.24 very noisy; FrSky 0.05-0.17). Its input is built from clean hop values,
+  and missed and false detections corrupt the delay vectors. Training three times longer
+  did not change this (FrSky X9D held-out accuracy 0.37-0.41).
 - **BLE recovery** fits only FrSky (1.00 as captured, 0.69-0.87 very noisy), whose hop rule
   is exactly channel selection #1 with `h = 4, 31, 45` mod 47. On the Devo it learns
   `h = 0` (0.75, the share of repeated hops); elsewhere it stays at or near chance.
+- On the fixed tables (FlySky, Devo) every trained or repeating method is at 0.94-1.00
+  as captured.
 - In this protocol OTS has seen the first half before it is scored, which is why its
   numbers are higher than in the 120-slot engagements above.
 
@@ -1016,7 +1022,7 @@ predictions each). The LFSR, weak-seed and chaos experts never met a real target
 radio here hops that way, as far as its channel sequence shows.
 
 ```bash
-python -m experiments.exp44_rfuav               # ~15 min on 4 cores, from data/rfuav_hops/
+python -m experiments.exp44_rfuav               # ~30 min on 4 cores, from data/rfuav_hops/
 python -m experiments.exp44_rfuav --plot-only   # re-draw from results/exp44_rfuav.json
 # a new record from IQ: the first 800 MB of a pack, unpacked (RAR5, e.g. bsdtar -xf)
 curl -L -r 0-799999999 -o pack.rar "https://huggingface.co/datasets/kitofrank/RFUAV/resolve/main/FRSKY%20X20R.rar"
@@ -1126,7 +1132,7 @@ tests/test_theory.py              20 numerical checks of the theoretical results
 tests/test_grounding.py            4 tests for the RFUAV grounding
 tests/test_iq.py                  15 tests for the IQ front end on synthetic recordings
 tests/test_exp44_rfuav.py          6 tests for the RFUAV hop records and exp44's pieces
-tests/test_rfuav_baselines.py      9 tests for the TCN / CNN + attention / BLE-recovery baselines
+tests/test_rfuav_baselines.py     17 tests for the six literature baselines (TCN, TCN-GRU, CNN-LSTM, CNN + attention, Transformer, BLE recovery)
 tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
 tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
 tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)

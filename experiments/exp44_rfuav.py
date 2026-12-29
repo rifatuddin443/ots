@@ -32,10 +32,11 @@ panel runs :class:`~fhew.tracker.SwitchTracker` on the captured stream and compa
 alarms with :func:`pattern_breaks`, the slots where the reference's repeating table stops
 holding.
 
-The literature panel (:func:`literature_panel`) adds the trained hop predictors of the
-FH-prediction papers -- a TCN, a CNN with temporal attention and a hop-index prior, and
-Bluetooth LE parameter recovery (:mod:`experiments.rfuav_baselines`) -- under those
-papers' protocol: train on the first half of a recording, predict the second half.
+The literature panel (:func:`literature_panel`) adds the hop predictors of the
+FH-prediction papers (:mod:`experiments.rfuav_baselines`: TCN, TCN-GRU, CNN-LSTM with
+transfer learning, CNN with temporal attention and a hop-index prior, a phase-space
+Transformer, and Bluetooth LE parameter recovery) under those papers' protocol: train
+on the first half of a recording, predict the second half.
 
 Usage::
 
@@ -422,7 +423,8 @@ def switch_panel(rec: dict, sensor: str = "captured", *, max_slots: int = 400,
 
 
 #: methods of the literature panel, in plotting order
-LIT_METHODS = ("ots", "cnn_attention", "repeat", "ble_recovery", "tcn", "ppm")
+LIT_METHODS = ("ots", "tcn", "tcn_gru", "cnn_lstm", "cnn_attention", "transformer",
+               "ble_recovery", "repeat", "ppm")
 
 
 def _online(step, predict, obs, true, start: int) -> dict:
@@ -616,40 +618,50 @@ def plot(results: dict, path: str | Path) -> Path:
     return out
 
 
+LIT_LABELS = {"ots": "OTS\n(no training)", "tcn": "TCN", "tcn_gru": "TCN-GRU",
+              "cnn_lstm": "CNN-LSTM\n(transfer)", "cnn_attention": "CNN +\nattention",
+              "transformer": "Transformer\n(phase space)", "ble_recovery": "BLE\nrecovery",
+              "repeat": "repeat\nbest lag"}
+
+
 def plot_literature(results: dict, path: str | Path) -> Path:
-    """OTS against the literature's predictors on every radio's second half."""
+    """OTS against the literature's predictors on every radio's second half (heatmap)."""
     import matplotlib.pyplot as plt
 
     models = {k: v for k, v in results["models"].items() if "literature" in v}
-    names = list(models)[::-1]
+    names = list(models)
+    cols = [m for m in LIT_LABELS]
     sensors = results["sensors"]
     titles = {"captured": "as captured", "noisy": "noisy", "very_noisy": "very noisy"}
-    marks = (("ots", "OTS (no training)", "o", style.PALETTE["blue"]),
-             ("cnn_attention", "CNN + attention + hop prior (trained)", "v",
-              style.PALETTE["purple"]),
-             ("repeat", "repeat best lag", "s", style.PALETTE["orange"]),
-             ("ble_recovery", "BLE parameter recovery", "^", style.PALETTE["green"]),
-             ("tcn", "TCN (trained)", "D", style.PALETTE["vermillion"]))
-    fig, axes = plt.subplots(1, len(sensors), figsize=(13, 7.4), sharey=True)
+    affine = [n for n in names if n.startswith(("FRSKY", "FUTABA"))]
+    table = [n for n in names if n not in affine]
+    rows = names + ["mean: FrSky + Futaba", "mean: FlySky, DJI, Devo"]
+    fig, axes = plt.subplots(1, len(sensors), figsize=(18, 8.6), sharey=True)
     for ax, s in zip(axes, sensors):
-        for i, n in enumerate(names):
-            v = models[n]["literature"]["sensors"][s]
-            ax.plot([1.0 / models[n]["meta"]["M"]] * 2, [i - 0.3, i + 0.3],
-                    color=style.PALETTE["grey"], lw=1)
-            for key, lab, mk, col in marks:
-                ax.plot(v[key]["top1"], i, mk, color=col, ms=7, mec="white", mew=0.8,
-                        label=lab if i == 0 else None, zorder=3)
-        ax.set_xlim(0, 1.02)
-        ax.set_ylim(-0.6, len(names) - 0.4)
-        ax.set_yticks(range(len(names)), names)
-        ax.set_title(titles.get(s, s), fontsize=11)
-        ax.set_xlabel("next-hop top-1, second half")
-        ax.grid(axis="y", alpha=0)
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3,
-               bbox_to_anchor=(0.55, 0.985), fontsize=9.5, handlelength=1)
-    fig.suptitle("Trained on the first half of each recording, scored on the second "
-                 "(grey tick: chance 1/M)", x=0.55, y=0.9, fontsize=10.5)
-    fig.subplots_adjust(top=0.82, wspace=0.08)
+        val = {n: [models[n]["literature"]["sensors"][s][m]["top1"] for m in cols]
+               for n in names}
+        grid = np.array([val[n] for n in names]
+                        + [np.mean([val[n] for n in affine], axis=0),
+                           np.mean([val[n] for n in table], axis=0)])
+        ax.imshow(grid, cmap="Blues", vmin=0, vmax=1, aspect="auto")
+        for i in range(grid.shape[0]):
+            for j in range(grid.shape[1]):
+                ax.text(j, i, f"{grid[i, j]:.2f}", ha="center", va="center", fontsize=7.5,
+                        color="white" if grid[i, j] > 0.6 else "0.15",
+                        fontweight="bold" if i >= len(names) else "normal")
+        ax.axhline(len(names) - 0.5, color="white", lw=4)
+        ax.set_xticks(range(len(cols)), [LIT_LABELS[m] for m in cols], fontsize=8)
+        ax.xaxis.tick_top()
+        ax.set_yticks(range(len(rows)), rows)
+        ax.set_title(titles.get(s, s), fontsize=11, pad=34)
+        ax.grid(False)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.tick_params(length=0)
+    fig.suptitle("Next-hop top-1 on the second half of each recording. Trained networks "
+                 "learn from the first half (labelled); OTS, BLE recovery and repeat run "
+                 "online without labels", x=0.5, y=0.995, fontsize=11)
+    fig.subplots_adjust(top=0.86, wspace=0.04, left=0.1, right=0.99, bottom=0.02)
     return style.save(fig, path)
 
 

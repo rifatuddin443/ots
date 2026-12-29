@@ -62,8 +62,23 @@ def test_networks_learn_a_fixed_hop_table(name):
     table = np.array([3, 1, 4, 0, 6, 2, 7, 5])
     true = np.tile(table, 30)
     sp = B.make_split({"captured": _masks(true, M)}, true)
-    out = B.evaluate_trained(name, sp, true, seeds=(0,), steps=150)
+    out = B.evaluate_trained(name, sp, true, seeds=(0,), steps=150, pretrain_steps=60)
     assert out["sensors"]["captured"]["top1"] > 0.95
+
+
+def test_delay_vectors_are_the_phase_space_embedding():
+    M, seq = 5, np.array([1, 4, -1, 2, 0, 3])
+    win = B.windows(_masks(seq, M), np.array([5]), 6)
+    v = B.delay_vectors(win, M, m=3, tau=1)[0]                  # (T, 2m)
+    np.testing.assert_allclose(v[5], [3 / 4, 1, 0 / 4, 1, 2 / 4, 1])
+    np.testing.assert_allclose(v[3, 2:4], [0, 0])               # slot 2 was empty
+    np.testing.assert_allclose(v[0, 2:], 0)                     # nothing before slot 0
+
+
+def test_cnn_lstm_pretraining_uses_only_simulated_hoppers():
+    state, fams = B.pretrain_synthetic("cnn_lstm", 7, steps=5)
+    assert set(fams) <= set(B.SYNTH_FAMILIES) and len(fams) >= 8
+    assert set(state) == set(B.CNNLSTM(7, np.random.default_rng(0)).state_dict())
 
 
 def test_ble_recovery_finds_the_increment_across_missed_hops():
