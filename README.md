@@ -176,6 +176,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp25_runtime` | paper §V-F | Per-slot compute time of the bank, predictor, conformal set and switch tracker (per-expert breakdown, `M` = 16 and 64) |
 | `exp26_evasion` | thesis §13 (new) | **Closed-loop jammer evasion**: fraction of hops denied, emitter oblivious vs reactive, per family and sensor; the evasion dividend and the game curve (denial & `kappa` vs aggressiveness) |
 | `exp27_deception` | thesis §13 (new) | **Counter-reconnaissance deception**: induced false-ID vs decoy persistence (`H_0` vs no-`H_0`), and tones/denial vs number of coherent decoys in the closed loop |
+| `exp28_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp28_ble_insectt --data <InSecTT zip>` |
 
 ### Headline findings (30 seeds, `M=16`, `T=100`)
 
