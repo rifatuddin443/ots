@@ -32,6 +32,11 @@ panel runs :class:`~fhew.tracker.SwitchTracker` on the captured stream and compa
 alarms with :func:`pattern_breaks`, the slots where the reference's repeating table stops
 holding.
 
+The literature panel (:func:`literature_panel`) adds the trained hop predictors of the
+FH-prediction papers -- a TCN, a CNN with temporal attention and a hop-index prior, and
+Bluetooth LE parameter recovery (:mod:`experiments.rfuav_baselines`) -- under those
+papers' protocol: train on the first half of a recording, predict the second half.
+
 Usage::
 
     python -m experiments.exp44_rfuav --extract DIR --model "FLYSKY FS I6X"  # unpacked RAR
@@ -50,6 +55,7 @@ from pathlib import Path
 
 import numpy as np
 
+from experiments import rfuav_baselines as LB
 from experiments import style
 from experiments.exp23_prediction_baselines import PPM, Markov1
 from fhew import iq as Q
@@ -415,31 +421,91 @@ def switch_panel(rec: dict, sensor: str = "captured", *, max_slots: int = 400,
             "top1": float(np.mean(hits))}
 
 
+#: methods of the literature panel, in plotting order
+LIT_METHODS = ("ots", "cnn_attention", "repeat", "ble_recovery", "tcn", "ppm")
+
+
+def _online(step, predict, obs, true, start: int) -> dict:
+    """Run an online predictor over the whole stream; score the hops from ``start`` on."""
+    ps, tg, prev = [], [], []
+    for t in range(len(obs) - 1):
+        step(obs[t])
+        if t + 1 >= start and true[t + 1] >= 0:
+            ps.append(np.asarray(predict(), dtype=float))
+            tg.append(true[t + 1])
+            prev.append(true[t])
+    return LB.scores(np.array(ps), np.array(tg), np.array(prev))
+
+
+def literature_panel(rec: dict, *, seeds=(0, 1, 2), steps: int = 400,
+                     frac: float = 0.5) -> dict:
+    """The literature's trained predictors against OTS on one radio's second half.
+
+    The networks train on the first ``frac`` of the slots (inputs: the detection maps
+    of every sensor condition; labels: the reference channels). OTS, BLE recovery and
+    the counters run online over the whole stream without labels; OTS is told the
+    sensor rates estimated from the first part's detection counts. Everything is scored
+    on the same hops.
+    """
+    M = rec["M"]
+    true = np.asarray(rec["true"])
+    obs_by = {s: stream(rec, s)[1] for s in rec["sensors"]}
+    masks = {s: np.stack([o.detection_mask() for o in obs]) for s, obs in obs_by.items()}
+    split = LB.make_split(masks, true, frac=frac)
+    start = int(len(true) * frac)
+    out = {"n_slots": len(true), "split_slot": start, "sensors": {s: {} for s in masks},
+           "train": {}}
+    for name in LB.MODELS:
+        r = LB.evaluate_trained(name, split, true, seeds=seeds, steps=steps)
+        out["train"][name] = r["train"]
+        for s, v in r["sensors"].items():
+            out["sensors"][s][name] = v
+    ch = ChannelSet.of_size(M)
+    for s, obs in obs_by.items():
+        p_d, p_fa = Q.calibrate_sensor(masks[s][:start])
+        ots = ChannelPredictor(ch, SensorModel(p_d=p_d, p_fa=p_fa),
+                               specs=_specs(M, prediction_expert_specs), horizon=len(obs) + 8)
+        online = {"ots": (ots.observe, ots.predict_next)}
+        for name, b in (("ble_recovery", LB.BLERecovery(M)), ("repeat", Repeat(M)),
+                        ("ppm", PPM(M))):
+            online[name] = (b.observe, b.predict)
+        for name, (step, pred) in online.items():
+            out["sensors"][s][name] = _online(step, pred, obs, true, start)
+    return out
+
+
 def score_record_job(job: tuple, max_windows: int) -> dict:
     return score_record(*job, max_windows=max_windows)
 
 
 def compute(records: list[dict] | None = None, *, n_seeds: int | None = None,
             max_windows: int = 6, workers: int = 4) -> dict:
-    """Score every recording; ``n_seeds`` (from ``run_all``) caps engagements at n/5."""
+    """Score every recording; ``n_seeds`` (from ``run_all``) caps engagements at n/5.
+
+    A quick run (two engagements) also trains the literature panel's networks with one
+    seed and 200 steps instead of three seeds and 400.
+    """
     records = load_records() if records is None else records
     if n_seeds is not None:
         max_windows = min(max_windows, max(2, n_seeds // 5))
+    quick = max_windows <= 2
+    lit_seeds, lit_steps = ((0,), 200) if quick else ((0, 1, 2), 400)
     used = [r for r in records if "excluded" not in r]
     jobs = [(r, s) for r in used for s in r["sensors"]]
     with ProcessPoolExecutor(workers) as pool:
+        lit = pool.map(partial(literature_panel, seeds=lit_seeds, steps=lit_steps), used)
         scores = pool.map(partial(score_record_job, max_windows=max_windows), jobs)
         switch = pool.map(switch_panel, used)
-        scores, switch = list(scores), list(switch)
+        lit, scores, switch = list(lit), list(scores), list(switch)
     out = {r["model"]: {"excluded": r["excluded"], "n_bursts": r["n_bursts"]}
            for r in records if "excluded" in r}
-    for r, sw in zip(used, switch):
+    for r, sw, lt in zip(used, switch, lit):
         out[r["model"]] = {
             "meta": {k: r[k] for k in ("seconds", "n_hops", "n_slots", "M", "channels_used",
                                        "raster_mhz", "frame_ms", "hops_per_frame",
                                        "bw_mhz", "dwell_ms", "snr_db")},
             "structure": structure(np.asarray(r["true"]), r["M"]), "switch": sw,
-            "sensors": {}}
+            "literature": lt, "sensors": {}}
     for (r, s), v in zip(jobs, scores):
         out[r["model"]]["sensors"][s] = v
     return summarise({"models": out, "design_p_fa": P_FA, "window": WINDOW,
@@ -476,6 +542,16 @@ def summarise(res: dict) -> dict:
                                         "max": float(np.max([g for t, g in rows if t == s]))}
                                     for s in res["sensors"]},
         "algebraic_claims": claims}
+    lit = {}
+    for s in res["sensors"]:
+        for grp, test in (("affine", lambda n: n.startswith(("FRSKY", "FUTABA"))),
+                          ("table", lambda n: not n.startswith(("FRSKY", "FUTABA")))):
+            vals = [d["literature"]["sensors"][s] for n, d in res["models"].items()
+                    if "literature" in d and test(n)]
+            if vals:
+                lit.setdefault(s, {})[grp] = {
+                    m: float(np.mean([v[m]["top1"] for v in vals])) for m in LIT_METHODS}
+    res["summary"]["literature_top1"] = lit
     return res
 
 
@@ -534,6 +610,46 @@ def plot(results: dict, path: str | Path) -> Path:
                  f"triangles = switch-tracker alarms (dated start), {sw['detected']}/"
                  f"{len(sw['breaks'])} found, {sw['false_alarms']} false",
                  fontsize=10, loc="left")
+    out = style.save(fig, path)
+    if any("literature" in v for v in results["models"].values()):
+        plot_literature(results, Path(path).with_name(Path(path).stem + "_literature.png"))
+    return out
+
+
+def plot_literature(results: dict, path: str | Path) -> Path:
+    """OTS against the literature's predictors on every radio's second half."""
+    import matplotlib.pyplot as plt
+
+    models = {k: v for k, v in results["models"].items() if "literature" in v}
+    names = list(models)[::-1]
+    sensors = results["sensors"]
+    titles = {"captured": "as captured", "noisy": "noisy", "very_noisy": "very noisy"}
+    marks = (("ots", "OTS (no training)", "o", style.PALETTE["blue"]),
+             ("cnn_attention", "CNN + attention + hop prior (trained)", "v",
+              style.PALETTE["purple"]),
+             ("repeat", "repeat best lag", "s", style.PALETTE["orange"]),
+             ("ble_recovery", "BLE parameter recovery", "^", style.PALETTE["green"]),
+             ("tcn", "TCN (trained)", "D", style.PALETTE["vermillion"]))
+    fig, axes = plt.subplots(1, len(sensors), figsize=(13, 7.4), sharey=True)
+    for ax, s in zip(axes, sensors):
+        for i, n in enumerate(names):
+            v = models[n]["literature"]["sensors"][s]
+            ax.plot([1.0 / models[n]["meta"]["M"]] * 2, [i - 0.3, i + 0.3],
+                    color=style.PALETTE["grey"], lw=1)
+            for key, lab, mk, col in marks:
+                ax.plot(v[key]["top1"], i, mk, color=col, ms=7, mec="white", mew=0.8,
+                        label=lab if i == 0 else None, zorder=3)
+        ax.set_xlim(0, 1.02)
+        ax.set_ylim(-0.6, len(names) - 0.4)
+        ax.set_yticks(range(len(names)), names)
+        ax.set_title(titles.get(s, s), fontsize=11)
+        ax.set_xlabel("next-hop top-1, second half")
+        ax.grid(axis="y", alpha=0)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3,
+               bbox_to_anchor=(0.55, 0.985), fontsize=9.5, handlelength=1)
+    fig.suptitle("Trained on the first half of each recording, scored on the second "
+                 "(grey tick: chance 1/M)", x=0.55, y=0.9, fontsize=10.5)
+    fig.subplots_adjust(top=0.82, wspace=0.08)
     return style.save(fig, path)
 
 

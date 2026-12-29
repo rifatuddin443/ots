@@ -11,6 +11,36 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-29 — exp44: the literature's hop predictors on the RFUAV recordings
+
+No published hop predictor has been run on RFUAV (its own benchmark and every paper
+citing it classify or detect drones). Three from the FH-prediction literature are now
+re-implemented and run on the RFUAV hop records, under those papers' protocol: train on
+the first half of a recording, predict the second.
+
+**New (`experiments/rfuav_baselines.py`, on the numpy autograd `fhew/nn.py`, no torch).**
+A TCN (after Li et al., ISAES 2026), a CNN with temporal attention over the recent hop
+indices (after Li et al., CNIOT 2026), and Bluetooth LE channel-selection-#1 parameter
+recovery (after Karoliny et al., ICC 2023). Written from the abstracts; adapted to
+next-channel classification. `exp44.literature_panel` trains the networks (three seeds,
+early stopping) and runs OTS, BLE recovery, repeat and PPM-C online over the same streams;
+all are scored on the same second-half hops. New figure
+`docs/figures/exp44_rfuav_literature.png`; `tests/test_rfuav_baselines.py` (9: causality,
+split hygiene, learning a fixed table, BLE recovery through 30% missed hops and abstention
+on a random sequence).
+
+**Found.** On FrSky and Futaba the TCN matches OTS (0.99 vs 0.98 as captured, 0.88 vs
+0.90 very noisy) and beats it on the Futaba T10J (0.97 vs 0.89), but needs half the
+recording labelled. On the DJI radios both networks collapse (TCN 0.01-0.74) because the
+hop table changes after the training half; OTS and repeat follow the change (0.95 mean
+on the table radios as captured, against 0.57 and 0.59 for the networks). BLE recovery
+fits only FrSky (1.00 as captured), whose rule is channel selection #1 mod 47.
+
+**Limits.** Re-implementations from abstracts, not the authors' code; trained on 67-821
+slots per radio; the networks get reference labels for the training half (generous).
+
+---
+
 ## 2026-12-29 — OTS on real radios: the RFUAV recordings (exp44)
 
 Until now every result came from simulated hop sequences and simulated detections.
