@@ -11,6 +11,32 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-29 — First recorded hop sequences: OTS on a DJI Inspire 2 (exp44)
+
+**New.** `fhew/recordings.py` turns an int16 IQ recording into the `Observation` stream:
+spectrogram, bursts, channel grid, fixed slot clock, reference sequence, joining of split
+recordings. `scripts/extract_hops.py` runs it (settings in `configs/tampere.yaml`), and
+`experiments/exp44_tampere_recordings.py` runs OTS on the result. 21 tests render known
+sequences to IQ and require them back exactly.
+
+**Result, one drone.** The 2.4 GHz file holds `c + 2 (mod 45)`, the two 5.8 GHz files
+together `c + 5 (mod 42)`, both at 14.000 ms per hop with every hop recovered. OTS top-1 is
+1.00 as recorded in both bands, and so is a "same step again" baseline. With a simulated
+contested sensor OTS scores 0.60 / 0.80 against 0.12 / 0.14.
+
+**What the recording corrected in the plan.**
+
+- The bank does not run unchanged at a real `M`: `lfsr` and `filtered_lfsr` cannot be built
+  unless `M` is a power of two. They are left out by the rule `tracker_bank_specs` already had.
+- The files are not control-link only. A 10 MHz video downlink with 70 % duty shares each
+  band, so "strongest channel per slot" needs a bandwidth limit first, and a per-bin *median*
+  is not a noise floor. The first version of the detector lost 7 of 72 hops to that.
+- The 5.8 GHz files hold a hopping control link too, not only video.
+
+**Open.** The other nine drones, the dataset's licence (which is why no data is committed),
+and OTS losing its lock on a known rule under the contested sensor (0.82 over the second
+half of 315 slots).
+
 ## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
 
 The exp28 certificate reported a meta-Nash denial of **0.074** with exploitability

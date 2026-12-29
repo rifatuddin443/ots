@@ -12,6 +12,9 @@ dist/
 results/
 data/*.json
 
+# Drone recordings and what is extracted from them (Zenodo 4264467, licence not checked)
+data/tampere/
+
 # Keep the data/ directory itself
 !data/.gitkeep
 # Vendored dataset provenance (RFUAV Table 4) is source, not generated output

@@ -1,0 +1,30 @@
+# Which Tampere drone recordings (Zenodo 4264467) to read, and how.
+# Used by: python -m scripts.extract_hops --data-dir data/tampere
+#
+# The format is the one in the dataset's own load_bin.m / example.m. Unlisted files are read
+# with these defaults, and "_1of2" / "_2of2" parts are taken together, so this file only
+# needs the exceptions. File patterns are shell-style globs, matched on the file name.
+
+format:
+  sample_rate: 120000000
+  center_hz: 2440000000
+  byte_order: little          # little | big
+  swap_iq: false
+  offset_bytes: 0
+
+# Format overrides by file name. The Inspire 2 files show that *both* bands hold the video
+# downlink and a hopping control link, so the 5.8 GHz files are worth extracting too.
+# The dataset gives the sample rate; the 5.8 GHz centre frequency is an assumption, which
+# only shifts the reported absolute frequencies.
+bands:
+  "*_5G*": {sample_rate: 200000000, center_hz: 5800000000}
+
+# File patterns to leave out.
+skip: []
+
+# One entry per recording that needs more than the defaults.
+recordings: []
+#  - name: some_drone
+#    files: ["a.bin", "b.bin"]           # one hop sequence over two recordings
+#    hop_period_ms: 7.0                  # fix the slot length instead of estimating it
+#    format: {center_hz: 2450000000}     # override any format field

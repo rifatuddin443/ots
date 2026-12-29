@@ -14,7 +14,8 @@ zero-shot *universal predictor*; on a brand-new generator it keeps predicting th
 next channel where an identification-only bank collapses to the uniform floor (see
 `exp14`, and `fhew.predict.ChannelPredictor`).
 
-Everything here is software-only and simulation-only. The code is organised so
+Everything here is software-only, and simulation-only except `exp44`, which runs on
+recorded drone control links. The code is organised so
 that the gym core, the generator registry, the HMM likelihood, and the bank
 carry over unchanged into the full thesis (the journal adds experts, probing and
 allocation *on top of* this, without editing it).
@@ -184,6 +185,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
 | `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
+| `exp44_tampere_recordings` | — (new) | **Recorded drones**: the predictor, conformal sets and bank on hop sequences extracted from IQ recordings (Tampere, Zenodo 4264467), against a shuffled-order control and simulated sensor loss; needs the recordings |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -894,6 +896,61 @@ pip install torch
 python -m experiments.exp43_propose_verify_mix          # ~10 min CPU; --quick for a smoke run
 ```
 
+## OTS on recorded drone control links (`exp44`)
+
+Everything above draws hop sequences from a simulator. `exp44` reads them from IQ
+recordings of real drones: the Tampere dataset
+([Zenodo 4264467](https://zenodo.org/records/4264467)). `fhew/recordings.py` finds the
+bursts, the channel grid (`M`) and the slot clock, and hands the same `Observation`
+objects to the unchanged predictor, conformal sets and bank.
+
+```bash
+python -m scripts.extract_hops --selftest         # no data needed: render, extract, compare
+# put the .bin files in data/tampere/, then:
+python -m scripts.extract_hops --inspect          # length, level, byte order
+python -m scripts.extract_hops                    # one small .hops.json per recording
+python -m experiments.exp44_tampere_recordings
+```
+
+**So far one drone has been run, the DJI Inspire 2**, whose files hold two hop patterns:
+
+| Recording | M | Spacing | Slot | Hops found | Hop rule |
+|---|---|---|---|---|---|
+| `2G` | 45 | 1.7 MHz | 14.000 ms | 72 of 72 slots | `c + 2 (mod 45)` |
+| `5G`, parts 1+2 | 42 | 2.3 MHz | 14.000 ms | 51 of 51 slots | `c + 5 (mod 42)` |
+
+| Next-channel top-1 | OTS | same step again | PPM | OTS, hops shuffled (max of 99) |
+|---|---|---|---|---|
+| `2G` as recorded | 1.00 | 1.00 | 0.39 | 0.06 |
+| `5G` as recorded | 1.00 | 1.00 | 0.18 | 0.11 |
+| `2G` / `5G`, light sensor (`P_d` 0.95) | 1.00 / 1.00 | 0.80 / 0.82 | 0.17 / 0.08 | |
+| `2G` / `5G`, contested sensor (`P_d` 0.6) | 0.60 / 0.80 | 0.12 / 0.14 | 0.02 / 0.01 | |
+
+How to read this:
+
+- **The clean result is an easy pass.** The hop rule is a constant step, and a one-line
+  "same step again" predictor also scores 1.00. OTS earns its keep only once hops are
+  missed. The two lossy rows use the recorded sequence with a *simulated* sensor, because
+  an anechoic recording has no misses or ghosts of its own.
+- **The contested row is a real weakness.** OTS finds the rule but does not stay locked:
+  with the `2G` cycle replayed for 315 slots, top-1 over the second half averages 0.82, and
+  nine of ten noise seeds lie between 0.71 and 0.87.
+- **The bank declares `lcg_full` after 7 hops** in both bands, and every later hop agrees. A
+  constant step is an LCG with multiplier 1, so that is the right family.
+- **"The bank runs unchanged" has one exception.** The two register experts (`lfsr`,
+  `filtered_lfsr`) exist only when `M` is a power of two, so they are left out here. The
+  default predictor raises an error at `M = 45` unless they are.
+- **The strongest signal is not always the control link.** Both bands also hold a 10 MHz
+  video downlink that is on air about 70 % of the time, with the hops sent in its gaps. It is
+  excluded by bandwidth; "strongest channel per slot" alone would have followed the video.
+- **Timing jitter is at most 10 us rms.** That equals the rounding error of the 34 us
+  spectrogram frame, so it is an upper limit, not a measurement.
+- `M`, the slot clock and the noise floor come from the whole recording. They stand in for
+  the reconnaissance prior.
+
+The recordings and the extracted sequences are not in the repository (`data/tampere/` is
+ignored), because the dataset's licence has not been checked.
+
 ## Package layout
 
 Each concern is a single flat module in `fhew/` (the former subpackages were
@@ -960,12 +1017,16 @@ fhew/
   pvm/               Propose→Verify→Mix: program DSL, the exact-likelihood checker,
                      the Fixed-Share ProgramHypothesis, and the torch Transformer
                      proposer (supervised + REINFORCE) — exp43
+  recordings.py      IQ recording -> bursts, channel grid, slot clock -> Observation stream,
+                     hop-cycle analysis, synthetic IQ for the tests — exp44
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
-configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp43 + shared style/harness
+configs/             conference.yaml, quick.yaml, tampere.yaml (recording formats)
+experiments/         exp1..exp44 + shared style/harness
 scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
-                     baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
+                     baseline exp23, the runtime benchmark exp25 and exp44, which needs
+                     recordings, are opt-in via --only)
+scripts/extract_hops.py     IQ recordings -> small .hops.json files for exp44
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
                      control.py (the Control room session + CLI),
@@ -997,6 +1058,7 @@ tests/test_learners.py            11 tests for learner replay, rule identificati
 tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
 tests/test_online_conformal.py    15 tests for DtACI / SAOCP / split CP / batch CRC and look-through
 tests/test_paper_additions.py      4 tests for the conference-paper baselines and response set
+tests/test_recordings.py          21 tests for the IQ front end (known sequences back exactly) and exp44
 ```
 
 ## Scope: what the architecture spec names that is *not* implemented
@@ -1070,5 +1132,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 442 tests (1 skips without torch)
+python -m pytest        # 463 tests (1 skips without torch)
 ```

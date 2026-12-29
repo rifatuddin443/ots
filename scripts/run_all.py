@@ -60,6 +60,7 @@ from experiments import (
     exp41_online_conformal,
     exp42_private_hopper,
     exp43_propose_verify_mix,
+    exp44_tampere_recordings,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -110,14 +111,16 @@ EXPERIMENTS = {
     "exp41": exp41_online_conformal,
     "exp42": exp42_private_hopper,
     "exp43": exp43_propose_verify_mix,
+    "exp44": exp44_tampere_recordings,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
 # slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
-# LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
+# LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too, and
+# exp44 needs recordings that are not in the repository.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
-                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43"}
+                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -310,6 +313,11 @@ def _headline(name: str, r: dict) -> dict:
                     "mix_lift": {k: {"base": v["base_top1"]["mean"],
                                      "oracle": v["oracle_top1"]["mean"]}
                                  for k, v in r["C"].items()}}
+        if name == "exp44":
+            return {rec["name"]: {"M": rec["M"], "top1": rec["measured"]["ots"]["top1"],
+                                  "contested_top1": rec["lossy"]["contested"]["ots"]["top1"]["mean"],
+                                  "bank": rec["identification"]["declared"]}
+                    for rec in r["recordings"]} or {"note": r["meta"].get("error", "none usable")}
         if name == "exp41":
             A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
             return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)
