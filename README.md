@@ -916,6 +916,9 @@ python -m scripts.extract_hops --overwrite
 python -m scripts.extract_hops --selftest         # no data needed: render, extract, compare
 ```
 
+The results of `exp44` and `exp45`, with graphs, are also in one Word file:
+[`docs/OTS_drone_results.docx`](docs/OTS_drone_results.docx).
+
 **What the drones do.** Eight of the ten hop, over twelve links, and every hop was recovered.
 
 | Link | M | Hop interval | Hop rule |
