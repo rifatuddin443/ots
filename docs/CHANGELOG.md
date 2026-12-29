@@ -11,6 +11,48 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-29 — OTS on real radios: the RFUAV recordings (exp44)
+
+Until now every result came from simulated hop sequences and simulated detections.
+`exp44` runs OTS on over-the-air IQ of 16 commercial drone controllers from RFUAV
+(Shi et al., arXiv:2503.09033; Hugging Face `kitofrank/RFUAV`, Apache-2.0).
+
+**New (`fhew/iq.py`).** The front end the simulator abstracts away: chunked averaged
+STFT, burst finding against a per-bin noise floor, the hop track (look-alike bursts that
+move in frequency on a regular clock; both antenna levels of a two-antenna radio), the
+channel raster, the hop clock (a timing frame of 1-3 hops, so missed hops leave empty
+slots), off-clock and stray-frequency rejection (`settle`), a per-channel energy detector
+on the raw samples with optional added noise, and `calibrate_sensor`, which estimates
+`(P_d, P_fa)` from detection counts alone. `tests/test_iq.py` (15) checks every step on
+synthetic IQ with a known sequence (uneven hop spacing, notched bursts, a video link,
+overlapping channels, missed hops).
+
+**New (`experiments/exp44_rfuav.py`, `data/rfuav_hops/`).** Hop records for the 18 radios
+with raw packs on Hugging Face, from the first 800 MB of each pack (70 kB committed,
+provenance in `source.json`; two radios excluded, with the reason). Per radio: next-hop
+top-1 for OTS and five baselines (repeat-best-lag, PPM-C, Markov-1, stay, occupancy) as
+captured and at two added-noise levels; the identification bank's algebraic claims and
+whether they then predict; `SwitchTracker` alarms against the reference's table changes;
+conformal coverage; and the reference's own structure (period, best exact affine rule).
+`tests/test_exp44_rfuav.py` (6). Registered in `scripts/run_all.py`.
+
+**Found.** FrSky (3 radios) hops an arithmetic progression mod 47, and Futaba (4) an
+affine map mod 23 or 31 that skips its fixed point (the T10J inserts it once per cycle).
+On those 7, OTS gets 0.95 top-1 as captured and 0.89 very noisy, against 0.65 and 0.43 for
+the best baseline, and its `lcg_full` claims hold (an affine map mod M is a full-state
+LCG). FlySky, DJI and Devention (9 radios) cycle tables of 3-32 channels; there OTS ties a
+lag-P repeat predictor (0.85 vs 0.87) and trails it under heavy noise (0.67 vs 0.71). 3 of
+21 algebraic claims fail (twice `lcg_full` on the T10J, once `lfsr` on the FS-i6X). The
+switch tracker finds all 13 table changes of the DJI radios, at most 4 hops late and with
+no false alarm there,
+and raises 6 false alarms on the T10J (one per cycle) and 1 on the FlySky EL18.
+
+**Limits.** The reference is the front end's reading of a high-SNR capture (not a
+transmitter log) and supplies the slot timing; low SNR is added white noise; 1-4 s per
+radio, so some radios give one 120-slot engagement. Details: README, "Real radios".
+
+---
+
 ## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
 
 The exp28 certificate reported a meta-Nash denial of **0.074** with exploitability

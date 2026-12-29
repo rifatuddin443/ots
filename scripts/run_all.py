@@ -60,6 +60,7 @@ from experiments import (
     exp41_online_conformal,
     exp42_private_hopper,
     exp43_propose_verify_mix,
+    exp44_rfuav,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -110,6 +111,7 @@ EXPERIMENTS = {
     "exp41": exp41_online_conformal,
     "exp42": exp42_private_hopper,
     "exp43": exp43_propose_verify_mix,
+    "exp44": exp44_rfuav,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -310,6 +312,9 @@ def _headline(name: str, r: dict) -> dict:
                     "mix_lift": {k: {"base": v["base_top1"]["mean"],
                                      "oracle": v["oracle_top1"]["mean"]}
                                  for k, v in r["C"].items()}}
+        if name == "exp44":
+            return {m: {s: round(v["ots"]["top1"], 3) for s, v in d["sensors"].items()}
+                    for m, d in r["models"].items() if "sensors" in d}
         if name == "exp41":
             A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
             return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)

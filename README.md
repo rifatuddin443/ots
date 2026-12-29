@@ -184,6 +184,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
 | `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
+| `exp44_rfuav` | thesis §12 (new) | **Real radios (RFUAV)**: OTS on over-the-air IQ of 16 drone controllers: hop tracks recovered from the raw samples, real detections at three SNRs, next-hop top-1 vs five baselines, algebraic claims checked against each radio's own rule, switch tracking against the reference's table changes, conformal coverage |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -894,6 +895,90 @@ pip install torch
 python -m experiments.exp43_propose_verify_mix          # ~10 min CPU; --quick for a smoke run
 ```
 
+## Real radios: OTS on the RFUAV recordings (`exp44`)
+
+Every other experiment draws its hop sequence from `fhew.generators`. `exp44` runs OTS on
+over-the-air recordings instead: the raw IQ of RFUAV ([Shi et al., arXiv:2503.09033](https://arxiv.org/abs/2503.09033);
+[data](https://huggingface.co/datasets/kitofrank/RFUAV), Apache-2.0), 100 MS/s from a
+USRP X310 at close range.
+
+**From IQ to observations** (`fhew/iq.py`). Averaged STFT, then bursts above a per-bin
+noise floor, then the hopping emitter's bursts (many look-alikes moving in frequency on a
+regular clock, which leaves out video links and Wi-Fi and keeps both antennas of a
+two-antenna radio), then the channel raster, then the hop clock (a short timing frame of
+1-3 hops, so a missed hop leaves an empty slot), then a per-slot, per-channel energy
+detector on the raw samples at `P_fa = 0.01`. On the recording as captured this gives the
+**reference** hop sequence; white noise added to the samples before the detector gives the
+**observations** at lower SNR. OTS sees only observations, with sensor rates it estimates
+from the detection counts (`fhew.iq.calibrate_sensor`; the reference plays no part). The
+front end is checked on synthetic IQ with a known sequence (`tests/test_iq.py`).
+
+**Data.** The Hugging Face repository has raw packs for 18 of the 37 models in the paper's
+Table 4 (69 GB). The first 800 MB of each is used (1-4 s, 134-1,642 hops per radio). The
+hop records derived from them are committed in `data/rfuav_hops/` (70 kB, provenance in
+`source.json`), so `exp44` reruns without the IQ. Two radios are excluded: no hopper on a
+regular clock was found in the DAUTEL EVO NANO capture, and the Herelink HX4's control
+bursts stay on one frequency.
+
+**What the radios do**, read from the reference alone (`structure()` in `exp44`):
+
+| Radios | Channels | Hop rule |
+| --- | --- | --- |
+| FrSky X14, X20R, X9D+ 2019 | 47, 1.5 MHz apart | `x -> x + c (mod 47)`, an arithmetic progression (c = 31, 4, 45) |
+| Futaba T14SG, T16IZ, T18SZ | 22 of 23, 3.07 MHz apart | `x -> 5x + c (mod 23)`; the one unused channel is the map's fixed point |
+| Futaba T10J | 31, 2 MHz apart | `x -> 3x + 28 (mod 31)` on 30 channels, with the fixed point (17) inserted between 7 and 18 once per cycle |
+| FlySky FS-i6X, NV14 / EL18 | 16 / 32 | a fixed permutation table, period 16 / 32 (the EL18 alternates two antennas) |
+| DJI Avata 2, FPV, Mavic 3 Pro, Mini 3, Mini 4 Pro | 4-10 | a short table (period 8-12; Avata 2: 40) that changes every few dozen to few hundred hops |
+| Devention Devo | 3 | each channel four times, period 12 |
+
+**Results** (`docs/figures/exp44_rfuav.png`). Next-hop top-1 over up to six disjoint
+120-slot engagements per radio, under three sensor conditions: as captured, and with
+noise added until the weakest fifth of a radio's hops sit at the detector's textbook
+`P_d` = 0.9 and 0.3 (measured `P_d` over all hops 0.82-1.00 and 0.46-0.82). Baselines:
+repeat-the-best-lag (up to 64), PPM-C, Markov-1, stay on the last channel, most-used
+channel.
+
+- **Algebraic hoppers (FrSky, Futaba; 7 radios).** OTS **0.95** mean (0.83-0.98) as
+  captured and **0.89** (0.77-0.96) very noisy; the best baseline per radio 0.65 and
+  0.43. Rule search locks onto the affine rule within a few hops, while a table-based
+  predictor needs one full period (22-47 hops) first and then loses it to missed hops.
+- **Table hoppers (FlySky, DJI, Devo; 9 radios).** OTS ties repeat-the-best-lag as
+  captured (0.85 vs 0.87 mean, -0.04 to +0.01 per radio) and trails it under heavy noise
+  (0.67 vs 0.71; worst on the DJI Mavic 3 Pro, 0.46 vs 0.59). On these radios OTS adds
+  nothing over repeating what came one period ago.
+- **Identification.** 21 algebraic claims over all engagements and sensors; 18 hold (the
+  bank's forecast after declaring is right on 90%+ of later hops): every `lcg_full` on
+  FrSky and Futaba, which is literally true, since an affine map mod `M` is a full-state
+  LCG. Three fail: `lcg_full` twice on the T10J (0.56 and 0.47 right after declaring;
+  the inserted fixed point is not an LCG step) and `lfsr` once on the FS-i6X very noisy
+  (0.49). Every other declaration is `markov` (graceful) or, once, `chaos`.
+- **Switch tracking** (`SwitchTracker`, as captured, first 400 slots). All 13 table changes
+  of the five DJI radios are found, each dated within one slot of the reference and raised
+  at most 4 hops after it, with no false alarm on any DJI radio. Elsewhere it raises 7
+  false alarms: 6 on the T10J, one per cycle at the inserted fixed point, and 1 on the
+  FlySky EL18.
+- **Conformal sets** (`alpha = 0.1`). Coverage 0.86-1.00, under target only on two DJI
+  radios very noisy (0.86, 0.89); one channel on the algebraic hoppers as captured, up
+  to 15 of 47 very noisy.
+- Sensor rates estimated from the detection counts against the detector's design point
+  change top-1 by at most 0.035.
+
+**Limits.** The reference is the front end's reading of a high-SNR capture, not a
+transmitter log, and the detector is given the reference's slot timing (as the simulator
+assumes it). The lower SNRs are white noise added to real recordings: the interference
+and multipath are real, the noise is not. Each radio contributes 1-4 s of its first
+pack, so the FrSky, Futaba and DJI FPV numbers rest on one or two engagements (119-238
+predictions each). The LFSR, weak-seed and chaos experts never met a real target: no
+radio here hops that way, as far as its channel sequence shows.
+
+```bash
+python -m experiments.exp44_rfuav               # ~5 min on 4 cores, from data/rfuav_hops/
+python -m experiments.exp44_rfuav --plot-only   # re-draw from results/exp44_rfuav.json
+# a new record from IQ: the first 800 MB of a pack, unpacked (RAR5, e.g. bsdtar -xf)
+curl -L -r 0-799999999 -o pack.rar "https://huggingface.co/datasets/kitofrank/RFUAV/resolve/main/FRSKY%20X20R.rar"
+python -m experiments.exp44_rfuav --extract "FRSKY X20R/" --model "FRSKY X20R"
+```
+
 ## Package layout
 
 Each concern is a single flat module in `fhew/` (the former subpackages were
@@ -951,6 +1036,8 @@ fhew/
                      classical MHT deinterleaver, Ward and DBSCAN clustering — §3.2
   theory.py          computable bounds of the seven theoretical results (docs/theory.md)
   grounding.py       RFUAV-calibrated parameter ranges (data/rfuav_table4.csv)
+  iq.py              raw IQ -> observations: spectrogram, bursts, hop track, channel
+                     raster, hop clock, energy detector, sensor-rate estimate — exp44
   stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
   learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
                      replayed from the jam log, in the same bank — thesis headline
@@ -963,7 +1050,7 @@ fhew/
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp43 + shared style/harness
+experiments/         exp1..exp44 + shared style/harness
 scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
                      baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
@@ -992,6 +1079,8 @@ tests/test_dqn.py                  6 tests for the DQN / reactive-refit hoppers 
 tests/test_sorter.py              11 tests for scenes, Kalman tracks, the GAT sorter, the MHT and DBSCAN
 tests/test_theory.py              20 numerical checks of the theoretical results (incl. Proposition 7, Remark 1)
 tests/test_grounding.py            4 tests for the RFUAV grounding
+tests/test_iq.py                  15 tests for the IQ front end on synthetic recordings
+tests/test_exp44_rfuav.py          6 tests for the RFUAV hop records and exp44's pieces
 tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
 tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
 tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
