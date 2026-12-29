@@ -26,6 +26,15 @@ logged. The sensor model gets each observer's measured activity rate as P_d and
 P_fa = 0 (no logged transmission is off the rule). Methods and expert ranges are
 exp28's: ``proposed`` (Fixed-Share + universal predictor), ``id_only``, exp23's
 Markov-1 and PPM-C, and the identification bank (MSPRT, delta 0.05, with H_0).
+
+The literature panel (``--literature``, :func:`literature_task`) adds the published
+hop predictors of :mod:`experiments.rfuav_baselines` under exp44's protocol: per
+observer, contiguous segments of ``LIT_LEN`` slotframes; the TCN and the CNN with
+attention and a hop prior train on each segment's first half (the logged detections
+as input, the TSCH channel as label, the last 15% held out for early stopping) and
+predict the second half; OTS, Bluetooth LE parameter recovery, Markov-1 and PPM-C run
+online over the whole segment without labels and are scored on the same hops. OTS is
+told the sensor rates measured on the first half.
 """
 
 from __future__ import annotations
@@ -41,6 +50,7 @@ import numpy as np
 
 from experiments import common as C
 from experiments import exp23_prediction_baselines as E23
+from experiments import rfuav_baselines as LB
 from experiments import style
 from experiments import tsch_logatec as T
 from fhew.channels import ChannelSet
@@ -165,9 +175,99 @@ def run_task(task: dict) -> dict:
     return out
 
 
+# --------------------------------------------------------- literature panel
+LIT_LEN = {"network": 4000, "node": 10000}  # slotframes per segment (about 4.6 / 11.5 min)
+LIT_SEGMENTS = 3                            # segments per observer, spread over the run
+LIT_SEEDS = (0, 1, 2)
+LIT_STEPS = 400
+#: methods of the literature panel, in plotting order (exp44's)
+LIT_METHODS = ("ots", "cnn_attention", "tcn", "ble_recovery", "ppm", "markov1")
+
+
+def _online(model, obs, true, start: int, *, ots: bool = False) -> dict:
+    """Run an online predictor over the segment; score the hops from ``start`` on."""
+    ps, tg, prev = [], [], []
+    for t in range(len(obs) - 1):
+        model.observe(obs[t])
+        if t + 1 >= start:
+            ps.append(np.asarray(model.predict_next() if ots else model.predict(), dtype=float))
+            tg.append(true[t + 1])
+            prev.append(true[t])
+    return LB.scores(np.array(ps), np.array(tg), np.array(prev))
+
+
+def literature_task(task: dict) -> dict:
+    """One observer segment: the trained literature models against OTS on its second half."""
+    L = task["length"]
+    true = np.array([CH_INDEX[c] for c in T.slot_channel(task["k0"] + np.arange(L))])
+    masks = np.zeros((L, M), dtype=bool)
+    for off, c in task["obs"]:
+        masks[off, c] = True
+    obs = [Observation(t, tuple(Detection(t, int(c)) for c in np.nonzero(masks[t])[0]), M)
+           for t in range(L)]
+    start = L // 2
+    t0 = time.perf_counter()
+    out = {k: task[k] for k in ("stream", "seg", "k0", "length", "seeds", "steps")}
+    out["n_detections"] = int(masks.any(1).sum())
+    out["n_detections_train"] = int(masks[:start].any(1).sum())
+    split = LB.make_split({"real": masks}, true, frac=0.5)
+    res, train = {}, {}
+    for name in LB.MODELS:
+        r = LB.evaluate_trained(name, split, true, seeds=task["seeds"], steps=task["steps"])
+        res[name] = r["sensors"]["real"]
+        train[name] = r["train"]
+    p_d = max(float(masks[:start].any(1).mean()), 1e-3)
+    ots = ChannelPredictor(ChannelSet.of_size(M), SensorModel(p_d=p_d, p_fa=0.0),
+                           specs=pred_specs(), horizon=L + 8)
+    res["ots"] = _online(ots, obs, true, start, ots=True)
+    for name, model in (("ble_recovery", LB.BLERecovery(M)), ("ppm", E23.PPM(M)),
+                        ("markov1", E23.Markov1(M))):
+        res[name] = _online(model, obs, true, start)
+    out.update(results=res, train=train, p_d_train=p_d, seconds=time.perf_counter() - t0)
+    return out
+
+
+def literature_tasks(st: dict, k_lo: int, k_hi: int, n_segments: int = LIT_SEGMENTS,
+                     seeds=LIT_SEEDS, steps: int = LIT_STEPS) -> list[dict]:
+    tasks = []
+    for name, s in st.items():
+        L = LIT_LEN[kind_of(name)]
+        for g, k0 in enumerate(np.linspace(k_lo, k_hi - L, n_segments + 2)[1:-1].astype(np.int64)):
+            a, b = np.searchsorted(s["k"], [k0, k0 + L])
+            pairs = [(int(k - k0), CH_INDEX[int(c)]) for k, c in zip(s["k"][a:b], s["ch"][a:b])]
+            tasks.append({"stream": name, "seg": g, "k0": int(k0), "length": L, "obs": pairs,
+                          "seeds": tuple(seeds), "steps": steps})
+    return tasks
+
+
+def summarise_literature(rows: list[dict]) -> dict:
+    by = {}
+    for r in rows:
+        by.setdefault(r["stream"], []).append(r)
+    per = {}
+    for name, rs in by.items():
+        per[name] = {m: {k: _mean([r["results"][m][k] for r in rs
+                                   if not np.isnan(r["results"][m][k])])
+                         for k in ("top1", "top3", "change")} for m in LIT_METHODS}
+        per[name]["segments"] = len(rs)
+        per[name]["detections_per_segment"] = float(np.mean([r["n_detections"] for r in rs]))
+        per[name]["length"] = rs[0]["length"]
+    nodes = [n for n in per if n != "network"]
+    groups = {"network": {m: per["network"][m]["top1"] for m in LIT_METHODS},
+              "nodes": {m: _mean([per[n][m]["top1"] for n in nodes]) for m in LIT_METHODS}}
+    return {"meta": {"length": LIT_LEN, "segments": max(r["seg"] for r in rows) + 1,
+                     "train_frac": 0.5, "seeds": list(rows[0]["seeds"]), "steps": rows[0]["steps"],
+                     "metric": "next-channel top-1 on each segment's second half",
+                     "runtime_s_per_segment": float(np.mean([r["seconds"] for r in rows]))},
+            "results": per, "groups": groups,
+            "segments": [{k: v for k, v in r.items() if k != "train"} for r in rows]}
+
+
 # --------------------------------------------------------------- experiment
 def compute(data: str | Path, *, workers: int | None = None, cache: str | Path | None = None,
-            n_windows: dict | None = None) -> dict:
+            n_windows: dict | None = None, literature: bool = False,
+            lit_segments: int = LIT_SEGMENTS, lit_seeds=LIT_SEEDS, lit_steps: int = LIT_STEPS,
+            skip_main: bool = False) -> dict:
     workers = workers or max(1, (os.cpu_count() or 2) - 2)
     n_windows = {**N_WINDOWS, **(n_windows or {})}
     t0 = time.time()
@@ -190,6 +290,17 @@ def compute(data: str | Path, *, workers: int | None = None, cache: str | Path |
     st = T.streams(slots, mask)
     k_lo, k_hi = epoch["asn_min"] // T.SLOTFRAME, epoch["asn_max"] // T.SLOTFRAME
     span = k_hi - k_lo + 1
+    lit = None
+    if literature:
+        lt = literature_tasks(st, k_lo, k_hi, lit_segments, lit_seeds, lit_steps)
+        lt.sort(key=lambda t: -t["length"])
+        print(f"[{NAME}] literature panel: {len(lt)} segments on {workers} workers")
+        t1 = time.time()
+        with ProcessPoolExecutor(workers) as pool:
+            lit = summarise_literature(list(pool.map(literature_task, lt)))
+        print(f"[{NAME}] literature panel done in {time.time() - t1:.0f}s")
+        if skip_main:
+            return {"literature": lit}
     records, tasks = {}, []
     for name, s in st.items():
         kind = kind_of(name)
@@ -218,7 +329,10 @@ def compute(data: str | Path, *, workers: int | None = None, cache: str | Path |
     with ProcessPoolExecutor(workers) as pool:
         results = list(pool.map(run_task, tasks, chunksize=2))
     print(f"[{NAME}] episodes done in {time.time() - t1:.0f}s")
-    return summarise(records, results, law, epoch, span)
+    out = summarise(records, results, law, epoch, span)
+    if lit is not None:
+        out["literature"] = lit
+    return out
 
 
 def _mean(vals):
@@ -351,6 +465,60 @@ def plot(results: dict, path: str | Path) -> Path:
     return style.save(fig, path)
 
 
+LIT_MARKS = (("ots", "OTS (no training)", "o", "blue"),
+             ("cnn_attention", "CNN + attention + hop prior (trained)", "v", "purple"),
+             ("tcn", "TCN (trained)", "D", "vermillion"),
+             ("ble_recovery", "BLE parameter recovery", "^", "green"),
+             ("ppm", "PPM-C", "s", "orange"),
+             ("markov1", "Markov-1", "P", "black"))
+
+
+def plot_literature(results: dict, path: str | Path) -> Path:
+    """OTS against the literature's predictors on every observer's second half (exp44 style)."""
+    import matplotlib.pyplot as plt
+
+    lit, recs = results["literature"]["results"], results.get("streams", {})
+    names = ["network"] + sorted((n for n in lit if n != "network"),
+                                 key=lambda n: -recs.get(n, {}).get("p_d", 0.0))
+    chance = 1.0 / M
+    fig, ax = plt.subplots(figsize=(9.5, 7.4))
+    y = np.arange(len(names))[::-1]
+    for yi, n in zip(y, names):
+        ax.plot([chance] * 2, [yi - 0.3, yi + 0.3], color=style.PALETTE["grey"], lw=1)
+        for key, lab, mk, col in LIT_MARKS:
+            v = lit[n][key]["top1"]
+            if v is not None:
+                ax.plot(v, yi, mk, color=style.PALETTE[col], ms=7, mec="white", mew=0.8,
+                        label=lab if yi == y[0] else None, zorder=3)
+    ax.set_yticks(y)
+    ax.set_yticklabels([_label(n, recs[n]) if n in recs else n for n in names], fontsize=8.5)
+    ax.axhline(y[0] - 0.5, color="#444", lw=0.9)
+    ax.set_xlim(0, 1.02)
+    ax.set_ylim(y[-1] - 0.6, y[0] + 0.6)
+    L = results["literature"]["meta"]["length"]
+    ax.set_xlabel(f"next-channel top-1, second half of each segment ({L['network']} network / "
+                  f"{L['node']} node slotframes)")
+    ax.grid(axis="y", alpha=0)
+    fig.legend(*ax.get_legend_handles_labels(), loc="upper center", ncol=3,
+               bbox_to_anchor=(0.55, 0.985), fontsize=8.5, handlelength=1)
+    fig.suptitle("Real 6TiSCH: trained on the first half of each segment, scored on the second "
+                 "(grey tick: chance 1/4)", x=0.55, y=0.89, fontsize=10)
+    fig.subplots_adjust(top=0.83, left=0.27)
+    return style.save(fig, path)
+
+
+def report_literature(results: dict) -> None:
+    lit = results["literature"]
+    head = " ".join(f"{m[:9]:>9s}" for m in LIT_METHODS)
+    print(f"\n  literature panel (top-1, second half)\n  {'observer':16s} {'det/seg':>7s} | {head}")
+    for n in ["network"] + sorted(k for k in lit["results"] if k != "network"):
+        a = lit["results"][n]
+        vals = " ".join(f"{a[m]['top1']:9.3f}" for m in LIT_METHODS)
+        print(f"  {n:16s} {a['detections_per_segment']:7.1f} | {vals}")
+    for g, v in lit["groups"].items():
+        print(f"  {g:16s} {'':7s} | " + " ".join(f"{v[m]:9.3f}" for m in LIT_METHODS))
+
+
 # --------------------------------------------------------------------- main
 def report(results: dict) -> None:
     meta = results["meta"]
@@ -379,6 +547,13 @@ def main(argv=None):
     p.add_argument("--cache", default=str(C.RESULTS_DIR / "cache" / "tsch_logatec_slots.npz"),
                    help="parsed-log cache (.npz); reused when present")
     p.add_argument("--plot-only", action="store_true")
+    p.add_argument("--literature", action="store_true",
+                   help="also run the literature panel (trained TCN / CNN+attention, BLE recovery)")
+    p.add_argument("--literature-only", action="store_true",
+                   help="run only the literature panel and merge it into the existing results")
+    p.add_argument("--lit-segments", type=int, default=LIT_SEGMENTS)
+    p.add_argument("--lit-steps", type=int, default=LIT_STEPS)
+    p.add_argument("--lit-seeds", type=int, default=len(LIT_SEEDS))
     args = p.parse_args(argv)
     jpath = C.RESULTS_DIR / f"{NAME}.json"
     if args.plot_only:
@@ -386,11 +561,22 @@ def main(argv=None):
     else:
         if not args.data:
             p.error("--data is required unless --plot-only")
-        results = compute(args.data, workers=args.workers, cache=args.cache)
+        kw = dict(workers=args.workers, cache=args.cache,
+                  literature=args.literature or args.literature_only,
+                  lit_segments=args.lit_segments, lit_steps=args.lit_steps,
+                  lit_seeds=tuple(range(args.lit_seeds)), skip_main=args.literature_only)
+        results = compute(args.data, **kw)
+        if args.literature_only:
+            results = {**(load_json(jpath) if jpath.exists() else {}), **results}
         save_json(results, jpath)
-    fig = plot(results, C.FIG_DIR / f"{NAME}.png")
-    print(f"[{NAME}] wrote {jpath} and {fig}")
-    report(results)
+    if "results" in results:
+        fig = plot(results, C.FIG_DIR / f"{NAME}.png")
+        print(f"[{NAME}] wrote {jpath} and {fig}")
+        report(results)
+    if "literature" in results:
+        fig = plot_literature(results, C.FIG_DIR / f"{NAME}_literature.png")
+        print(f"[{NAME}] wrote {fig}")
+        report_literature(results)
 
 
 if __name__ == "__main__":

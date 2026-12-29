@@ -81,3 +81,30 @@ def test_run_task_learns_the_cycle_from_sparse_real_style_detections():
     assert r["n_detections"] == len(obs)
     # without a sensor model a gap empties the counters' context
     assert r["markov1"]["top1_steady"] < 0.8
+
+
+def test_literature_tasks_cut_segments_inside_the_run_with_relative_offsets():
+    st = {"network": {"k": np.arange(0, 20000, 2), "ch": T.slot_channel(np.arange(0, 20000, 2))},
+          "node_5": {"k": np.array([30000]), "ch": T.slot_channel(np.array([30000]))}}
+    tasks = E29.literature_tasks(st, 0, 40000, n_segments=2, seeds=(0,), steps=5)
+    assert [t["stream"] for t in tasks] == ["network"] * 2 + ["node_5"] * 2
+    for t in tasks:
+        assert 0 < t["k0"] and t["k0"] + t["length"] < 40000
+        assert all(0 <= off < t["length"] for off, _ in t["obs"])
+        for off, c in t["obs"]:
+            assert T.HOP_CHANNELS[c] == T.slot_channel(np.array([t["k0"] + off]))[0]
+
+
+def test_literature_task_scores_every_method_on_the_same_second_half():
+    rng = np.random.default_rng(0)
+    L, k0 = 400, 9871
+    ks = np.nonzero(rng.random(L) < 0.4)[0]
+    obs = [(int(k), E29.CH_INDEX[int(c)]) for k, c in zip(ks, T.slot_channel(k0 + ks))]
+    r = E29.literature_task({"stream": "network", "seg": 0, "k0": k0, "length": L,
+                             "obs": obs, "seeds": (0,), "steps": 10})
+    assert set(r["results"]) == set(E29.LIT_METHODS)
+    assert all(v["n"] == L - L // 2 for v in r["results"].values())
+    assert r["results"]["ots"]["top1"] > 0.95             # learns the cycle with no labels
+    assert r["n_detections"] == len(obs)
+    s = E29.summarise_literature([r])
+    assert s["groups"]["network"]["ots"] == r["results"]["ots"]["top1"]
