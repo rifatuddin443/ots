@@ -12,12 +12,11 @@ format:
   swap_iq: false
   offset_bytes: 0
 
-# Format overrides by file name. The Inspire 2 files show that *both* bands hold the video
-# downlink and a hopping control link, so the 5.8 GHz files are worth extracting too.
-# The dataset gives the sample rate; the 5.8 GHz centre frequency is an assumption, which
-# only shifts the reported absolute frequencies.
+# Format overrides by file name, from the dataset description. Both bands can hold the video
+# downlink *and* a hopping control link, so the 5.8 GHz files are extracted too.
 bands:
   "*_5G*": {sample_rate: 200000000, center_hz: 5800000000}
+  "Yuneec_typhoon_h_5G*": {center_hz: 5700000000}
 
 # File patterns to leave out.
 skip: []
