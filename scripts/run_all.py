@@ -62,6 +62,7 @@ from experiments import (
     exp43_propose_verify_mix,
     exp44_real_mavic3pro,
     exp45_real_phantom3,
+    exp46_channel_count,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -114,6 +115,7 @@ EXPERIMENTS = {
     "exp43": exp43_propose_verify_mix,
     "exp44": exp44_real_mavic3pro,
     "exp45": exp45_real_phantom3,
+    "exp46": exp46_channel_count,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -121,7 +123,7 @@ EXPERIMENTS = {
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
-                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44", "exp45"}
+                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44", "exp45", "exp46"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -314,6 +316,9 @@ def _headline(name: str, r: dict) -> dict:
                     "mix_lift": {k: {"base": v["base_top1"]["mean"],
                                      "oracle": v["oracle_top1"]["mean"]}
                                  for k, v in r["C"].items()}}
+        if name == "exp46":
+            return {k: {m: round(d["carry"]["top1"], 3) for m, d in v.items()}
+                    for k, v in r["phantom"].items()}
         if name == "exp45":
             return {"next_hop_top1": {m: round(d["top1"], 3) for m, d in r["next_hop"].items()},
                     "iou_25ms": {m: round(d["iou"], 3) for m, d in r["ahead"].items()}}

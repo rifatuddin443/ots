@@ -116,7 +116,7 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
                             max_order: int = 4, structured: bool = True,
                             beam_keyspace: int = 2 ** 18,
                             max_lag: int = 64, extended: bool = True,
-                            subband_n_bands: int = 4,
+                            subband_n_bands: int = 4, any_modulus: bool = False,
                             neural: str | None = None,
                             neural_pretrain: dict | None = None) -> list[HypothesisSpec]:
     """Experts for the Fixed-Share **next-channel predictor** (thesis §4.2).
@@ -147,6 +147,10 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
 
     The LFSR experts exist only for a power-of-two channel count and are left out otherwise.
 
+    ``any_modulus=True`` is for when ``n_channels`` is only a guess or an upper bound: rule
+    search then also tries constant steps of any modulus from half of ``n_channels`` up to one
+    more than it, with one value optionally skipped (Experiment 46). Off by default.
+
     ``neural`` (``"gru"``, ``"transformer"`` or ``"mamba2"``) adds the pretrained
     neural next-hop expert (:class:`~fhew.experts.NeuralPredictorHypothesis`) as one
     more mixture member; ``neural_pretrain`` overrides its
@@ -166,7 +170,7 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     if structured:
         specs += [
             HypothesisSpec("rule_search", "structured", "rule_search",
-                           options={"max_lag": max_lag}),
+                           options={"max_lag": max_lag, "any_modulus": any_modulus}),
             HypothesisSpec("seed_beam_weak", "weak_seed", "seed_beam",
                            options={"family": "weak_seed", "keyspace": beam_keyspace}),
             HypothesisSpec("seed_beam_lcg", "lcg", "seed_beam", options={"family": "lcg"}),

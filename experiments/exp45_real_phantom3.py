@@ -40,6 +40,7 @@ from experiments.exp44_real_mavic3pro import (NET_SEEDS, SENSOR, Modal, cnn_call
                                               train_cnn, train_tcn)
 from fhew.baselines import torch_available
 from fhew.channels import ChannelSet
+from fhew.config import prediction_expert_specs
 from fhew.logging_utils import load_json, save_json
 from fhew.predict import ChannelPredictor
 from fhew.realdata import PHANTOM3, load_stretches, to_observations
@@ -57,9 +58,10 @@ DISTANCES = {"D00": "20-40 m", "D01": "40-80 m", "D10": "80-150 m"}
 class OTS:
     """The default predictor on ``size`` channels; channel ``first`` of the table is its 0."""
 
-    def __init__(self, size=M, first=0):
+    def __init__(self, size=M, first=0, any_modulus=False):
         self.size, self.first = size, first
-        self.p = ChannelPredictor(ChannelSet.of_size(size), SensorModel(*SENSOR), horizon=700)
+        self.p = ChannelPredictor(ChannelSet.of_size(size), SensorModel(*SENSOR), horizon=700,
+                                  specs=prediction_expert_specs(size, any_modulus=any_modulus))
 
     def reset(self):
         self.p.reset()

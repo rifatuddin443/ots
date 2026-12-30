@@ -8,10 +8,23 @@
   "retrieved": "2026-12-30",
   "generated_by": "python -m scripts.extract_dronerfa_hops <the .mat files below>",
   "recordings": {
-    "setup, not scored": ["T0001_D00_S0000"],
-    "test": ["T0001_D00_S0001", "T0001_D00_S0101", "T0001_D00_S1001", "T0001_D00_S1101",
-             "T0001_D01_S0001", "T0001_D01_S0101", "T0001_D01_S1001", "T0001_D01_S1101",
-             "T0001_D10_S0001", "T0001_D10_S0101", "T0001_D10_S1001", "T0001_D10_S1101"],
+    "setup, not scored": [
+      "T0001_D00_S0000"
+    ],
+    "test": [
+      "T0001_D00_S0001",
+      "T0001_D00_S0101",
+      "T0001_D00_S1001",
+      "T0001_D00_S1101",
+      "T0001_D01_S0001",
+      "T0001_D01_S0101",
+      "T0001_D01_S1001",
+      "T0001_D01_S1101",
+      "T0001_D10_S0001",
+      "T0001_D10_S0101",
+      "T0001_D10_S1001",
+      "T0001_D10_S1101"
+    ],
     "selection": "the same four segment numbers at each distance (D00 20-40 m, D01 40-80 m, D10 80-150 m), fixed before any test recording was downloaded; 13 of the 48 Phantom 3 recordings"
   },
   "columns": {
@@ -21,5 +34,16 @@
     "channel": "strongest narrowband channel, 0..36 on a 2.048 MHz raster from 2403.4 MHz; empty = none found",
     "e00..e36": "median power of each channel during the burst, dB over its noise floor"
   },
-  "notes": ["Channel labels are measured from the signal; the dataset has no hop log."]
+  "notes": [
+    "Channel labels are measured from the signal; the dataset has no hop log."
+  ],
+  "second_table": {
+    "file": "dronerfa_phantom3_holdout_hops.csv",
+    "recordings": [
+      "T0001_D00_S0110",
+      "T0001_D01_S0110",
+      "T0001_D10_S0110"
+    ],
+    "use": "downloaded after Experiment 45 was finished, to judge the channel-count search (Experiment 46); same columns, extractor and licence"
+  }
 }

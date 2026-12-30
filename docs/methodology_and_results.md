@@ -1221,8 +1221,7 @@ is never scored.
   saw the identical rule in training. On the Mavic, whose patterns differ between captures, the same
   networks did much worse than OTS.
 - *The channel count matters.* 36 channels are ever used; the modulus is 37. Told 36, OTS drops to
-  0.33 / 0.61. We read 37 off the setup recording by eye. A fielded system would have to search the
-  modulus, which the rule-search expert does not do.
+  0.33 / 0.61. We read 37 off the setup recording by eye. §5.26 adds a search for it.
 
 **A defect this exposed.** `ChannelPredictor` could not be built for 37 channels at all: two LFSR
 experts exist only for powers of two. `prediction_expert_specs` now leaves them out in that case, as
@@ -1232,6 +1231,45 @@ the switch tracker already did. Power-of-two results are unaffected.
 stretches, labels measured from the signal. Y. Li et al. report a "label-prediction score" of 0.903
 (0.835 without attention) on this dataset; its definition and their train/test split are not in
 the abstract, so neither 0.923 nor 0.890 may be read as beating or matching it.
+
+### 5.26 Searching for the channel count — `exp46_channel_count.png`
+
+![exp46_channel_count.png](figures/exp46_channel_count.png)
+
+*Three Phantom 3 recordings (one per distance) downloaded only after the option was built; 24
+simulated hoppers per sensor.* Every rule family works modulo the channel count the predictor is given.
+`prediction_expert_specs(M, any_modulus=True)` adds one family to rule search: constant steps
+of any modulus from `M/2` (at most 24 below `M`) to `M + 1`, on any block of channels, with one value optionally
+skipped. `M` then only has to be a rough upper bound.
+
+| Told | next hop, cold | next hop, carry | next 25 ms IoU, cold |
+|---|---|---|---|
+| 36 (channels in use) | 0.335 → **0.722** | 0.612 → **0.903** | 0.289 → **0.998** |
+| 37 (true modulus) | 0.764 → 0.793 | 0.949 → 0.932 | 0.891 → 0.914 |
+| 40 (fits the band) | 0.590 → 0.733 | 0.931 → 0.920 | 0.844 → 0.914 |
+| 41 | 0.388 → **0.746** | 0.625 → **0.896** | 0.333 → **0.925** |
+| 48 | 0.386 → **0.742** | 0.644 → **0.899** | 0.386 → **0.940** |
+
+- *It removes the dependence on the guess.* With the search the cold score is 0.72–0.79 and the
+  carried one 0.90–0.93 whatever count is given. Without it 41 instead of 40 is enough to fall
+  from 0.93 to 0.63. That 37–40 work at all is partly luck: `pary_bm` works modulo the largest prime up
+  to `M`, which is 37 for all of them.
+- *It also learns the skipped channel*, which no other family can express.
+- *It costs a little when the count was already right*: −0.01 to −0.02 carried, all of it in the first hop
+  or two after a recording gap, where rule search needs two hops to re-synchronise.
+- *In simulation* (random step, modulus, offset and skip inside 40 channels, typical sensor) accuracy
+  after ten hops goes from 0.55 to 0.92.
+- *No harm elsewhere* (a one-off check, not re-run by `exp46`). Over 39 generator families at two sensors (`M = 16`, 16 seeds) the largest
+  loss in mean accuracy is 0.002; Mavic 3 Pro results are unchanged; no measurable extra time per hop.
+
+**Why it is off by default.** The bar set beforehand was that, told 40, it must match the
+hand-set 37 on these recordings. It does on the next 25 ms (0.914 against 0.891 cold, equal carried) and
+misses on the next hop (0.733 against 0.764 cold, 0.920 against 0.949 carried). Cold, that is the hop it
+takes to find the modulus out. Use it whenever the count is not known for certain.
+
+**Speed, with or without it.** The first five hops of a cold start take about 25 ms each on one core,
+longer than this link's 7 ms slot, because the whole rule library is still alive; the median hop
+takes 3–8 ms.
 
 ---
 
