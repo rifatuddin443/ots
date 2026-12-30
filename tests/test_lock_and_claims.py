@@ -1,13 +1,13 @@
 """Finding a hop rule, keeping it, and not claiming more than was tested.
 
-Each test pins one of the failures that recorded drones exposed (exp44), on hoppers with
+Each test pins one of the failures that recorded drones exposed (exp47), on hoppers with
 other parameters than theirs.
 """
 
 import numpy as np
 import pytest
 
-from experiments.exp45_recorded_like_hoppers import draw_hops, reflect
+from experiments.exp48_recorded_like_hoppers import draw_hops, reflect
 from fhew.channels import ChannelSet
 from fhew.config import build_bank, prediction_expert_specs
 from fhew.experts import (
@@ -240,7 +240,7 @@ def test_switch_tracker_does_not_lock_on_an_untested_claim():
     assert "lcg_full" not in locked
 
 
-def test_exp45_draws_what_it_says():
+def test_exp48_draws_what_it_says():
     rng = np.random.default_rng(0)
     for kind in ("step", "sweep", "sweep_change", "table", "ble", "random"):
         for _ in range(5):

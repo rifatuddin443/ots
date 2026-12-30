@@ -1209,7 +1209,7 @@ class LCGCryptanalysisHypothesis(Hypothesis):
     A constant step (multiplier 1) needs care. Until it has crossed a band edge it is a
     straight run, which a sweep that turns round at the edge fits just as well, so
     :attr:`claim_tested` holds the claim back until a clean hop has confirmed the
-    wrap-around. A DJI Mavic Pro hops in exactly such a reflected sweep (exp44).
+    wrap-around. A DJI Mavic Pro hops in exactly such a reflected sweep (exp47).
     """
 
     def __init__(self, label: str, channels: ChannelSet, min_run: int = 6):
@@ -2583,7 +2583,7 @@ class FixedShareMixture(Expert):
     carry a detection. A slot with nothing detected says little about which
     expert is right when ``P_d`` is low, yet the share step still bleeds a
     fraction ``alpha`` of a locked expert's weight to the others; over a long
-    silence that flattens the weights (exp30). The default keeps the original
+    silence that flattens the weights (exp52). The default keeps the original
     every-slot share.
     """
 

@@ -61,11 +61,11 @@ from experiments import (
     exp42_private_hopper,
     exp43_propose_verify_mix,
     exp44_rfuav,
-    exp44_tampere_recordings,
-    exp45_recorded_like_hoppers,
-    exp46_tampere_literature,
-    exp44_real_mavic3pro,
-    exp45_real_phantom3,
+    exp47_tampere_recordings,
+    exp48_recorded_like_hoppers,
+    exp49_tampere_literature,
+    exp45_real_mavic3pro,
+    exp46_real_phantom3,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -117,22 +117,23 @@ EXPERIMENTS = {
     "exp42": exp42_private_hopper,
     "exp43": exp43_propose_verify_mix,
     "exp44": exp44_rfuav,
-    "exp47": exp44_tampere_recordings,
-    "exp48": exp45_recorded_like_hoppers,
-    "exp49": exp46_tampere_literature,
-    "exp45": exp44_real_mavic3pro,
-    "exp46": exp45_real_phantom3,
+    "exp47": exp47_tampere_recordings,
+    "exp48": exp48_recorded_like_hoppers,
+    "exp49": exp49_tampere_literature,
+    "exp45": exp45_real_mavic3pro,
+    "exp46": exp46_real_phantom3,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
 # slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
-#: opt-in (--only): the RL / deep-learning runs, and the real-data tests exp44-exp52,
-#: which read recorded datasets and take minutes to hours
+#: opt-in (--only): the RL / deep-learning runs, and the real-data tests exp44-exp49,
+#: which read recorded datasets and take minutes to hours. exp50-exp52 (InSecTT BLE,
+#: LOG-a-TEC 6TiSCH) need the dataset archive and run standalone with --data.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
-                   *(f"exp{i}" for i in range(44, 53))}
+                   *(f"exp{i}" for i in range(44, 50))}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.

@@ -1129,9 +1129,9 @@ implementation is built for and this repo leaves to the user (d'Ascoli et al. 20
 clean-integer-sequence precedent; the lossy sensor and the behavioural reward are what is
 new).
 
-### 5.24 A real drone: DJI Mavic 3 Pro hops from RFUAV — `exp44_real_mavic3pro.png`
+### 5.24 A real drone: DJI Mavic 3 Pro hops from RFUAV — `exp45_real_mavic3pro.png`
 
-![exp44_real_mavic3pro.png](figures/exp44_real_mavic3pro.png)
+![exp45_real_mavic3pro.png](figures/exp45_real_mavic3pro.png)
 
 *Measured signals, not simulation. Two public RFUAV captures of one DJI Mavic 3 Pro
 (100 MS/s IQ at 5.8 GHz), 2,436 hop slots of which 1,973 hold a hop inside the recorded band.
@@ -1182,9 +1182,9 @@ they are not those authors' systems. Published scores (about 0.9 and 0.903) use 
 recordings and a score whose definition is not in the abstracts, so they must not be
 set beside the IoU here.
 
-### 5.25 A second real drone: DJI Phantom 3 from DroneRFa — `exp45_real_phantom3.png`
+### 5.25 A second real drone: DJI Phantom 3 from DroneRFa — `exp46_real_phantom3.png`
 
-![exp45_real_phantom3.png](figures/exp45_real_phantom3.png)
+![exp46_real_phantom3.png](figures/exp46_real_phantom3.png)
 
 *The dataset and drone of Y. Li et al. (2026). Twelve recordings, the same four segment numbers
 at each of three distances (20–150 m), fixed before any was downloaded; a thirteenth served to
@@ -1239,9 +1239,9 @@ the abstract, so neither 0.923 nor 0.890 may be read as beating or matching it.
 
 ---
 
-### 5.24 Recorded drone control links — `exp44_tampere_recordings.png`
+### 5.24 Recorded drone control links — `exp47_tampere_recordings.png`
 
-![exp44_tampere_recordings.png](figures/exp44_tampere_recordings.png)
+![exp47_tampere_recordings.png](figures/exp47_tampere_recordings.png)
 
 **Input.** All 19 IQ recordings of the Tampere dataset (Zenodo 4264467, CC BY 4.0): ten drones in an
 anechoic chamber, 1.0 s per file at 2.4 GHz and 0.5 s at 5.7 or 5.8 GHz. The extracted
@@ -1267,7 +1267,7 @@ Mambo follows Bluetooth LE channel selection with period 37 (96 of 96 comparable
 Yuneec link has an irregular table of period 64, closed by overlaps at both ends of the two files.
 Four links do not hop and are refused or flagged.
 
-**Results.** The README section on `exp44` has the table. The first run (commit `702ae36`) exposed the
+**Results.** The README section on `exp47` has the table. The first run (commit `702ae36`) exposed the
 weaknesses that Section 5.25 fixes. With the fixes, OTS top-1 is 1.00 on the constant-step
 links as recorded and under light simulated loss, and 0.94 to 0.97 under contested loss (first
 run: 0.56 to 0.80; repeating the last step: 0.10 to 0.16). On the Mavic Pro it is 0.98 (first run
@@ -1281,9 +1281,9 @@ this is a check and not a test. `M`, the slot clock and the noise floor are esti
 whole recording, and `lfsr` / `filtered_lfsr` are left out wherever `M` is not a power of two,
 which is everywhere but the Mavic Pro.
 
-### 5.25 Finding a hop rule, keeping it, and not over-claiming — `exp45_recorded_like_hoppers.png`
+### 5.25 Finding a hop rule, keeping it, and not over-claiming — `exp48_recorded_like_hoppers.png`
 
-![exp45_recorded_like_hoppers.png](figures/exp45_recorded_like_hoppers.png)
+![exp48_recorded_like_hoppers.png](figures/exp48_recorded_like_hoppers.png)
 
 *30 episodes per cell, 240 slots, `M` from 20 to 59 and every other parameter drawn per episode.
 Sensors: clean (0.995, 0.03 phantoms per slot), light (0.95, 0.16), typical (0.8, 0.32), contested
@@ -1339,9 +1339,9 @@ tables above carry the new numbers. Two results are slightly worse: the conteste
 set in exp38 panel D grows from 9.7 to 10.0 channels (3.2 to 3.9 debiased), and in exp18 one of 30
 switches goes undetected at the contested sensor, where none had.
 
-### 5.26 Published hop predictors on the recorded links — `exp46_tampere_literature.png`
+### 5.26 Published hop predictors on the recorded links — `exp49_tampere_literature.png`
 
-![exp46_tampere_literature.png](figures/exp46_tampere_literature.png)
+![exp49_tampere_literature.png](figures/exp49_tampere_literature.png)
 
 *Top-1 over the second half of each recording; contested and light values average 10 noise draws.*
 
@@ -1351,7 +1351,7 @@ Transformer over delay vectors (Cao et al., ICSPS 2025) and Bluetooth LE paramet
 adds what a receiver that knows the Bluetooth standard would do: 37 data channels, increments 5 to 16, and the remapping rule.
 
 **Training.** A recording gives 23 to 99 labelled hops in its first half, so the networks are trained in three ways: on that half alone, on
-simulated hoppers of the `exp45` kinds at the link's `M`, and on both. Nothing is held out of the half for early stopping, as that would be
+simulated hoppers of the `exp48` kinds at the link's `M`, and on both. Nothing is held out of the half for early stopping, as that would be
 3 to 15 hops; with it, the TCN kept a network from step 25 and scored 0.64 instead of 0.72 on the Inspire 2.
 
 | Mean top-1, 12 links | recorded: first half | recorded: simulated | recorded: both | contested: first half | contested: simulated | contested: both |
@@ -1449,7 +1449,7 @@ algebraic cryptanalysis because its short period makes it trivially Markov; a
 larger `M` would separate the two experts. (2) Calibration ECE (0.154) is pulled
 up by confident mid-range errors on boundary sources under a short window. (3)
 The e-process bound is proven only for in-bank truths; out-of-bank protection is
-empirical, via `H_0`. (4) Results are simulation-only except `exp44` and `exp45` (two real drones), with parameter ranges
+empirical, via `H_0`. (4) Results are simulation-only except `exp45` and `exp46` (two real drones), with parameter ranges
 calibrated-or-assumed as labelled. These are reported as first-class results
 rather than smoothed over, consistent with the methodology's emphasis on
 measured shortfalls over unfounded guarantees.

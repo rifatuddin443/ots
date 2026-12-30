@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from experiments import exp44_real_mavic3pro as E44
-from experiments import exp45_real_phantom3 as E45
+from experiments import exp45_real_mavic3pro as E45
+from experiments import exp46_real_phantom3 as E46
 from fhew import realdata as R
 
 
@@ -70,16 +70,16 @@ def test_forecasts_are_causal(caps):
     later = mask.copy()
     later[50:] = np.roll(later[50:], 7, axis=1)
     for name in ("ots", "ppm", "repeat12"):
-        a, b = E44.run_online(name, mask), E44.run_online(name, later)
+        a, b = E45.run_online(name, mask), E45.run_online(name, later)
         assert np.array_equal(a[:51], b[:51])
-    a = E44.rollout("ots", mask, [40])
-    assert np.array_equal(a, E44.rollout("ots", later, [40]))
+    a = E45.rollout("ots", mask, [40])
+    assert np.array_equal(a, E45.rollout("ots", later, [40]))
 
 
 def test_ots_learns_the_real_pattern(caps):
     """Default predictor, first regime of the first capture (132 slots)."""
     c = caps["pack1"]
-    p = E44.run_online("ots", R.native_detections(c)[:132])
+    p = E45.run_online("ots", R.native_detections(c)[:132])
     late = slice(36, 132)
     ok = c.truth[late] >= 0
     assert (p[late].argmax(1) == c.truth[late])[ok].mean() > 0.9
@@ -92,7 +92,7 @@ def phantom():
 
 
 def test_phantom_table_follows_one_rule(phantom):
-    assert len(phantom) == 13 and E45.SETUP in phantom
+    assert len(phantom) == 13 and E46.SETUP in phantom
     steps, seen = [], []
     for stretches in phantom.values():
         for s in stretches:
@@ -115,18 +115,18 @@ def test_narrowband_rejects_wide_bursts():
 
 
 def test_phantom_run_is_causal_and_infers_the_rule(phantom):
-    st = phantom[E45.SETUP][:3]
-    probs, multi = E45.run(E45.OTS(), st, carry=False, ahead=True)
-    late = np.concatenate([h[5:] for h in E45.hits(st, probs)])
+    st = phantom[E46.SETUP][:3]
+    probs, multi = E46.run(E46.OTS(), st, carry=False, ahead=True)
+    late = np.concatenate([h[5:] for h in E46.hits(st, probs)])
     assert np.nanmean(late) > 0.8
-    assert all(set(c) == set(range(E45.HISTORY, len(s) - E45.HORIZON + 1))
+    assert all(set(c) == set(range(E46.HISTORY, len(s) - E46.HORIZON + 1))
                for s, c in zip(st, multi))
     cut = R.Stretch(st[0].recording, 0, st[0].truth[:8], st[0].energy_db[:8])
-    again, _ = E45.run(E45.OTS(), [cut], carry=False)
+    again, _ = E46.run(E46.OTS(), [cut], carry=False)
     assert np.array_equal(again[0], probs[0][:8])
 
 
 def test_window_iou():
     s = R.Stretch("x", 0, np.array([1, 2, -1, 4]), np.zeros((4, 37)))
-    assert E45.window_iou(s, 0, [1, 2, 9, 4]) == 1.0     # the unlabelled slot is not scored
-    assert E45.window_iou(s, 0, [1, 9, 9, 9]) == pytest.approx(1 / 5)
+    assert E46.window_iou(s, 0, [1, 2, 9, 4]) == 1.0     # the unlabelled slot is not scored
+    assert E46.window_iou(s, 0, [1, 9, 9, 9]) == pytest.approx(1 / 5)

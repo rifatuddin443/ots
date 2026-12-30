@@ -1,4 +1,4 @@
-"""BLE channel selection and the single-channel reconstruction (exp28)."""
+"""BLE channel selection and the single-channel reconstruction (exp50)."""
 
 import numpy as np
 import pytest

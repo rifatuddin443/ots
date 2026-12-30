@@ -9,7 +9,7 @@
 The recordings are licensed under
 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/), and the
 extracted sequences are a modified form of them: bursts were detected, assigned to channels
-and time slots, and everything else was discarded. `experiments/exp44_tampere_recordings.py`
+and time slots, and everything else was discarded. `experiments/exp47_tampere_recordings.py`
 needs only these files.
 
 The recordings themselves (8.6 GB) are not in the repository. To extract again, put the

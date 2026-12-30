@@ -104,7 +104,7 @@ radio, so some radios give one 120-slot engagement. Details: README, "Real radio
 ---
 ## 2026-12-30 — Word document with the dataset and all results
 
-**New.** `docs/OTS_full_results.docx`: the dataset, the test set-up, every result of exp44, exp45 and exp46 and every graph (12 figures,
+**New.** `docs/OTS_full_results.docx`: the dataset, the test set-up, every result of exp47, exp48 and exp49 and every graph (12 figures,
 27 tables), with each method on each link in an appendix. No new measurements. `docs/OTS_drone_results.docx` is unchanged.
 
 ## 2026-12-30 — Word document describing the Tampere dataset
@@ -112,11 +112,11 @@ radio, so some radios give one 120-slot engagement. Details: README, "Real radio
 **New.** `docs/Tampere_drone_dataset.docx`: the 19 recordings, the twelve hopping links, the wide signals, how to read the files, the
 extracted hop files, limits, licence and checksums. All 19 files were checked against the MD5 sums on Zenodo.
 
-## 2026-12-29 — Published hop predictors on the recorded drones (exp46)
+## 2026-12-29 — Published hop predictors on the recorded drones (exp49)
 
-**New.** `experiments/exp46_tampere_literature.py` runs the six re-implemented methods of `experiments/rfuav_baselines.py` (copied
+**New.** `experiments/exp49_tampere_literature.py` runs the six re-implemented methods of `experiments/rfuav_baselines.py` (copied
 unchanged from `claude/inspiring-feynman-bsrjoy`, commit `950843b`) on the twelve Tampere links and on simulated hoppers. It trains the networks in
-three ways and adds `BLEFollower`, a Bluetooth LE follower that knows the standard. `exp45.draw_hops` takes an optional `M`. 8 tests. The Word
+three ways and adds `BLEFollower`, a Bluetooth LE follower that knows the standard. `exp48.draw_hops` takes an optional `M`. 8 tests. The Word
 report has a new section 3 and an appendix with every method on every link.
 
 **Result.** Mean top-1 over the links, second half: as recorded OTS 0.88, best published 0.86; contested 0.82 against 0.51.
@@ -126,7 +126,7 @@ OTS is beaten on the Mambo under contested loss and on both Yuneec links.
 held-out score stays at zero, the first checkpoint wins. That lowered the TCN here by up to 0.2 on single links, and may do the same to the
 trained networks on the shorter RFUAV records.
 
-## 2026-12-29 — Fixes for the weaknesses the recorded drones exposed (exp45)
+## 2026-12-29 — Fixes for the weaknesses the recorded drones exposed (exp48)
 
 **Changed (`fhew/experts.py`, `fhew/tracker.py`, `fhew/config.py`), all on by default.**
 
@@ -138,7 +138,7 @@ trained networks on the shorter RFUAV records.
   confirmed. `HypothesisBank.claim_stands` / `refuted_at` say whether later hops have refuted a
   declared family. `declared` and `tau_stop` keep their meaning.
 
-**Measured.** `exp45` (new): simulated hoppers of the recorded kinds with random parameters, against the
+**Measured.** `exp48` (new): simulated hoppers of the recorded kinds with random parameters, against the
 code before the fixes on the same episodes. Contested sensor, second half: constant step 0.76 →
 1.00, reflected sweep 0.41 → 1.00, with a step change 0.17 → 0.92, random table 0.46 → 0.80,
 Bluetooth LE 0.49 → 0.93, random 0.03 → 0.03. False declarations 66 → 17 of 720, one still standing at
@@ -153,11 +153,11 @@ switch of 30 (exp18, contested).
 exp43 (need torch), exp25 (runtime), exp26 and exp27 (closed-loop evasion and deception) and exp30
 still come from the predictor before this change.
 
-## 2026-12-29 — Recorded drones: OTS on the Tampere dataset (exp44)
+## 2026-12-29 — Recorded drones: OTS on the Tampere dataset (exp47)
 
 **New.** `fhew/recordings.py` turns an int16 IQ recording into the `Observation` stream.
 `scripts/extract_hops.py` runs it (settings in `configs/tampere.yaml`), and
-`experiments/exp44_tampere_recordings.py` runs OTS on the result. The extracted hop sequences are
+`experiments/exp47_tampere_recordings.py` runs OTS on the result. The extracted hop sequences are
 in `data/tampere/hops` with attribution (Zenodo 4264467, CC BY 4.0). 26 tests: known sequences
 rendered to IQ must come back exactly, and every stored sequence must follow its documented rule.
 
@@ -175,7 +175,7 @@ hold hopping links too.
 **Open, in OTS itself.** Four weaknesses: a false `lcg_full` on the Mavic Pro, repeat rules discarded too
 early, a known rule lost under the contested sensor, no model of a reflected sweep. Fixed the
 same day, see the entry above. The scores in this entry are from before the fixes.
-## 2026-12-30 — Second real drone: DJI Phantom 3 from DroneRFa (`exp45`)
+## 2026-12-30 — Second real drone: DJI Phantom 3 from DroneRFa (`exp46`)
 
 **Data.** `scripts/extract_dronerfa_hops.py` → `data/dronerfa_phantom3_hops.csv` (13 recordings,
 CC BY-NC-SA 4.0, see the `.source.json`). DroneRFa is continuous for only 0.1 s at a time.
@@ -190,7 +190,7 @@ of two. The LFSR experts are now left out there, as `tracker_bank_specs` already
 `POWER_OF_TWO_FAMILIES` and `is_power_of_two` moved from `fhew/tracker.py` to `fhew/config.py`
 (still importable from the tracker).
 
-## 2026-12-29 — First test on real hops: DJI Mavic 3 Pro (`exp44`)
+## 2026-12-29 — First test on real hops: DJI Mavic 3 Pro (`exp45`)
 
 **Data.** `scripts/extract_rfuav_hops.py` turns the raw IQ of RFUAV's DJI Mavic 3 Pro captures
 into `data/rfuav_mavic3pro_hops.csv` (2,436 continuous hop slots, 1,973 in-band hops, per-channel

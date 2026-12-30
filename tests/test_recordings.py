@@ -1,4 +1,4 @@
-"""The recording front end (fhew.recordings) and the experiment that runs on it (exp44).
+"""The recording front end (fhew.recordings) and the experiment that runs on it (exp47).
 
 The IQ tests render a *known* hop sequence to a file and require it back exactly, with
 the faults met in the first real recording: a video downlink over some of the hop
@@ -8,7 +8,7 @@ channels, a DC line, an IQ image, start jitter.
 import numpy as np
 import pytest
 
-from experiments import exp44_tampere_recordings as E44
+from experiments import exp47_tampere_recordings as E47
 from fhew.recordings import (
     EMPTY,
     Burst,
@@ -257,7 +257,7 @@ STEPS = {"DJI_inspire_2_2G": (45, 2), "DJI_inspire_2_5G": (42, 5), "DJI_matrice_
 
 
 def test_recorded_sequences_follow_the_documented_rules():
-    recs = {r.name: r for r in E44.load_hops()}
+    recs = {r.name: r for r in E47.load_hops()}
     usable = {n for n, r in recs.items() if not r.problems()}
     assert usable == set(STEPS) | {"DJI_mavic_pro_2G", "Parrot_mambo_control_2G",
                                    "Yuneec_typhoon_h_2G_strong", "Yuneec_typhoon_h_2G_weak"}
@@ -278,25 +278,25 @@ def test_recorded_sequences_follow_the_documented_rules():
         assert find_cycle(ref[name])["period"] == 64
 
 
-# ------------------------------------------------------------------------ exp44
+# ------------------------------------------------------------------------ exp47
 def test_slots_without_a_detected_hop_are_not_scored():
     """Truth ``-1`` must not be read as the last channel."""
     M = 12
 
-    class LastChannel(E44.Unigram):
+    class LastChannel(E47.Unigram):
         def predict(self):
             return np.eye(self.M)[self.M - 1]
 
     seq = random_hops(60, M=M - 1, empty=range(20, 40))
     seq[1] = 0                                # the last channel never occurs
-    r = E44.run_baseline(LastChannel(M), seq, recording(seq, M).observations())
-    assert r["top1"] == 0.0 and r["n"] == 60 - E44.WARMUP - 1 - 20
+    r = E47.run_baseline(LastChannel(M), seq, recording(seq, M).observations())
+    assert r["top1"] == 0.0 and r["n"] == 60 - E47.WARMUP - 1 - 20
 
 
 def test_ots_on_the_inspire_2_hop_rule():
     """c + 2 mod 45, 72 hops: what the 2.4 GHz recording holds."""
     rec = recording((21 + 2 * np.arange(72)) % 45, 45, name="inspire-like")
-    out = E44.analyse(rec, n_seeds=2, n_shuffles=3)
+    out = E47.analyse(rec, n_seeds=2, n_shuffles=3)
     assert out["measured"]["ots"]["top1"] == 1.0
     assert out["measured"]["ots"]["coverage"] == 1.0
     assert out["shuffled"]["max_top1"] < 0.2
@@ -309,19 +309,19 @@ def test_ots_on_the_inspire_2_hop_rule():
 
 def test_ots_gains_nothing_on_random_hops(tmp_path):
     rec = recording(random_hops(80, 37), 37, name="random")
-    results = E44.compute(n_seeds=1, n_shuffles=4, recordings=[rec])
+    results = E47.compute(n_seeds=1, n_shuffles=4, recordings=[rec])
     r = results["recordings"][0]
     assert r["measured"]["ots"]["top1"] < 0.15 and r["shuffled"]["p_value"] > 0.05
     assert r["cycle"] is None and "looped" not in r
     assert r["identification"]["claim_holds"] is not True
-    assert "random" in E44.report(results)
-    assert E44.plot(results, tmp_path / "f.png").exists()
+    assert "random" in E47.report(results)
+    assert E47.plot(results, tmp_path / "f.png").exists()
 
 
-def test_exp44_without_usable_data_says_so(tmp_path):
-    none = E44.compute(hops_dir=tmp_path)
+def test_exp47_without_usable_data_says_so(tmp_path):
+    none = E47.compute(hops_dir=tmp_path)
     assert "extract_hops" in none["meta"]["error"]
-    bad = E44.compute(recordings=[recording(np.arange(20) % 12, 12)])
+    bad = E47.compute(recordings=[recording(np.arange(20) % 12, 12)])
     assert bad["recordings"] == [] and "hops detected" in bad["skipped"][0]["problems"][0]
     for results in (none, bad):
-        assert E44.report(results) and E44.plot(results, tmp_path / "f.png").exists()
+        assert E47.report(results) and E47.plot(results, tmp_path / "f.png").exists()

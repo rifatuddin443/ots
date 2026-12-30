@@ -1,8 +1,8 @@
-"""The 6TiSCH (LOG-a-TEC) loader and exp29's episode runner on synthetic logs."""
+"""The 6TiSCH (LOG-a-TEC) loader and exp51's episode runner on synthetic logs."""
 
 import numpy as np
 
-from experiments import exp29_tsch_logatec as E29
+from experiments import exp51_tsch_logatec as E51
 from experiments import tsch_logatec as T
 
 # The two TSCH-LOG examples in the dataset's README, a missed reception and noise.
@@ -72,9 +72,9 @@ def test_streams_keep_tx_on_the_shared_cell_one_row_per_slotframe_and_channel():
 def test_run_task_learns_the_cycle_from_sparse_real_style_detections():
     rng = np.random.default_rng(2)
     window, k0 = 200, 123457
-    true = [E29.CH_INDEX[c] for c in T.slot_channel(k0 + np.arange(window))]
+    true = [E51.CH_INDEX[c] for c in T.slot_channel(k0 + np.arange(window))]
     obs = [(t, true[t]) for t in range(window) if rng.random() < 0.3]
-    r = E29.run_task({"stream": "network", "win": 0, "k0": k0, "window": window,
+    r = E51.run_task({"stream": "network", "win": 0, "k0": k0, "window": window,
                       "p_d": 0.3, "p_fa": 0.0, "obs": obs})
     assert r["proposed"]["top1_steady"] == 1.0 and r["proposed"]["lock"] is not None
     assert r["proposed"]["top1_observed"] > 0.8          # whole window, learning included
@@ -86,7 +86,7 @@ def test_run_task_learns_the_cycle_from_sparse_real_style_detections():
 def test_literature_tasks_cut_segments_inside_the_run_with_relative_offsets():
     st = {"network": {"k": np.arange(0, 20000, 2), "ch": T.slot_channel(np.arange(0, 20000, 2))},
           "node_5": {"k": np.array([30000]), "ch": T.slot_channel(np.array([30000]))}}
-    tasks = E29.literature_tasks(st, 0, 40000, n_segments=2, seeds=(0,), steps=5)
+    tasks = E51.literature_tasks(st, 0, 40000, n_segments=2, seeds=(0,), steps=5)
     assert [t["stream"] for t in tasks] == ["network"] * 2 + ["node_5"] * 2
     for t in tasks:
         assert 0 < t["k0"] and t["k0"] + t["length"] < 40000
@@ -99,12 +99,12 @@ def test_literature_task_scores_every_method_on_the_same_second_half():
     rng = np.random.default_rng(0)
     L, k0 = 400, 9871
     ks = np.nonzero(rng.random(L) < 0.4)[0]
-    obs = [(int(k), E29.CH_INDEX[int(c)]) for k, c in zip(ks, T.slot_channel(k0 + ks))]
-    r = E29.literature_task({"stream": "network", "seg": 0, "k0": k0, "length": L,
+    obs = [(int(k), E51.CH_INDEX[int(c)]) for k, c in zip(ks, T.slot_channel(k0 + ks))]
+    r = E51.literature_task({"stream": "network", "seg": 0, "k0": k0, "length": L,
                              "obs": obs, "seeds": (0,), "steps": 10})
-    assert set(r["results"]) == set(E29.LIT_METHODS)
+    assert set(r["results"]) == set(E51.LIT_METHODS)
     assert all(v["n"] == L - L // 2 for v in r["results"].values())
     assert r["results"]["ots"]["top1"] > 0.95             # learns the cycle with no labels
     assert r["n_detections"] == len(obs)
-    s = E29.summarise_literature([r])
+    s = E51.summarise_literature([r])
     assert s["groups"]["network"]["ots"] == r["results"]["ots"]["top1"]

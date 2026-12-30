@@ -1,4 +1,4 @@
-"""Experiment 44: OTS on recorded drone control links (Tampere, Zenodo 4264467).
+"""Experiment 47: OTS on recorded drone control links (Tampere, Zenodo 4264467).
 
 Every other experiment draws its hop sequences from ``fhew.generators``. This one reads
 them from the air: ``fhew.recordings`` turns each IQ recording into a slotted stream of
@@ -27,7 +27,7 @@ are the training-free predictors of exp23, ``unigram`` guesses the commonest cha
 **Two predictors.** ``ots`` is the default predictor. ``ots_no_filters`` leaves out its
 ``sweep`` and ``cycle`` experts. Those two were added after the first run on these
 recordings showed what was missing, so for them this data is a check and not a blind test;
-the simulated hoppers of exp45 are where they are measured.
+the simulated hoppers of exp48 are where they are measured.
 
 **Not scored.** The true generator of a commercial link is not known, so there is no
 identification accuracy. The bank's answer is reported, and if it names a deterministic
@@ -66,7 +66,7 @@ from fhew.sensor import SensorModel
 from fhew.stats import mean_ci, wilson_ci
 from fhew.tracker import POWER_OF_TWO_FAMILIES, is_power_of_two, tracker_bank_specs
 
-NAME = "exp44_tampere_recordings"
+NAME = "exp47_tampere_recordings"
 HOPS_DIR = Path("data/tampere/hops")
 
 #: the experts added after the first run on these recordings

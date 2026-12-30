@@ -1,4 +1,4 @@
-"""Experiment 44: next-hop prediction on a real drone (DJI Mavic 3 Pro, RFUAV recordings).
+"""Experiment 45: next-hop prediction on a real drone (DJI Mavic 3 Pro, RFUAV recordings).
 
 Every other experiment is simulated. Here the predictor of Experiment 14 runs, unchanged and
 untuned, on the control link of a real DJI Mavic 3 Pro: 2,436 hop slots from two public RFUAV
@@ -44,7 +44,7 @@ from fhew.sensor import SensorModel
 from fhew.stats import holm, paired_test
 from fhew.tracker import SwitchTracker
 
-NAME = "exp44_real_mavic3pro"
+NAME = "exp45_real_mavic3pro"
 M = N_CHANNELS
 SENSOR = (0.8, 0.02)
 OOB = M - 1                    # never used by the link in either capture

@@ -1,8 +1,8 @@
-"""exp30's share-rate runs and the share-on-detections option."""
+"""exp52's share-rate runs and the share-on-detections option."""
 
 import numpy as np
 
-from experiments import exp30_share_rate as E30
+from experiments import exp52_share_rate as E52
 from experiments import tsch_logatec as T
 from fhew.channels import ChannelSet
 from fhew.config import prediction_expert_specs
@@ -50,9 +50,9 @@ def test_default_mixture_is_unchanged_by_the_option_on_dense_streams():
 def test_segment_task_splits_the_second_half_by_time_since_a_detection():
     L, k0 = 400, 777
     ks = np.arange(0, 120, 3)
-    obs = [(int(k), E30.E29.CH_INDEX[int(c)]) for k, c in zip(ks, T.slot_channel(k0 + ks))]
-    r = E30.segment_task({"stream": "node_1", "seg": 0, "k0": k0, "length": L, "obs": obs})
-    for k, _, _ in E30.CONFIGS:
+    obs = [(int(k), E52.E51.CH_INDEX[int(c)]) for k, c in zip(ks, T.slot_channel(k0 + ks))]
+    r = E52.segment_task({"stream": "node_1", "seg": 0, "k0": k0, "length": L, "obs": obs})
+    for k, _, _ in E52.CONFIGS:
         n = sum(cnt for _, cnt in r[k]["by_since"])
         assert n == L - L // 2
     # silence from slot 120 on: the gated mixture keeps the cycle, alpha 0 too

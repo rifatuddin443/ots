@@ -1,4 +1,4 @@
-"""Experiment 28: next-channel prediction on real BLE hopping (InSecTT dataset).
+"""Experiment 50: next-channel prediction on real BLE hopping (InSecTT dataset).
 
 Every other experiment draws its hop sequences from the simulator. This one
 runs the same predictor on hop sequences that real radios produced: three BLE
@@ -61,7 +61,7 @@ from fhew.predict import ChannelPredictor
 from fhew.sensor import SensorModel
 from fhew.sim import Episode, run_bank
 
-NAME = "exp28_ble_insectt"
+NAME = "exp50_ble_insectt"
 
 M = B.N_DATA_CHANNELS
 WINDOW = 200            # hops per episode (scores WINDOW - 1 next-hop calls)

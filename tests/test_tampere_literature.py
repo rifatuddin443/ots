@@ -1,12 +1,12 @@
-"""exp46: the literature's hop predictors on the Tampere links."""
+"""exp49: the literature's hop predictors on the Tampere links."""
 
 import numpy as np
 import pytest
 
-from experiments import exp46_tampere_literature as X
+from experiments import exp49_tampere_literature as X
 from experiments import rfuav_baselines as B
-from experiments.exp44_tampere_recordings import load_hops, run_baseline
-from experiments.exp45_recorded_like_hoppers import draw_hops
+from experiments.exp47_tampere_recordings import load_hops, run_baseline
+from experiments.exp48_recorded_like_hoppers import draw_hops
 from fhew.channels import ChannelSet
 from fhew.sensor import SensorModel
 
@@ -25,7 +25,7 @@ def _ble(slots, h=11, start=3, used=None):
 def test_draw_hops_takes_a_channel_count_and_keeps_its_old_stream():
     M, hops = draw_hops("step", 50, np.random.default_rng(0), 15)
     assert M == 15 and hops.max() < 15
-    rng = np.random.default_rng(3)                      # M drawn first, as exp45 always did
+    rng = np.random.default_rng(3)                      # M drawn first, as exp48 always did
     assert draw_hops("table", 40, np.random.default_rng(3))[0] == int(rng.integers(20, 60))
 
 

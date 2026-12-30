@@ -136,7 +136,7 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     hybrids), `seed_beam_*` (weak-seed and truncated-LCG secrets anywhere in a
     ``beam_keyspace`` / full-modulus keyspace) and `bm_wide` (LFSRs and other
     GF(2)-linear generators up to length 32). Two exact filters cover what recorded
-    drones turned out to do (exp44) and hold their lock when a third of the clean slots
+    drones turned out to do (exp47) and hold their lock when a third of the clean slots
     are ghosts: `sweep` (a constant step, wrapped or reflected at the band edges) and
     `cycle` (any table that repeats within ``max_period`` hops).
 

@@ -1,4 +1,4 @@
-"""Experiment 45: next-hop prediction on a DJI Phantom 3 (DroneRFa recordings).
+"""Experiment 46: next-hop prediction on a DJI Phantom 3 (DroneRFa recordings).
 
 The dataset and drone Y. Li et al. (CNIOT 2026) report on. Twelve recordings, four at each of
 the three distances, chosen before any of them was looked at; a thirteenth
@@ -17,10 +17,10 @@ no channel repeats: copying the past is useless, the rule has to be inferred.
 * **C.** ``cold`` accuracy against the number of hops seen.
 * **D.** ``carry`` accuracy against distance.
 
-OTS is the default predictor with the sensor of Experiment 44, M = 37. ``M=36`` and ``M=40``
+OTS is the default predictor with the sensor of Experiment 45, M = 37. ``M=36`` and ``M=40``
 show what a wrong channel count does (36 channels are actually used; about 40 fit the band).
 ``same step`` adds the last observed step again, modulo 37: two lines of code that know what
-kind of rule to look for. The networks (as in Experiment 44) are trained on the setup
+kind of rule to look for. The networks (as in Experiment 45) are trained on the setup
 recording and the eight test recordings of the *other two* distances; mean of three seeds.
 """
 
@@ -36,7 +36,7 @@ import numpy as np
 from experiments import common as C
 from experiments import style
 from experiments.exp23_prediction_baselines import PPM, Markov1
-from experiments.exp44_real_mavic3pro import (NET_SEEDS, SENSOR, Modal, cnn_calls, tcn_probs,
+from experiments.exp45_real_mavic3pro import (NET_SEEDS, SENSOR, Modal, cnn_calls, tcn_probs,
                                               train_cnn, train_tcn)
 from fhew.baselines import torch_available
 from fhew.channels import ChannelSet
@@ -46,7 +46,7 @@ from fhew.realdata import PHANTOM3, load_stretches, to_observations
 from fhew.sensor import SensorModel
 from fhew.stats import holm, paired_test
 
-NAME = "exp45_real_phantom3"
+NAME = "exp46_real_phantom3"
 M = PHANTOM3.n_channels
 SETUP = "T0001_D00_S0000"
 HISTORY, HORIZON = 7, 4                    # 49 ms and 25 ms in 7 ms slots

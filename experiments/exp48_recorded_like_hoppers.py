@@ -1,6 +1,6 @@
-"""Experiment 45: does OTS find, and keep, the kinds of hop rule that real drones use?
+"""Experiment 48: does OTS find, and keep, the kinds of hop rule that real drones use?
 
-The recordings of exp44 showed OTS failing in four ways: it lost a rule it had already found
+The recordings of exp47 showed OTS failing in four ways: it lost a rule it had already found
 under heavy sensor loss, it threw a repeat rule away before the repeat came round, it had no
 model of a sweep that turns round at the band edges, and its bank declared a false family on
 such a sweep. Those recordings cannot also be the test of the fixes, since the fixes were made
@@ -17,7 +17,7 @@ contents, channel map.
 * ``random`` -- the control. Nothing can be learned, so anything above chance is an error.
 
 Arms: the default predictor, the same without the ``sweep`` and ``cycle`` filters, and the two
-baselines of exp44. Every arm sees the same episodes. The bank runs alongside. A constant step
+baselines of exp47. Every arm sees the same episodes. The bank runs alongside. A constant step
 is an LCG with multiplier 1, so ``lcg_full`` is a right answer on ``step``; on every other kind
 a declared deterministic family is false.
 """
@@ -34,7 +34,7 @@ import numpy as np
 from experiments import common as C
 from experiments import style
 from experiments.exp23_prediction_baselines import PPM
-from experiments.exp44_tampere_recordings import (
+from experiments.exp47_tampere_recordings import (
     FILTERS,
     SameStep,
     predictor_specs,
@@ -50,7 +50,7 @@ from fhew.sensor import SensorModel
 from fhew.stats import mean_ci
 from fhew.tracker import tracker_bank_specs
 
-NAME = "exp45_recorded_like_hoppers"
+NAME = "exp48_recorded_like_hoppers"
 
 KINDS = ("step", "sweep", "sweep_change", "table", "ble", "random")
 #: P_d and expected phantom detections per slot

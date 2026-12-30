@@ -1,11 +1,11 @@
-"""Experiment 29: next-channel prediction on real 6TiSCH (IEEE 802.15.4 TSCH) hopping.
+"""Experiment 51: next-channel prediction on real 6TiSCH (IEEE 802.15.4 TSCH) hopping.
 
-The second real-data test after exp28. Fifteen Contiki-NG devices of the
+The second real-data test after exp50. Fifteen Contiki-NG devices of the
 LOG-a-TEC outdoor testbed ran one 6TiSCH network for five days and logged every
 timeslot they took part in with its absolute slot number (ASN) and radio channel
 (Morano et al., Zenodo 7468518, CC-BY 4.0; loader :mod:`experiments.tsch_logatec`).
 
-Unlike exp28 nothing is rebuilt and nothing is simulated: the channels are the
+Unlike exp50 nothing is rebuilt and nothing is simulated: the channels are the
 logged ones, and so are the gaps. The network ran the 6TiSCH minimal schedule
 (one shared cell per 7-slot slotframe) and hopped by the TSCH rule
 ``channel = (11, 15, 20, 26)[ASN mod 4]``, which the run checks on every logged
@@ -24,7 +24,7 @@ Each window starts from nothing. Scores are next-channel top-1 over the last
 follows) and, as a check, over the slotframes in which a channel was actually
 logged. The sensor model gets each observer's measured activity rate as P_d and
 P_fa = 0 (no logged transmission is off the rule). Methods and expert ranges are
-exp28's: ``proposed`` (Fixed-Share + universal predictor), ``id_only``, exp23's
+exp50's: ``proposed`` (Fixed-Share + universal predictor), ``id_only``, exp23's
 Markov-1 and PPM-C, and the identification bank (MSPRT, delta 0.05, with H_0).
 
 The literature panel (``--literature``, :func:`literature_task`) adds the published
@@ -60,12 +60,12 @@ from fhew.predict import ChannelPredictor
 from fhew.sensor import Detection, Observation, SensorModel
 from fhew.sim import Episode, run_bank
 
-NAME = "exp29_tsch_logatec"
+NAME = "exp51_tsch_logatec"
 
 M = len(T.HOP_CHANNELS)
 WINDOW = {"network": 200, "node": 1000}     # slotframes per episode
 N_WINDOWS = {"network": 60, "node": 12}     # episodes per observer, spread over the run
-STEADY = 40              # top-1 over the last STEADY calls (exp14 / exp28)
+STEADY = 40              # top-1 over the last STEADY calls (exp14 / exp50)
 LOCK_MARGIN = 20         # "locked" = right on every call over at least this many final slots
 MAX_DET = 30             # learning curve by transmissions seen, up to this many
 LCG_SEED_MAX = 256       # exp14's enumeration ranges

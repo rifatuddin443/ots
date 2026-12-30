@@ -1,6 +1,6 @@
-"""Experiment 46: the literature's hop predictors on the Tampere drone links.
+"""Experiment 49: the literature's hop predictors on the Tampere drone links.
 
-exp44 compared OTS with one-line baselines. This one runs the published hop predictors of
+exp47 compared OTS with one-line baselines. This one runs the published hop predictors of
 :mod:`experiments.rfuav_baselines` (written for the RFUAV recordings; re-implemented from
 the papers' abstracts, not their code) on the same twelve drone links.
 
@@ -15,21 +15,21 @@ protocol would therefore decide the result, so there are three:
   often never leaves zero, and the network kept is then the first one looked at (measured on
   the TCN: 0.64 against 0.72 on the Inspire 2, 0.67 against 0.86 on the Matrice 100).
 * ``sim`` -- train on simulated hoppers with random parameters (the rule-based kinds of
-  exp45, at the link's own ``M``) and never on the recording. These are the kinds of rule
+  exp48, at the link's own ``M``) and never on the recording. These are the kinds of rule
   the recordings contain, so the networks are told in advance what OTS's experts are told.
 * ``tuned`` -- ``sim``, then fine-tuned on the first half of the recording.
 
 **Training-free methods** run online from the first hop and never see a label: OTS, the two
-simple baselines of exp44, and Bluetooth LE parameter recovery. The Parrot Mambo is a
+simple baselines of exp47, and Bluetooth LE parameter recovery. The Parrot Mambo is a
 Bluetooth link, so it also gets :class:`BLEFollower`, which knows the standard's channel
 numbering, modulus and remapping rule: what a receiver that already knows the protocol gets.
 
 Every method is scored on the same hops, the second half of each recording, as recorded and
-through the simulated lossy sensors of exp44 (the same noise draws).
+through the simulated lossy sensors of exp47 (the same noise draws).
 
 **Simulated hoppers.** Twelve links are few, and OTS was changed after looking at them. The
 simulation-trained networks and the training-free methods therefore also run on the same new
-episodes of the exp45 kinds, 240 slots each, at two channel counts, scored over the second half.
+episodes of the exp48 kinds, 240 slots each, at two channel counts, scored over the second half.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ from experiments import common as C
 from experiments import rfuav_baselines as B
 from experiments import style
 from experiments.exp23_prediction_baselines import PPM
-from experiments.exp44_tampere_recordings import (
+from experiments.exp47_tampere_recordings import (
     LOSSY,
     SameStep,
     load_hops,
@@ -54,7 +54,7 @@ from experiments.exp44_tampere_recordings import (
     run_baseline,
     run_ots,
 )
-from experiments.exp45_recorded_like_hoppers import SENSORS, draw_hops
+from experiments.exp48_recorded_like_hoppers import SENSORS, draw_hops
 from fhew import nn
 from fhew.channels import ChannelSet
 from fhew.conformal import ConformalChannelPredictor
@@ -64,7 +64,7 @@ from fhew.recordings import EMPTY, fit_sensor, resense
 from fhew.sensor import SensorModel
 from fhew.stats import mean_ci
 
-NAME = "exp46_tampere_literature"
+NAME = "exp49_tampere_literature"
 W, K = 32, 16                               # input window (slots) and hop prior (hops)
 SIM_KINDS = ("step", "sweep", "sweep_change", "table", "ble")
 SIM_SENSORS = ("clean", "light", "contested")
@@ -199,7 +199,7 @@ def _masks(obs) -> np.ndarray:
 
 
 def streams(rec, n_seeds: int) -> dict:
-    """The test streams of exp44: ``{condition: [(observations, SensorModel), ...]}``."""
+    """The test streams of exp47: ``{condition: [(observations, SensorModel), ...]}``."""
     ch, ref = rec.channels(), rec.reference()
     obs = rec.observations()
     out = {"measured": [(obs, fit_sensor(obs))]}

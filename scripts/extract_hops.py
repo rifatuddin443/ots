@@ -1,4 +1,4 @@
-"""Turn IQ recordings into small ``*.hops.json`` files that exp44 can run on.
+"""Turn IQ recordings into small ``*.hops.json`` files that exp47 can run on.
 
     python -m scripts.extract_hops --inspect             # check the files, extract nothing
     python -m scripts.extract_hops                       # extract everything new
