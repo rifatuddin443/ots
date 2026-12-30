@@ -396,8 +396,9 @@ class SwitchTracker:
         post = w @ np.stack([s.bank.posterior() for s in self.segments])
         k = int(np.argmax(post))
         label, p = self.labels[k], float(post[k])
+        lead = self.segments[int(np.argmax(w))]
         held = self._lock is not None and self._lock[0] == label and p >= self.unlock_level
-        if p >= self.lock_level:
+        if p >= self.lock_level and lead.bank.hypotheses[k].claim_tested:
             n = self._streak[1] + 1 if self._streak[0] == label else 1
             self._streak = (label, n)
         else:
@@ -407,7 +408,6 @@ class SwitchTracker:
             self._lock = None
         elif not held:
             self._lock = (label, self.t - 1)
-        lead = self.segments[int(np.argmax(w))]
         cw = lead.weights()
         return Identification(
             label=label, p=p, locked=locked, lock_slot=self._lock[1] if self._lock else None,
