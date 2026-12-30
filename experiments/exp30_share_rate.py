@@ -192,7 +192,8 @@ def plot(results: dict, path: str | Path) -> Path:
     axA.set_ylabel("next-channel top-1")
     axA.set_title("Real 6TiSCH (exp29 data and protocol)", loc="left", fontsize=10)
     axA.grid(axis="x", visible=False)
-    axA.legend(fontsize=8, loc="lower left")
+    fig.legend(*axA.get_legend_handles_labels(), loc="lower center", ncol=len(keys), fontsize=8.5,
+               bbox_to_anchor=(0.5, 0.0), handlelength=1.2)
     bins = ts["segments"]["since_bins"]
     labels = [f"{lo}-{hi}" if hi < 10 ** 8 else f"{lo}+" for lo, hi in zip(bins[:-1], bins[1:])]
     for k in keys:
@@ -203,7 +204,7 @@ def plot(results: dict, path: str | Path) -> Path:
     axB.set_ylabel("top-1, single-device segments (second half)")
     axB.set_ylim(0, 1.05)
     axB.set_title("Where the lock is lost", loc="left", fontsize=10)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     return style.save(fig, path)
 
 
