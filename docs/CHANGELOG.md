@@ -11,6 +11,37 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-30 — Real-data branches merged; consolidated report and workbook
+
+Five sessions had tested OTS on recorded hopping, each on its own branch. They are merged
+into `claude/inspiring-feynman-bsrjoy`: `claude/elegant-volta-hzu7b2` (Tampere drone
+recordings, the `sweep` and `cycle` experts and the claim test), `claude/busy-gates-o4uzw2`
+(RFUAV Mavic 3 Pro and DroneRFa Phantom 3 hops; power-of-two families moved to
+`fhew/config.py`) and `claude/vibrant-dirac-22pndv-qnhnkp` (InSecTT BLE and LOG-a-TEC 6TiSCH;
+`share_on_silence` on the Fixed-Share mixture; the exp14 Markov one-slot-late fix). The
+branches reused experiment numbers, so the real-data experiments are renumbered
+`exp44`-`exp52`, one number each (README, section "Real data", has the old numbers).
+
+**Interactions fixed in the merge.** `scripts/run_all.py` had two `exp44`/`exp45` keys
+(one silently replaced RFUAV); the Tampere test expected the power-of-two experts on links
+where the configuration now leaves them out; the 6TiSCH literature panel now runs all six
+literature predictors; `tests/test_share_rate.py` leaves out the `sweep` and `cycle` experts
+from its silent-stream check, because they spread weight through their own switch hazard
+on empty slots, as designed. Full suite: 569 passed.
+
+**Every real-data experiment was run again on the merged code.** The results are in
+`docs/reports/OTS_real_data_results.docx` (datasets, method, results per dataset, against
+the published predictors, identification, switch tracking, conformal sets, limits) and
+`docs/reports/OTS_real_data_results.xlsx` (every number in long tables, and a Summary
+sheet of formulas over them). Both are written by `python -m scripts.real_data_report`
+(the `.docx` through `scripts/report_docx.js`). The merged code predicts better than the
+branches' own on data from other branches: RFUAV from cold 0.90 → 0.92 as captured and
+0.77 → 0.81 very noisy; single 6TiSCH devices in the literature panel 0.90 → 0.97. Which
+merged change accounts for which gain was not separated. Experiment figures in
+`docs/figures/` are replaced by the re-run versions.
+
+---
+
 ## 2026-12-29 — exp44: three more literature predictors (CNN-LSTM, TCN-GRU, Transformer)
 
 `experiments/rfuav_baselines.py` adds three re-implementations, again from the abstracts:

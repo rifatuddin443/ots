@@ -919,7 +919,7 @@ write-up is `docs/reports/OTS_real_data_results.docx`, with every number in
 | `exp44` | RFUAV (Hugging Face `kitofrank/RFUAV`), 16 drone controllers | IQ front end, next-hop vs baselines, identification, switch tracking, conformal, six literature predictors | `exp44_rfuav` | `data/rfuav_hops/` | `exp44`, `inspiring-feynman-bsrjoy` |
 | `exp45` | RFUAV, DJI Mavic 3 Pro | next hop and 25 ms occupancy on 1,973 hops | `exp45_real_mavic3pro` | `data/rfuav_mavic3pro_hops.csv` | `exp44`, `busy-gates-o4uzw2` |
 | `exp46` | DroneRFa, DJI Phantom 3 | the same, inferred hop rule | `exp46_real_phantom3` | `data/dronerfa_phantom3_hops.csv` | `exp45`, `busy-gates-o4uzw2` |
-| `exp47` | Tampere (Zenodo 4264467), ten drones, 14 links | next hop, conformal, bank, loss sweep | `exp47_tampere_recordings` | `data/tampere/hops/` | `exp44`, `elegant-volta-hzu7b2` |
+| `exp47` | Tampere (Zenodo 4264467), ten drones, 12 hopping links | next hop, conformal, bank, loss sweep | `exp47_tampere_recordings` | `data/tampere/hops/` | `exp44`, `elegant-volta-hzu7b2` |
 | `exp48` | simulated hoppers of the recorded kinds | lock and claims with the sweep / cycle experts | `exp48_recorded_like_hoppers` | none | `exp45`, `elegant-volta-hzu7b2` |
 | `exp49` | Tampere | the six literature predictors | `exp49_tampere_literature` | `data/tampere/hops/` | `exp46`, `elegant-volta-hzu7b2` |
 | `exp50` | InSecTT BLE channel sniff (Zenodo), 18 connections | rebuilt CSA#1 / CSA#2 hop sequences | `exp50_ble_insectt` | archive needed (`--data`) | `exp28`, `vibrant-dirac-22pndv-qnhnkp` |
@@ -929,6 +929,18 @@ write-up is `docs/reports/OTS_real_data_results.docx`, with every number in
 The Word reports those sessions wrote (`docs/OTS_full_results.docx`,
 `docs/OTS_drone_results.docx`, `docs/Tampere_drone_dataset.docx`,
 `docs/reports/FHBP_results_report.docx`) use the old numbers in the last column.
+Their numbers, and those in the per-experiment sections below, were measured on each branch's
+own code. The consolidated report re-ran every experiment on the merged code, which has the
+Tampere branch's sweep and cycle experts and the DroneRFa branch's expert configuration. On
+RFUAV the merged code raised OTS's mean from-cold top-1 from 0.90 to 0.92 as captured and from
+0.77 to 0.81 very noisy (which change accounts for this was not separated).
+
+Rebuild the consolidated report and workbook from `results/*.json` (Node with the `docx`
+package for the `.docx`):
+
+```bash
+python -m scripts.real_data_report
+```
 
 ## Real radios: OTS on the RFUAV recordings (`exp44`)
 
