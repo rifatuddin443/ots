@@ -54,6 +54,9 @@ class ChannelPredictor:
         Fixed-Share learning rate and share floor. Larger ``eta`` locks onto the
         best expert faster; ``alpha`` sets how quickly the mixture can switch
         experts after a regime change.
+    share_on_silence:
+        Apply the share step on slots with no detection too (the default); see
+        :class:`fhew.experts.FixedShareMixture`.
     """
 
     def __init__(
@@ -68,6 +71,7 @@ class ChannelPredictor:
         monitor: bool = False,
         retain: float = 0.0,
         detector_kwargs: dict | None = None,
+        share_on_silence: bool = True,
     ):
         self.channels = channels
         self.M = channels.size
@@ -77,7 +81,7 @@ class ChannelPredictor:
         experts = [build_hypothesis(s, channels, self.horizon) for s in self.specs]
         self.mixture = FixedShareMixture(
             channels, experts, sensor=sensor, eta=eta, alpha=alpha,
-            labels=[s.label for s in self.specs],
+            labels=[s.label for s in self.specs], share_on_silence=share_on_silence,
         )
         # Optional regime monitor: watches the mixture's one-step surprise and, on
         # a change-point, flushes the context (resets weights AND forgets the

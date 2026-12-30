@@ -2578,6 +2578,13 @@ class FixedShareMixture(Expert):
     The per-slot additive constant that the reduced emission drops is identical
     across experts, so it cancels in the weight normalisation; the mixture is
     therefore invariant to it.
+
+    With ``share_on_silence=False`` the share step is applied only on slots that
+    carry a detection. A slot with nothing detected says little about which
+    expert is right when ``P_d`` is low, yet the share step still bleeds a
+    fraction ``alpha`` of a locked expert's weight to the others; over a long
+    silence that flattens the weights (exp30). The default keeps the original
+    every-slot share.
     """
 
     label = "mixture"
@@ -2592,6 +2599,7 @@ class FixedShareMixture(Expert):
         eta: float = 1.0,
         alpha: float = 0.02,
         labels: list[str] | None = None,
+        share_on_silence: bool = True,
     ):
         if not experts:
             raise ValueError("FixedShareMixture needs at least one expert")
@@ -2610,6 +2618,7 @@ class FixedShareMixture(Expert):
         self.n = len(self.experts)
         self.eta = float(eta)
         self.alpha = float(alpha)
+        self.share_on_silence = bool(share_on_silence)
         self.labels = list(labels) if labels is not None else [
             getattr(h, "label", f"expert{i}") for i, h in enumerate(self.experts)
         ]
@@ -2649,8 +2658,10 @@ class FixedShareMixture(Expert):
         a = self.log_w + self.eta * lls
         a -= logsumexp(a)
         w = np.exp(a)
-        w = (1.0 - self.alpha) * w + self.alpha / self.n
-        self.log_w = np.log(w)
+        if self.share_on_silence or obs.detections:
+            w = (1.0 - self.alpha) * w + self.alpha / self.n
+        with np.errstate(divide="ignore"):       # alpha = 0 can leave an expert at exactly 0
+            self.log_w = np.log(w)
         self.t += 1
         self._last_predict = self._mix_next_hop()
         return mix_loglik
@@ -2700,7 +2711,10 @@ class FixedShareMixture(Expert):
         retain = float(np.clip(retain, 0.0, 1.0))
         for h in self.experts:
             h.forget(retain)
-        self.log_w = retain * self.log_w + (1.0 - retain) * np.full(self.n, -np.log(self.n))
+        uniform = np.full(self.n, -np.log(self.n))
+        # an expert at exactly zero weight (alpha = 0) must not turn 0 * -inf into nan
+        kept = np.where(np.isfinite(self.log_w), self.log_w, -1e300)
+        self.log_w = uniform if retain == 0.0 else retain * kept + (1.0 - retain) * uniform
         self.log_w -= logsumexp(self.log_w)
         self._next_hops = np.tile(self.channels.uniform(), (self.n, 1))
         self._last_predict = self.channels.uniform()

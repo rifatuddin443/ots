@@ -87,20 +87,24 @@ def _universal_specs(M):
 
 
 def _markov_top1(true, observations, M):
-    """Online first-order Markov next-channel top-1 (fit on the clean stream)."""
+    """Online first-order Markov next-channel top-1 (fit on the clean stream).
+
+    Like every other method here it ingests slot ``t`` before it calls slot
+    ``t + 1``; the last clean channel carries over a missed or ambiguous slot.
+    """
     counts = np.ones((M, M))
     last = None
     hits = []
     for t, o in enumerate(observations):
         if t >= len(true) - 1:
             break
-        p = counts[last] / counts[last].sum() if last is not None else np.full(M, 1.0 / M)
-        hits.append(int(int(np.argmax(p)) == int(true[t + 1])))
         if len(o.detections) == 1:
             c = o.detections[0].channel
             if last is not None:
                 counts[last, c] += 1.0
             last = c
+        p = counts[last] / counts[last].sum() if last is not None else np.full(M, 1.0 / M)
+        hits.append(int(int(np.argmax(p)) == int(true[t + 1])))
     return float(np.mean(hits)) if hits else float("nan")
 
 

@@ -115,9 +115,9 @@ congruential, weak-seed, chaotic and Markov generators plus an explicit
 generative none-of-the-above class $H_0$ through one $(P_d,P_{fa})$ likelihood,
 with MSPRT and anytime-valid e-process stopping (Sec.~\ref{sec:bank}).
 \item A training-free, online next-channel predictor (a Fixed-Share mixture
-carrying a universal context-mixing expert) that keeps predicting on generators
-the bank has no expert for, and correctly falls to chance on a cryptographic
-generator (Sec.~\ref{sec:predict}).
+carrying rule-search and universal context-mixing experts) that keeps
+predicting on generators the bank has no expert for, and correctly falls to
+chance on a cryptographic generator (Sec.~\ref{sec:predict}).
 \item A change-point tracker that detects, dates and re-identifies a
 mid-engagement change of the generating algorithm from the lossy passive stream
 (Sec.~\ref{sec:switch}).
@@ -235,10 +235,12 @@ w_{t+1}\leftarrow(1-\alpha)w_{t+1}+\alpha/N,
 \end{equation}
 and mixes their forecasts, $\hat p_t(c)=\sum_i w_t(i)\,p_i(c)$. The share floor
 $\alpha$ lets a dormant expert recover after a change. Crucially, the mixture
-always carries a \emph{training-free universal} expert---a gap-robust
-variable-order context-mixing model---so when no identification expert fits a
-new generator, the universal expert accrues weight and carries the forecast
-instead of collapsing to the uniform floor. The system also reports the
+always carries \emph{training-free} experts that need no bank entry, among them
+a Bayesian rule search over arithmetic, polynomial, recurrence and table hop
+rules and a \emph{universal} expert---a gap-robust variable-order
+context-mixing model---so when no identification expert fits a new generator,
+these experts accrue weight and carry the forecast instead of collapsing to the
+uniform floor. The system also reports the
 predictability score $\kappa_t=1-H(\hat p_t)/\log M$.
 
 \subsection{Switch tracking}
