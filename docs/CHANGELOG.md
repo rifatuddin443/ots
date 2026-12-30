@@ -11,6 +11,11 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-30 — Word document describing the Tampere dataset
+
+**New.** `docs/Tampere_drone_dataset.docx`: the 19 recordings, the twelve hopping links, the wide signals, how to read the files, the
+extracted hop files, limits, licence and checksums. All 19 files were checked against the MD5 sums on Zenodo.
+
 ## 2026-12-29 — Published hop predictors on the recorded drones (exp46)
 
 **New.** `experiments/exp46_tampere_literature.py` runs the six re-implemented methods of `experiments/rfuav_baselines.py` (copied
