@@ -1615,6 +1615,19 @@ def findings(d: dict, S: list[dict]) -> list:
                   f"literature panel OTS gets {f2(tl['ots'])} on single devices, against "
                   f"{f2(tl['best_net'][0])} for the best trained network and {f2(tl['best_pa'][0])} for "
                   "BLE parameter recovery, which assumes exactly this kind of constant-step rule."])
+    r52 = load("exp52_share_rate")
+    if r52:
+        seg = r52["tsch"]["segments"]
+        by = seg["nodes_by_since"]
+        bins = seg["since_bins"]
+        F.append([{"t": "Silence and the share rate. ", "b": True},
+                  "Fixed-Share's share step on empty slots still costs OTS on long silences: with "
+                  f"the default, single-device segments average {f2(seg['nodes']['a0.02'])} (worst "
+                  f"{f2(seg['nodes_min']['a0.02'])}) and fall to {f2(by['a0.02'][2])} after "
+                  f"{bins[2]}-{bins[3]} empty slotframes. Applying the share only on slots with a "
+                  f"detection gives {f2(seg['nodes']['a0.02_gated'])} (worst "
+                  f"{f2(seg['nodes_min']['a0.02_gated'])}). No stream here switches algorithm, so "
+                  "what that change costs after a switch is not measured."])
     held = [r for r in d["ident"] if r["declared"].split(" (")[0] in ALGEBRAIC
             and r["top1_after"] is not None]
     if held:
@@ -1738,13 +1751,20 @@ def section_tsch(d):
                          "after a switch is not measured."})
         keys = list(ts["windows"]["network"])
         rows = [[LABELS.get(k, k)] + [f2(ts[p][g_][k]) for p in ("windows", "segments")
-                                      for g_ in ("network", "nodes")] for k in keys]
+                                      for g_ in ("network", "nodes")]
+                + [f2(ts["segments"]["nodes_min"][k])]
+                + [f2(v) for v in ts["segments"]["nodes_by_since"][k][2:]] for k in keys]
+        b = ts["segments"]["since_bins"]
         out.append({"table": {"cols": ["Share configuration", "Windows: network", "Windows: devices",
-                                       "Segments: network", "Segments: devices"],
-                              "rows": rows, "widths": [3346, 1600, 1600, 1600, 1600],
+                                       "Segments: network", "Segments: devices",
+                                       "Worst device segment", f"Devices, {b[2]}-{b[3]} empty",
+                                       f"Devices, over {b[3]} empty"],
+                              "rows": rows, "widths": [2146, 1000, 1000, 1000, 1000, 1200, 1200, 1200],
                               "caption": "Table 9c. OTS top-1 on LOG-a-TEC by share configuration "
                                          "(windows: exp51's, last 40 slotframes; segments: the "
-                                         "literature panel's, second half)."}})
+                                         "literature panel's, second half). The last two columns "
+                                         "split the single-device segments by the number of empty "
+                                         "slotframes since the last detection."}})
         if _fig("exp52_share_rate"):
             out.append({"img": _fig("exp52_share_rate"), "w": 6.6,
                         "caption": "Figure 7c. The share rate on real 6TiSCH streams."})

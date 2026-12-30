@@ -40,6 +40,12 @@ branches' own on data from other branches: RFUAV from cold 0.90 → 0.92 as capt
 merged change accounts for which gain was not separated. Experiment figures in
 `docs/figures/` are replaced by the re-run versions.
 
+**exp52 on the merged code.** The share step on empty slots still costs OTS on long
+silences: single 6TiSCH devices average 0.97 over the literature segments with the default
+(worst segment 0.64; 0.56 after 200-1000 empty slotframes), and 1.00 on every segment with
+`share_on_silence=False`, as on the 6TiSCH branch (0.90 → 1.00 there). The new experts'
+own switch hazard did not undo the gated version on these streams.
+
 ---
 
 ## 2026-12-29 — exp44: three more literature predictors (CNN-LSTM, TCN-GRU, Transformer)
