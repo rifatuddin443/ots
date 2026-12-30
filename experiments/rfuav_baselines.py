@@ -369,7 +369,9 @@ def train(name: str, split: Split, *, seed: int = 0, W: int = 32, K: int = 16,
         if step % every == 0 or step == steps:
             acc = float((predict(model, vwin, vpri).argmax(1) == vy).mean()) if len(vy) else 0.0
             curve.append((step, float(loss.data), acc))
-            if acc > best_acc:
+            # ties go to the later checkpoint: when the held-out score never moves
+            # (a short or shifted training half), the first one is barely trained
+            if acc >= best_acc:
                 best, best_acc = model.state_dict(), acc
     model.load_state_dict(best)
     return model, {"val_acc": best_acc, "n_train": int(len(y)), "n_val": int(len(vy)),
