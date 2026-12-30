@@ -1,9 +1,10 @@
-"""Real Mavic 3 Pro hop table (RFUAV) and the Experiment 44 scoring around it."""
+"""Real hop tables (Mavic 3 Pro, Phantom 3) and the scoring of Experiments 44 and 45."""
 
 import numpy as np
 import pytest
 
 from experiments import exp44_real_mavic3pro as E44
+from experiments import exp45_real_phantom3 as E45
 from fhew import realdata as R
 
 
@@ -82,3 +83,50 @@ def test_ots_learns_the_real_pattern(caps):
     late = slice(36, 132)
     ok = c.truth[late] >= 0
     assert (p[late].argmax(1) == c.truth[late])[ok].mean() > 0.9
+
+
+# ------------------------------------------------------- Phantom 3 (DroneRFa)
+@pytest.fixture(scope="module")
+def phantom():
+    return R.load_stretches()
+
+
+def test_phantom_table_follows_one_rule(phantom):
+    assert len(phantom) == 13 and E45.SETUP in phantom
+    steps, seen = [], []
+    for stretches in phantom.values():
+        for s in stretches:
+            assert 13 <= len(s) <= 15 and s.truth.max() < R.PHANTOM3.n_channels
+            on = np.nonzero(s.truth >= 0)[0]
+            seen += s.detections()[on, s.truth[on]].tolist()
+            ok = (s.truth[1:] >= 0) & (s.truth[:-1] >= 0)
+            steps += (np.diff(s.truth)[ok] % 37).tolist()
+    assert np.mean(np.array(steps) == 15) > 0.95        # +15 mod 37, one value skipped
+    # the table is rounded to 0.1 dB, which costs the few labels that sit on a threshold
+    assert np.mean(seen) > 0.995
+
+
+def test_narrowband_rejects_wide_bursts():
+    e = np.zeros((2, 37))
+    e[0, 10] = 15.0                                      # a hop
+    e[1, 5:15] = 15.0                                    # Wi-Fi: ten channels wide
+    m = R.narrowband(e, R.PHANTOM3)
+    assert np.nonzero(m[0])[0].tolist() == [10] and not m[1].any()
+
+
+def test_phantom_run_is_causal_and_infers_the_rule(phantom):
+    st = phantom[E45.SETUP][:3]
+    probs, multi = E45.run(E45.OTS(), st, carry=False, ahead=True)
+    late = np.concatenate([h[5:] for h in E45.hits(st, probs)])
+    assert np.nanmean(late) > 0.8
+    assert all(set(c) == set(range(E45.HISTORY, len(s) - E45.HORIZON + 1))
+               for s, c in zip(st, multi))
+    cut = R.Stretch(st[0].recording, 0, st[0].truth[:8], st[0].energy_db[:8])
+    again, _ = E45.run(E45.OTS(), [cut], carry=False)
+    assert np.array_equal(again[0], probs[0][:8])
+
+
+def test_window_iou():
+    s = R.Stretch("x", 0, np.array([1, 2, -1, 4]), np.zeros((4, 37)))
+    assert E45.window_iou(s, 0, [1, 2, 9, 4]) == 1.0     # the unlabelled slot is not scored
+    assert E45.window_iou(s, 0, [1, 9, 9, 9]) == pytest.approx(1 / 5)

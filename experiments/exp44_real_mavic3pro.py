@@ -182,11 +182,12 @@ def _torch():
     return torch
 
 
-def train_tcn(masks: np.ndarray, truth: np.ndarray, seed: int, *, steps=1200, ctx=64):
+def train_tcn(masks: np.ndarray, truth: np.ndarray, seed: int, *, steps=1200, ctx=64, M=M,
+              shift=True):
     """Causal dilated convolutions over the detection stream; next-channel cross-entropy.
 
-    Channel labels are cyclically shifted at random in training: the test capture uses other
-    channels, so what has to transfer is the pattern.
+    With ``shift`` the channel labels are cyclically shifted at random in training: the test
+    capture uses other channels, so what has to transfer is the pattern.
     """
     torch = _torch()
     nn = torch.nn
@@ -212,7 +213,7 @@ def train_tcn(masks: np.ndarray, truth: np.ndarray, seed: int, *, steps=1200, ct
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps)
     for _ in range(steps):
         a = rng.integers(0, len(truth) - ctx, size=32)
-        k = rng.integers(0, M, size=32)
+        k = rng.integers(0, M, size=32) * int(shift)
         x = np.stack([np.roll(masks[i:i + ctx], s, axis=1) for i, s in zip(a, k)])
         y = np.stack([np.where(truth[i + 1:i + ctx + 1] >= 0,
                                (truth[i + 1:i + ctx + 1] + s) % M, -1) for i, s in zip(a, k)])
@@ -233,20 +234,27 @@ def _with_empty(mask) -> np.ndarray:
 
 def tcn_probs(net, mask: np.ndarray) -> np.ndarray:
     torch = _torch()
+    M = mask.shape[1]
     with torch.no_grad():
         p = torch.softmax(net(torch.from_numpy(_with_empty(mask[None])))[0], -1).numpy()
     return np.concatenate([np.full((1, M), 1.0 / M), p[:-1]])
 
 
-def _windows(cap, origins):
-    """Past 50 ms as (HISTORY, M) log-power maps, and the hop index of each past slot."""
-    idx = np.asarray(origins)[:, None] + np.arange(-HISTORY, 0)
+def _windows(cap, origins, history=HISTORY):
+    """Past 50 ms as (history, M) log-power maps, and the hop index of each past slot."""
+    idx = np.asarray(origins)[:, None] + np.arange(-history, 0)
+    M = cap.energy_db.shape[1]
     x = np.clip(cap.energy_db[idx], 0, 50).astype(np.float32) / 50
     return x, np.where(cap.truth[idx] >= 0, cap.truth[idx], M)
 
 
-def train_cnn(cap, seed: int, *, attention: bool, steps=1500):
-    """50 ms log-power map -> channel (or "no hop") of each of the next 5 slots."""
+def train_cnn(cap, seed: int, *, attention: bool, steps=1500, origins=None,
+              HISTORY=HISTORY, HORIZON=HORIZON, shift=True):
+    """50 ms log-power map -> channel (or "no hop") of each slot in the next 25 ms.
+
+    ``origins`` restricts the training windows (first slot to forecast) to the given slots.
+    """
+    M = cap.energy_db.shape[1]
     torch = _torch()
     nn = torch.nn
     torch.manual_seed(seed)
@@ -282,10 +290,11 @@ def train_cnn(cap, seed: int, *, attention: bool, steps=1500):
     opt = torch.optim.Adam(net.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps)
     for _ in range(steps):
-        o = rng.integers(HISTORY, len(cap) - HORIZON, size=48)
-        x, hop = _windows(cap, o)
+        o = (rng.integers(HISTORY, len(cap) - HORIZON, size=48) if origins is None
+             else rng.choice(origins, size=48))
+        x, hop = _windows(cap, o, HISTORY)
         y = cap.truth[o[:, None] + np.arange(HORIZON)]
-        k = rng.integers(0, M, size=48)
+        k = rng.integers(0, M, size=48) * int(shift)
         x = np.stack([np.roll(a, s, axis=1) for a, s in zip(x, k)])
         hop = np.where(hop < M, (hop + k[:, None]) % M, M)
         y = np.where(y >= 0, (y + k[:, None]) % M, M)
@@ -299,9 +308,10 @@ def train_cnn(cap, seed: int, *, attention: bool, steps=1500):
     return net.eval()
 
 
-def cnn_calls(net, cap, origins) -> np.ndarray:
+def cnn_calls(net, cap, origins, history=HISTORY) -> np.ndarray:
     torch = _torch()
-    x, hop = _windows(cap, origins)
+    M = cap.energy_db.shape[1]
+    x, hop = _windows(cap, origins, history)
     with torch.no_grad():
         c = net(torch.from_numpy(x), torch.from_numpy(hop)).argmax(-1).numpy()
     return np.where(c == M, -1, c)

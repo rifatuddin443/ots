@@ -56,7 +56,7 @@ import numpy as np
 from scipy.special import logsumexp
 
 from fhew.channels import ChannelSet
-from fhew.config import identification_bank_specs
+from fhew.config import POWER_OF_TWO_FAMILIES, identification_bank_specs, is_power_of_two
 from fhew.experts import (
     DeterministicHypothesis,
     H0Hypothesis,
@@ -70,13 +70,6 @@ from fhew.experts import (
 from fhew.likelihood import SensorAwareEmission
 from fhew.sensor import Observation, SensorModel
 from fhew.stopping import make_stopping_rule
-
-#: expert families whose trajectories need a power-of-two channel count
-POWER_OF_TWO_FAMILIES = frozenset({"lfsr", "filtered_lfsr"})
-
-
-def is_power_of_two(n: int) -> bool:
-    return n > 0 and (n & (n - 1)) == 0
 
 
 def tracker_bank_specs(n_channels: int) -> list[HypothesisSpec]:

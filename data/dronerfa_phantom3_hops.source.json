@@ -1,0 +1,25 @@
+{
+  "dataset": "DroneRFa",
+  "citation": "N. Yu, S. Mao, C. Zhou, G. Sun, Z. Shi, J. Chen, \"DroneRFa: A Large-scale Dataset of Drone Radio Frequency Signals for Detecting Low-altitude Drones\", Journal of Electronics & Information Technology 46(4):1147-1156, 2024, doi:10.11999/JEIT230570",
+  "data_url": "https://www.scidb.cn/en/detail?dataSetId=34f0a91e8a544904998b8fdc44477380",
+  "file": "DroneRFa.rar (615955805466 bytes), members DroneRFa/T0001_D??_S????.mat",
+  "license": "CC BY-NC-SA 4.0. This derived table is shared under the same licence, not under the repository's MIT licence: attribution, non-commercial use, share alike.",
+  "changes": "Raw IQ reduced to per-slot channel energies and hop labels by scripts/extract_dronerfa_hops.py.",
+  "retrieved": "2026-12-30",
+  "generated_by": "python -m scripts.extract_dronerfa_hops <the .mat files below>",
+  "recordings": {
+    "setup, not scored": ["T0001_D00_S0000"],
+    "test": ["T0001_D00_S0001", "T0001_D00_S0101", "T0001_D00_S1001", "T0001_D00_S1101",
+             "T0001_D01_S0001", "T0001_D01_S0101", "T0001_D01_S1001", "T0001_D01_S1101",
+             "T0001_D10_S0001", "T0001_D10_S0101", "T0001_D10_S1001", "T0001_D10_S1101"],
+    "selection": "the same four segment numbers at each distance (D00 20-40 m, D01 40-80 m, D10 80-150 m), fixed before any test recording was downloaded; 13 of the 48 Phantom 3 recordings"
+  },
+  "columns": {
+    "stretch": "0.1 s of continuous samples; the dataset has gaps of unknown length between stretches",
+    "slot": "running slot index in the recording (7.0 ms per slot inside a stretch)",
+    "t_ms": "slot start on the recording's sample clock (gaps not included)",
+    "channel": "strongest narrowband channel, 0..36 on a 2.048 MHz raster from 2403.4 MHz; empty = none found",
+    "e00..e36": "median power of each channel during the burst, dB over its noise floor"
+  },
+  "notes": ["Channel labels are measured from the signal; the dataset has no hop log."]
+}

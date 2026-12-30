@@ -1,4 +1,6 @@
-"""Real hop sequences: DJI Mavic 3 Pro control link, from the public RFUAV recordings.
+"""Real hop sequences: DJI Mavic 3 Pro (RFUAV) and DJI Phantom 3 (DroneRFa) control links.
+
+**Mavic 3 Pro.**
 
 ``data/rfuav_mavic3pro_hops.csv`` holds one row per hop slot of the two RFUAV captures of a
 DJI Mavic 3 Pro (written by ``scripts/extract_rfuav_hops.py``; provenance in the matching
@@ -17,6 +19,11 @@ Two things differ from the simulator and matter when reading results:
 Lower SNRs come from :func:`detect`: adding white noise to a burst of known energy makes the
 energy detector's statistic exactly non-central chi-square, so detections can be drawn from
 the measured energies without going back to the IQ.
+
+**Phantom 3** (:data:`PHANTOM3`, :func:`load_stretches`). ``data/dronerfa_phantom3_hops.csv``,
+written by ``scripts/extract_dronerfa_hops.py``. DroneRFa is continuous for only 0.1 s at a
+time, about 14 hops, with unknown gaps in between, so the unit here is the *stretch*. The
+whole 2.4 GHz band was recorded: a slot without a label is a missed hop, not one out of band.
 """
 
 from __future__ import annotations
@@ -45,6 +52,68 @@ HOP_THRESHOLD_DB = 10.0
 IMAGE_REJECTION_DB = 20.0
 #: time-bandwidth product of the energy measurement (2 MHz x 0.41 ms)
 TIME_BANDWIDTH = 820
+
+
+@dataclass(frozen=True)
+class Link:
+    """How a control link looks to the receiver: channel raster, slot timing, detector."""
+
+    name: str
+    table: Path
+    n_channels: int
+    channel0_mhz: float         # centre of channel 0 relative to the tuning
+    raster_mhz: float
+    slot_ms: float
+    hop_ms: float
+    threshold_db: float
+
+
+#: read off one recording (T0001_D00_S0000) that the evaluation leaves out. The hops step by
+#: +15 channels modulo 37 there, hence 37 channels, of which the link uses 1..36.
+PHANTOM3 = Link("DJI Phantom 3", DATA_DIR / "dronerfa_phantom3_hops.csv", n_channels=37,
+                channel0_mhz=-36.6, raster_mhz=2.048, slot_ms=7.0, hop_ms=1.8,
+                threshold_db=3.0)
+#: a hop stands this far above the channels two steps either side of it; Wi-Fi does not
+CONTRAST_DB = 3.0
+
+
+def narrowband(energy_db: np.ndarray, link: Link) -> np.ndarray:
+    """(slots, channels) mask of channels holding a narrowband burst."""
+    e = np.pad(energy_db, ((0, 0), (2, 2)), constant_values=-np.inf)
+    side = np.maximum(e[:, :-4], e[:, 4:])
+    local = np.maximum(e[:, 1:-3], e[:, 3:-1])
+    return ((energy_db > link.threshold_db) & (energy_db > side + CONTRAST_DB)
+            & (energy_db >= local))
+
+
+@dataclass
+class Stretch:
+    """One continuous 0.1 s of a DroneRFa recording."""
+
+    recording: str
+    index: int
+    truth: np.ndarray           # strongest narrowband channel per slot, -1 if none was found
+    energy_db: np.ndarray       # (slots, channels)
+
+    def __len__(self) -> int:
+        return len(self.truth)
+
+    def detections(self) -> np.ndarray:
+        return narrowband(self.energy_db, PHANTOM3)
+
+
+def load_stretches(link: Link = PHANTOM3) -> dict[str, list[Stretch]]:
+    """Recording name -> its stretches in order."""
+    groups: dict[tuple, list] = {}
+    with open(link.table, newline="") as fh:
+        for r in csv.DictReader(fh):
+            groups.setdefault((r["capture"], int(r["stretch"])), []).append(r)
+    out: dict[str, list[Stretch]] = {}
+    for (name, k), rs in groups.items():
+        out.setdefault(name, []).append(Stretch(
+            name, k, np.array([int(r["channel"]) if r["channel"] != "" else -1 for r in rs]),
+            np.array([[float(r[f"e{c:02d}"]) for c in range(link.n_channels)] for r in rs])))
+    return out
 
 
 @dataclass
