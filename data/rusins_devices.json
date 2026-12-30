@@ -1,0 +1,1747 @@
+{
+ "source": {
+  "dataset": "Wearable Device Bluetooth/BLE Physical Layer Dataset",
+  "authors": "Rusins, Tiscenko, Dobelis, Blumbergs, Nesenbergs, Paikens",
+  "article": "Data 9(4):53, 2024, doi:10.3390/data9040053",
+  "licence": "CC-BY-SA 4.0 (dataset)",
+  "data": "https://pubfaili.edi.lv/wearsecdata (_decoded_data/*.feather.json)",
+  "metadata": "https://github.com/edi-riga/Wearable_device_dataset (top.yaml per recording), commit 2ff661dcc6ac7208dcee9782c9f064a6a3362028",
+  "note": "Only the fields the exp54 loader uses, copied from each recording's top.yaml; keys match the decoded-data file names (others/ dropped, Unknown_ prefix dropped)."
+ },
+ "recordings": {
+  "Amazfit_Band_5-recording_1": {
+   "model": "Amazfit Band 5",
+   "type": "smartwatch/smartband",
+   "bd_addr": "E7:DC:87:87:4D:2A",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 16.909,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.305,
+    "disconnected": 14.901
+   },
+   "metadata_path": "Amazfit_Band_5/recording_1/top.yaml"
+  },
+  "Amazfit_Band_5-recording_2": {
+   "model": "Amazfit Band 5",
+   "type": "smartwatch/smartband",
+   "bd_addr": "E7:DC:87:87:4D:2A",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 21.691,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.289,
+    "disconnected": 19.685
+   },
+   "metadata_path": "Amazfit_Band_5/recording_2/top.yaml"
+  },
+  "Apple_AirPods_(3nd_generation)-recording_1-paired": {
+   "model": "Apple AirPods (3nd generation)",
+   "type": "headphones",
+   "bd_addr": "30:82:16:09:85:88",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.531,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.415,
+    "Bluetooth_connection_established": 4.805,
+    "start_data_exchange": 11.331,
+    "stop_data_exchange": 16.399,
+    "disconnected": 17.523
+   },
+   "metadata_path": "Apple_AirPods_(3nd_generation)/recording_1/paired/top.yaml"
+  },
+  "Apple_AirPods_(3nd_generation)-recording_1-unpaired": {
+   "model": "Apple AirPods (3nd generation)",
+   "type": "headphones",
+   "bd_addr": "30:82:16:09:85:88",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.862,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.475,
+    "Bluetooth_connection_established": 10.287,
+    "start_data_exchange": 15.646,
+    "stop_data_exchange": 20.711,
+    "disconnected": 21.854
+   },
+   "metadata_path": "Apple_AirPods_(3nd_generation)/recording_1/unpaired/top.yaml"
+  },
+  "Apple_AirPods_(3nd_generation)-recording_2-paired": {
+   "model": "Apple AirPods (3nd generation)",
+   "type": "headphones",
+   "bd_addr": "30:82:16:09:85:88",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.729,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.425,
+    "Bluetooth_connection_established": 5.778,
+    "start_data_exchange": 11.528,
+    "stop_data_exchange": 16.595,
+    "disconnected": 17.722
+   },
+   "metadata_path": "Apple_AirPods_(3nd_generation)/recording_2/paired/top.yaml"
+  },
+  "Apple_AirPods_(3nd_generation)-recording_2-unpaired": {
+   "model": "Apple AirPods (3nd generation)",
+   "type": "headphones",
+   "bd_addr": "30:82:16:09:85:88",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.869,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.449,
+    "Bluetooth_connection_established": 10.241,
+    "start_data_exchange": 15.669,
+    "stop_data_exchange": 20.736,
+    "disconnected": 21.861
+   },
+   "metadata_path": "Apple_AirPods_(3nd_generation)/recording_2/unpaired/top.yaml"
+  },
+  "Apple_AirPods_Pro_(2nd_generation)-recording_1-paired": {
+   "model": "Apple AirPods Pro (2nd generation)",
+   "type": "headphones",
+   "bd_addr": "2C:18:09:ED:7F:70",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.107,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.45,
+    "Bluetooth_connection_established": 4.758,
+    "start_data_exchange": 10.909,
+    "stop_data_exchange": 15.981,
+    "disconnected": 17.103
+   },
+   "metadata_path": "Apple_AirPods_Pro_(2nd_generation)/recording_1/paired/top.yaml"
+  },
+  "Apple_AirPods_Pro_(2nd_generation)-recording_1-unpaired": {
+   "model": "Apple AirPods Pro (2nd generation)",
+   "type": "headphones",
+   "bd_addr": "2C:18:09:ED:7F:70",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 25.554,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.437,
+    "Bluetooth_connection_established": 12.028,
+    "start_data_exchange": 17.351,
+    "stop_data_exchange": 22.427,
+    "disconnected": 23.548
+   },
+   "metadata_path": "Apple_AirPods_Pro_(2nd_generation)/recording_1/unpaired/top.yaml"
+  },
+  "Apple_AirPods_Pro_(2nd_generation)-recording_2-paired": {
+   "model": "Apple AirPods Pro (2nd generation)",
+   "type": "headphones",
+   "bd_addr": "2C:18:09:ED:7F:70",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.498,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.444,
+    "Bluetooth_connection_established": 4.715,
+    "start_data_exchange": 11.28,
+    "stop_data_exchange": 16.354,
+    "disconnected": 17.491
+   },
+   "metadata_path": "Apple_AirPods_Pro_(2nd_generation)/recording_2/paired/top.yaml"
+  },
+  "Apple_AirPods_Pro_(2nd_generation)-recording_2-unpaired": {
+   "model": "Apple AirPods Pro (2nd generation)",
+   "type": "headphones",
+   "bd_addr": "2C:18:09:ED:7F:70",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.388,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.42,
+    "Bluetooth_connection_established": 9.809,
+    "start_data_exchange": 15.179,
+    "stop_data_exchange": 20.253,
+    "disconnected": 21.38
+   },
+   "metadata_path": "Apple_AirPods_Pro_(2nd_generation)/recording_2/unpaired/top.yaml"
+  },
+  "Apple_Watch_SE_(2nd_Gen)-recording_1-advertising": {
+   "model": "Apple Watch SE (2nd Gen)",
+   "type": "smartwatch/smartband",
+   "bd_addr": "94:3F:D6:34:09:95",
+   "bluetooth_version": 5.3,
+   "master_model": null,
+   "master_bd_addr": null,
+   "scenario": "advertising",
+   "duration_s": 5.007,
+   "timeline_s": {},
+   "metadata_path": "Apple_Watch_SE_(2nd_Gen)/recording_1/advertising/top.yaml"
+  },
+  "Apple_Watch_SE_(2nd_Gen)-recording_2-advertising": {
+   "model": "Apple Watch SE (2nd Gen)",
+   "type": "smartwatch/smartband",
+   "bd_addr": "94:3F:D6:34:09:95",
+   "bluetooth_version": 5.3,
+   "master_model": null,
+   "master_bd_addr": null,
+   "scenario": "advertising",
+   "duration_s": 5.007,
+   "timeline_s": {},
+   "metadata_path": "Apple_Watch_SE_(2nd_Gen)/recording_2/advertising/top.yaml"
+  },
+  "Apple_Watch_Series_8-recording_1-advertising": {
+   "model": "Apple Watch Series 8",
+   "type": "smartwatch/smartband",
+   "bd_addr": "14:85:09:82:C2:AB",
+   "bluetooth_version": 5.3,
+   "master_model": null,
+   "master_bd_addr": null,
+   "scenario": "advertising",
+   "duration_s": 5.006,
+   "timeline_s": {},
+   "metadata_path": "Apple_Watch_Series_8/recording_1/advertising/top.yaml"
+  },
+  "Apple_Watch_Series_8-recording_2-advertising": {
+   "model": "Apple Watch Series 8",
+   "type": "smartwatch/smartband",
+   "bd_addr": "14:85:09:82:C2:AB",
+   "bluetooth_version": 5.3,
+   "master_model": null,
+   "master_bd_addr": null,
+   "scenario": "advertising",
+   "duration_s": 5.004,
+   "timeline_s": {},
+   "metadata_path": "Apple_Watch_Series_8/recording_2/advertising/top.yaml"
+  },
+  "Beats_Solo3_Wireless-recording_1-paired": {
+   "model": "Beats Solo3 Wireless",
+   "type": "headphones",
+   "bd_addr": "40:E6:4B:29:A8:D1",
+   "bluetooth_version": 4.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.723,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.432,
+    "Bluetooth_connection_established": 5.184,
+    "start_data_exchange": 11.518,
+    "stop_data_exchange": 16.584,
+    "disconnected": 17.717
+   },
+   "metadata_path": "Beats_Solo3_Wireless/recording_1/paired/top.yaml"
+  },
+  "Beats_Solo3_Wireless-recording_1-unpaired": {
+   "model": "Beats Solo3 Wireless",
+   "type": "headphones",
+   "bd_addr": "40:E6:4B:29:A8:D1",
+   "bluetooth_version": 4.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 26.265,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.433,
+    "Bluetooth_connection_established": 12.598,
+    "start_data_exchange": 18.052,
+    "stop_data_exchange": 23.115,
+    "disconnected": 24.259
+   },
+   "metadata_path": "Beats_Solo3_Wireless/recording_1/unpaired/top.yaml"
+  },
+  "Beats_Solo3_Wireless-recording_2-paired": {
+   "model": "Beats Solo3 Wireless",
+   "type": "headphones",
+   "bd_addr": "40:E6:4B:29:A8:D1",
+   "bluetooth_version": 4.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.819,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.455,
+    "Bluetooth_connection_established": 5.249,
+    "start_data_exchange": 10.622,
+    "stop_data_exchange": 15.69,
+    "disconnected": 16.812
+   },
+   "metadata_path": "Beats_Solo3_Wireless/recording_2/paired/top.yaml"
+  },
+  "Beats_Solo3_Wireless-recording_2-unpaired": {
+   "model": "Beats Solo3 Wireless",
+   "type": "headphones",
+   "bd_addr": "40:E6:4B:29:A8:D1",
+   "bluetooth_version": 4.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 26.701,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.465,
+    "Bluetooth_connection_established": 13.134,
+    "start_data_exchange": 18.487,
+    "stop_data_exchange": 23.565,
+    "disconnected": 24.694
+   },
+   "metadata_path": "Beats_Solo3_Wireless/recording_2/unpaired/top.yaml"
+  },
+  "Bose_QuietComfort_Earbuds_II-recording_1-paired": {
+   "model": "Bose QuietComfort Earbuds II",
+   "type": "headphones",
+   "bd_addr": "AC:BF:71:03:C0:10",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.293,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.425,
+    "Bluetooth_connection_established": 4.744,
+    "start_data_exchange": 10.093,
+    "stop_data_exchange": 15.166,
+    "disconnected": 16.286
+   },
+   "metadata_path": "Bose_QuietComfort_Earbuds_II/recording_1/paired/top.yaml"
+  },
+  "Bose_QuietComfort_Earbuds_II-recording_1-unpaired": {
+   "model": "Bose QuietComfort Earbuds II",
+   "type": "headphones",
+   "bd_addr": "AC:BF:71:03:C0:10",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 26.632,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.454,
+    "Bluetooth_connection_established": 8.482,
+    "start_data_exchange": 18.403,
+    "stop_data_exchange": 23.481,
+    "disconnected": 24.626
+   },
+   "metadata_path": "Bose_QuietComfort_Earbuds_II/recording_1/unpaired/top.yaml"
+  },
+  "Bose_QuietComfort_Earbuds_II-recording_2-paired": {
+   "model": "Bose QuietComfort Earbuds II",
+   "type": "headphones",
+   "bd_addr": "AC:BF:71:03:C0:10",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.967,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.448,
+    "Bluetooth_connection_established": 4.815,
+    "start_data_exchange": 10.756,
+    "stop_data_exchange": 15.831,
+    "disconnected": 16.96
+   },
+   "metadata_path": "Bose_QuietComfort_Earbuds_II/recording_2/paired/top.yaml"
+  },
+  "Bose_QuietComfort_Earbuds_II-recording_2-unpaired": {
+   "model": "Bose QuietComfort Earbuds II",
+   "type": "headphones",
+   "bd_addr": "AC:BF:71:03:C0:10",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 27.398,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.462,
+    "Bluetooth_connection_established": 9.371,
+    "start_data_exchange": 19.179,
+    "stop_data_exchange": 24.255,
+    "disconnected": 25.391
+   },
+   "metadata_path": "Bose_QuietComfort_Earbuds_II/recording_2/unpaired/top.yaml"
+  },
+  "Fitbit_Charge_5-recording_1": {
+   "model": "Fitbit Charge 5",
+   "type": "smartwatch/smartband",
+   "bd_addr": "CD:58:72:3D:B2:E1",
+   "bluetooth_version": 5.1,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 13.766,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.448,
+    "disconnected": 11.758
+   },
+   "metadata_path": "Fitbit_Charge_5/recording_1/top.yaml"
+  },
+  "Fitbit_Charge_5-recording_2": {
+   "model": "Fitbit Charge 5",
+   "type": "smartwatch/smartband",
+   "bd_addr": "CD:58:72:3D:B2:E1",
+   "bluetooth_version": 5.1,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 14.83,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.448,
+    "disconnected": 12.822
+   },
+   "metadata_path": "Fitbit_Charge_5/recording_2/top.yaml"
+  },
+  "Fitbit_Versa_4-recording_1": {
+   "model": "Fitbit Versa 4",
+   "type": "smartwatch/smartband",
+   "bd_addr": "D3:58:69:C9:DB:D7",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 13.759,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.493,
+    "disconnected": 11.751
+   },
+   "metadata_path": "Fitbit_Versa_4/recording_1/top.yaml"
+  },
+  "Fitbit_Versa_4-recording_2": {
+   "model": "Fitbit Versa 4",
+   "type": "smartwatch/smartband",
+   "bd_addr": "D3:58:69:C9:DB:D7",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 13.678,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.418,
+    "disconnected": 11.671
+   },
+   "metadata_path": "Fitbit_Versa_4/recording_2/top.yaml"
+  },
+  "Garmin_Instinct_Crossover-recording_1": {
+   "model": "Garmin Instinct Crossover",
+   "type": "smartwatch/smartband",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 16.885,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.313,
+    "disconnected": 14.878
+   },
+   "metadata_path": "Garmin_Instinct_Crossover/recording_1/top.yaml"
+  },
+  "Garmin_Instinct_Crossover-recording_2": {
+   "model": "Garmin Instinct Crossover",
+   "type": "smartwatch/smartband",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 16.926,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.314,
+    "disconnected": 14.92
+   },
+   "metadata_path": "Garmin_Instinct_Crossover/recording_2/top.yaml"
+  },
+  "Garmin_Venu_SQ-recording_1": {
+   "model": "Garmin Venu Sq",
+   "type": "smartwatch/smartband",
+   "bd_addr": "E9:73:D4:BF:1A:44",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 16.846,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.298,
+    "disconnected": 14.84
+   },
+   "metadata_path": "Garmin_Venu_SQ/recording_1/top.yaml"
+  },
+  "Garmin_Venu_SQ-recording_2": {
+   "model": "Garmin Venu Sq",
+   "type": "smartwatch/smartband",
+   "bd_addr": "E9:73:D4:BF:1A:44",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 16.846,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.298,
+    "disconnected": 14.839
+   },
+   "metadata_path": "Garmin_Venu_SQ/recording_2/top.yaml"
+  },
+  "Garmin_Vivoactive_4-recording_1": {
+   "model": "Garmin Vivoactive 4",
+   "type": "smartwatch/smartband",
+   "bd_addr": "14:13:0B:01:92:F8",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 16.986,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.307,
+    "disconnected": 14.98
+   },
+   "metadata_path": "Garmin_Vivoactive_4/recording_1/top.yaml"
+  },
+  "Garmin_Vivoactive_4-recording_2": {
+   "model": "Garmin Vivoactive 4",
+   "type": "smartwatch/smartband",
+   "bd_addr": "14:13:0B:01:92:F8",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 16.972,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.303,
+    "disconnected": 14.966
+   },
+   "metadata_path": "Garmin_Vivoactive_4/recording_2/top.yaml"
+  },
+  "Google_Pixel_Buds_Pro-recording_1-paired": {
+   "model": "Google Pixel Buds Pro",
+   "type": "headphones",
+   "bd_addr": "AC:3E:B1:93:0B:D3",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.333,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.455,
+    "Bluetooth_connection_established": 4.789,
+    "start_data_exchange": 10.129,
+    "stop_data_exchange": 15.2,
+    "disconnected": 16.326
+   },
+   "metadata_path": "Google_Pixel_Buds_Pro/recording_1/paired/top.yaml"
+  },
+  "Google_Pixel_Buds_Pro-recording_1-unpaired": {
+   "model": "Google Pixel Buds Pro",
+   "type": "headphones",
+   "bd_addr": "AC:3E:B1:93:0B:D3",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.559,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.477,
+    "Bluetooth_connection_established": 9.946,
+    "start_data_exchange": 15.365,
+    "stop_data_exchange": 20.427,
+    "disconnected": 21.553
+   },
+   "metadata_path": "Google_Pixel_Buds_Pro/recording_1/unpaired/top.yaml"
+  },
+  "Google_Pixel_Buds_Pro-recording_2-paired": {
+   "model": "Google Pixel Buds Pro",
+   "type": "headphones",
+   "bd_addr": "AC:3E:B1:93:0B:D3",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.386,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.456,
+    "Bluetooth_connection_established": 4.805,
+    "start_data_exchange": 10.182,
+    "stop_data_exchange": 15.257,
+    "disconnected": 16.379
+   },
+   "metadata_path": "Google_Pixel_Buds_Pro/recording_2/paired/top.yaml"
+  },
+  "Google_Pixel_Buds_Pro-recording_2-unpaired": {
+   "model": "Google Pixel Buds Pro",
+   "type": "headphones",
+   "bd_addr": "AC:3E:B1:93:0B:D3",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.065,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.457,
+    "Bluetooth_connection_established": 10.477,
+    "start_data_exchange": 15.871,
+    "stop_data_exchange": 20.939,
+    "disconnected": 22.059
+   },
+   "metadata_path": "Google_Pixel_Buds_Pro/recording_2/unpaired/top.yaml"
+  },
+  "Google_Pixel_Watch-recording_1": {
+   "model": "Google Pixel Watch",
+   "type": "smartwatch/smartband",
+   "bd_addr": "AC:3E:B1:34:7E:C3",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 13.381,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.488,
+    "disconnected": 11.374
+   },
+   "metadata_path": "Google_Pixel_Watch/recording_1/top.yaml"
+  },
+  "Google_Pixel_Watch-recording_2": {
+   "model": "Google Pixel Watch",
+   "type": "smartwatch/smartband",
+   "bd_addr": "AC:3E:B1:34:7E:C3",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 13.429,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.4,
+    "disconnected": 11.423
+   },
+   "metadata_path": "Google_Pixel_Watch/recording_2/top.yaml"
+  },
+  "Huawei_Band_3e-recording_1": {
+   "model": "Huawei Band 3e",
+   "type": "smartwatch/smartband",
+   "bd_addr": null,
+   "bluetooth_version": 4.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 22.61,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.439,
+    "disconnected": 20.603
+   },
+   "metadata_path": "Huawei_Band_3e/recording_1/top.yaml"
+  },
+  "Huawei_Band_3e-recording_2": {
+   "model": "Huawei Band 3e",
+   "type": "smartwatch/smartband",
+   "bd_addr": null,
+   "bluetooth_version": 4.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 22.569,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.368,
+    "disconnected": 20.561
+   },
+   "metadata_path": "Huawei_Band_3e/recording_2/top.yaml"
+  },
+  "JBL_TUNE510BT-recording_1-paired": {
+   "model": "JBL TUNE510BT",
+   "type": "headphones",
+   "bd_addr": "74:2A:8A:74:E4:B1",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.347,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.455,
+    "Bluetooth_connection_established": 4.867,
+    "start_data_exchange": 11.153,
+    "stop_data_exchange": 16.218,
+    "disconnected": 17.341
+   },
+   "metadata_path": "JBL_TUNE510BT/recording_1/paired/top.yaml"
+  },
+  "JBL_TUNE510BT-recording_1-unpaired": {
+   "model": "JBL TUNE510BT",
+   "type": "headphones",
+   "bd_addr": "74:2A:8A:74:E4:B1",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 28.025,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.471,
+    "Bluetooth_connection_established": 14.426,
+    "start_data_exchange": 19.795,
+    "stop_data_exchange": 24.874,
+    "disconnected": 26.018
+   },
+   "metadata_path": "JBL_TUNE510BT/recording_1/unpaired/top.yaml"
+  },
+  "JBL_TUNE510BT-recording_2-paired": {
+   "model": "JBL TUNE510BT",
+   "type": "headphones",
+   "bd_addr": "74:2A:8A:74:E4:B1",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 20.006,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.435,
+    "Bluetooth_connection_established": 4.946,
+    "start_data_exchange": 11.794,
+    "stop_data_exchange": 16.868,
+    "disconnected": 17.999
+   },
+   "metadata_path": "JBL_TUNE510BT/recording_2/paired/top.yaml"
+  },
+  "JBL_TUNE510BT-recording_2-unpaired": {
+   "model": "JBL TUNE510BT",
+   "type": "headphones",
+   "bd_addr": "74:2A:8A:74:E4:B1",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 26.2,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.394,
+    "Bluetooth_connection_established": 12.606,
+    "start_data_exchange": 17.987,
+    "stop_data_exchange": 23.061,
+    "disconnected": 24.191
+   },
+   "metadata_path": "JBL_TUNE510BT/recording_2/unpaired/top.yaml"
+  },
+  "Raycon_The_Everyday_Earbuds-recording_1-paired": {
+   "model": "Raycon The Everyday Earbuds",
+   "type": "headphones",
+   "bd_addr": "00:00:AB:CD:47:53",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.691,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.454,
+    "Bluetooth_connection_established": 4.75,
+    "start_data_exchange": 11.496,
+    "stop_data_exchange": 16.556,
+    "disconnected": 17.685
+   },
+   "metadata_path": "Raycon_The_Everyday_Earbuds/recording_1/paired/top.yaml"
+  },
+  "Raycon_The_Everyday_Earbuds-recording_1-unpaired": {
+   "model": "Raycon The Everyday Earbuds",
+   "type": "headphones",
+   "bd_addr": "00:00:AB:CD:47:53",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.852,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.441,
+    "Bluetooth_connection_established": 11.25,
+    "start_data_exchange": 16.627,
+    "stop_data_exchange": 21.702,
+    "disconnected": 22.844
+   },
+   "metadata_path": "Raycon_The_Everyday_Earbuds/recording_1/unpaired/top.yaml"
+  },
+  "Raycon_The_Everyday_Earbuds-recording_2-paired": {
+   "model": "Raycon The Everyday Earbuds",
+   "type": "headphones",
+   "bd_addr": "00:00:AB:CD:47:53",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.254,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.415,
+    "Bluetooth_connection_established": 4.708,
+    "start_data_exchange": 10.049,
+    "stop_data_exchange": 15.122,
+    "disconnected": 16.249
+   },
+   "metadata_path": "Raycon_The_Everyday_Earbuds/recording_2/paired/top.yaml"
+  },
+  "Raycon_The_Everyday_Earbuds-recording_2-unpaired": {
+   "model": "Raycon The Everyday Earbuds",
+   "type": "headphones",
+   "bd_addr": "00:00:AB:CD:47:53",
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.159,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.439,
+    "Bluetooth_connection_established": 10.614,
+    "start_data_exchange": 15.947,
+    "stop_data_exchange": 21.025,
+    "disconnected": 22.152
+   },
+   "metadata_path": "Raycon_The_Everyday_Earbuds/recording_2/unpaired/top.yaml"
+  },
+  "Samsung_Galaxy_Buds2_Pro-recording_1-paired": {
+   "model": "Samsung Galaxy Buds2 Pro",
+   "type": "headphones",
+   "bd_addr": "24:11:53:69:B0:3C",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 24.55,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.445,
+    "Bluetooth_connection_established": 4.702,
+    "start_data_exchange": 16.341,
+    "stop_data_exchange": 21.41,
+    "disconnected": 22.544
+   },
+   "metadata_path": "Samsung_Galaxy_Buds2_Pro/recording_1/paired/top.yaml"
+  },
+  "Samsung_Galaxy_Buds2_Pro-recording_1-unpaired": {
+   "model": "Samsung Galaxy Buds2 Pro",
+   "type": "headphones",
+   "bd_addr": "24:11:53:69:B0:3C",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.907,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.436,
+    "Bluetooth_connection_established": 9.651,
+    "start_data_exchange": 16.681,
+    "stop_data_exchange": 21.748,
+    "disconnected": 22.901
+   },
+   "metadata_path": "Samsung_Galaxy_Buds2_Pro/recording_1/unpaired/top.yaml"
+  },
+  "Samsung_Galaxy_Buds2_Pro-recording_2-paired": {
+   "model": "Samsung Galaxy Buds2 Pro",
+   "type": "headphones",
+   "bd_addr": "24:11:53:69:B0:3C",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 24.217,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.444,
+    "Bluetooth_connection_established": 4.802,
+    "start_data_exchange": 15.997,
+    "stop_data_exchange": 21.08,
+    "disconnected": 22.21
+   },
+   "metadata_path": "Samsung_Galaxy_Buds2_Pro/recording_2/paired/top.yaml"
+  },
+  "Samsung_Galaxy_Buds2_Pro-recording_2-unpaired": {
+   "model": "Samsung Galaxy Buds2 Pro",
+   "type": "headphones",
+   "bd_addr": "24:11:53:69:B0:3C",
+   "bluetooth_version": 5.3,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 25.695,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.447,
+    "Bluetooth_connection_established": 10.337,
+    "start_data_exchange": 17.444,
+    "stop_data_exchange": 22.519,
+    "disconnected": 23.689
+   },
+   "metadata_path": "Samsung_Galaxy_Buds2_Pro/recording_2/unpaired/top.yaml"
+  },
+  "Samsung_Galaxy_S20_FE-recording_1": {
+   "model": null,
+   "type": null,
+   "bd_addr": null,
+   "bluetooth_version": null,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 8.516,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.362,
+    "disabling Bluetooth on smartphone": 6.509
+   },
+   "metadata_path": "Samsung_Galaxy_S20_FE/recording_1/top.yaml"
+  },
+  "Samsung_Galaxy_S20_FE-recording_2": {
+   "model": null,
+   "type": null,
+   "bd_addr": null,
+   "bluetooth_version": null,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 8.49,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.323,
+    "disabling Bluetooth on smartphone": 6.484
+   },
+   "metadata_path": "Samsung_Galaxy_S20_FE/recording_2/top.yaml"
+  },
+  "Samsung_Galaxy_Watch5-recording_1": {
+   "model": "Samsung Galaxy Watch5",
+   "type": "smartwatch/smartband",
+   "bd_addr": "40:5E:F6:B2:BD:CD",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 20.326,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.458,
+    "disconnected": 18.32
+   },
+   "metadata_path": "Samsung_Galaxy_Watch5/recording_1/top.yaml"
+  },
+  "Samsung_Galaxy_Watch5-recording_2": {
+   "model": "Samsung Galaxy Watch5",
+   "type": "smartwatch/smartband",
+   "bd_addr": "40:5E:F6:B2:BD:CD",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 19.715,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.476,
+    "disconnected": 17.709
+   },
+   "metadata_path": "Samsung_Galaxy_Watch5/recording_2/top.yaml"
+  },
+  "Sony_WF-1000XM4-recording_1-paired": {
+   "model": "Sony WF-1000XM4",
+   "type": "headphones",
+   "bd_addr": "88:C9:E8:07:EB:27",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.42,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.446,
+    "Bluetooth_connection_established": 4.767,
+    "start_data_exchange": 10.222,
+    "stop_data_exchange": 15.296,
+    "disconnected": 16.413
+   },
+   "metadata_path": "Sony_WF-1000XM4/recording_1/paired/top.yaml"
+  },
+  "Sony_WF-1000XM4-recording_1-unpaired": {
+   "model": "Sony WF-1000XM4",
+   "type": "headphones",
+   "bd_addr": "88:C9:E8:07:EB:27",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 33.703,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.451,
+    "Bluetooth_connection_established": 20.037,
+    "start_data_exchange": 25.512,
+    "stop_data_exchange": 30.571,
+    "disconnected": 31.695
+   },
+   "metadata_path": "Sony_WF-1000XM4/recording_1/unpaired/top.yaml"
+  },
+  "Sony_WF-1000XM4-recording_2-paired": {
+   "model": "Sony WF-1000XM4",
+   "type": "headphones",
+   "bd_addr": "88:C9:E8:07:EB:27",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 20.128,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.478,
+    "Bluetooth_connection_established": 4.797,
+    "start_data_exchange": 11.902,
+    "stop_data_exchange": 16.975,
+    "disconnected": 18.12
+   },
+   "metadata_path": "Sony_WF-1000XM4/recording_2/paired/top.yaml"
+  },
+  "Sony_WF-1000XM4-recording_2-unpaired": {
+   "model": "Sony WF-1000XM4",
+   "type": "headphones",
+   "bd_addr": "88:C9:E8:07:EB:27",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.741,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.456,
+    "Bluetooth_connection_established": 9.874,
+    "start_data_exchange": 15.541,
+    "stop_data_exchange": 20.608,
+    "disconnected": 21.734
+   },
+   "metadata_path": "Sony_WF-1000XM4/recording_2/unpaired/top.yaml"
+  },
+  "Sony_WH-1000XM5-recording_1-paired": {
+   "model": "Sony WH-1000XM5",
+   "type": "headphones",
+   "bd_addr": "AC:80:0A:09:5A:FB",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 20.264,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.468,
+    "Bluetooth_connection_established": 4.758,
+    "start_data_exchange": 12.036,
+    "stop_data_exchange": 17.103,
+    "disconnected": 18.258
+   },
+   "metadata_path": "Sony_WH-1000XM5/recording_1/paired/top.yaml"
+  },
+  "Sony_WH-1000XM5-recording_1-unpaired": {
+   "model": "Sony WH-1000XM5",
+   "type": "headphones",
+   "bd_addr": "AC:80:0A:09:5A:FB",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.903,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.459,
+    "Bluetooth_connection_established": 10.342,
+    "start_data_exchange": 15.687,
+    "stop_data_exchange": 20.764,
+    "disconnected": 21.895
+   },
+   "metadata_path": "Sony_WH-1000XM5/recording_1/unpaired/top.yaml"
+  },
+  "Sony_WH-1000XM5-recording_2-paired": {
+   "model": "Sony WH-1000XM5",
+   "type": "headphones",
+   "bd_addr": "AC:80:0A:09:5A:FB",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 20.353,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.438,
+    "Bluetooth_connection_established": 4.755,
+    "start_data_exchange": 12.149,
+    "stop_data_exchange": 17.217,
+    "disconnected": 18.347
+   },
+   "metadata_path": "Sony_WH-1000XM5/recording_2/paired/top.yaml"
+  },
+  "Sony_WH-1000XM5-recording_2-unpaired": {
+   "model": "Sony WH-1000XM5",
+   "type": "headphones",
+   "bd_addr": "AC:80:0A:09:5A:FB",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.826,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.423,
+    "Bluetooth_connection_established": 10.419,
+    "start_data_exchange": 16.628,
+    "stop_data_exchange": 21.695,
+    "disconnected": 22.819
+   },
+   "metadata_path": "Sony_WH-1000XM5/recording_2/unpaired/top.yaml"
+  },
+  "Xiaomi_Smart_Band_7-recording_1": {
+   "model": "Xiaomi Smart Band 7",
+   "type": "smartwatch/smartband",
+   "bd_addr": "EF:50:2F:73:FD:B5",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 19.221,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.418,
+    "disconnected": 17.213
+   },
+   "metadata_path": "Xiaomi_Smart_Band_7/recording_1/top.yaml"
+  },
+  "Xiaomi_Smart_Band_7-recording_2": {
+   "model": "Xiaomi Smart Band 7",
+   "type": "smartwatch/smartband",
+   "bd_addr": "EF:50:2F:73:FD:B5",
+   "bluetooth_version": 5.2,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 18.442,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.448,
+    "disconnected": 16.436
+   },
+   "metadata_path": "Xiaomi_Smart_Band_7/recording_2/top.yaml"
+  },
+  "I7-TWS-recording_1-paired": {
+   "model": "I7-TWS",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.27,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.402,
+    "Bluetooth_connection_established": 4.698,
+    "start_data_exchange": 10.06,
+    "stop_data_exchange": 15.132,
+    "disconnected": 16.264
+   },
+   "metadata_path": "others/I7-TWS/recording_1/paired/top.yaml"
+  },
+  "I7-TWS-recording_1-unpaired": {
+   "model": "I7-TWS",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 27.063,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.412,
+    "Bluetooth_connection_established": 13.517,
+    "start_data_exchange": 18.867,
+    "stop_data_exchange": 23.934,
+    "disconnected": 25.056
+   },
+   "metadata_path": "others/I7-TWS/recording_1/unpaired/top.yaml"
+  },
+  "I7-TWS-recording_2-paired": {
+   "model": "I7-TWS",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.303,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.437,
+    "Bluetooth_connection_established": 4.742,
+    "start_data_exchange": 10.099,
+    "stop_data_exchange": 15.176,
+    "disconnected": 16.299
+   },
+   "metadata_path": "others/I7-TWS/recording_2/paired/top.yaml"
+  },
+  "I7-TWS-recording_2-unpaired": {
+   "model": "I7-TWS",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 27.437,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.466,
+    "Bluetooth_connection_established": 13.897,
+    "start_data_exchange": 19.237,
+    "stop_data_exchange": 24.303,
+    "disconnected": 25.429
+   },
+   "metadata_path": "others/I7-TWS/recording_2/unpaired/top.yaml"
+  },
+  "Mangoman-1-recording_1-paired": {
+   "model": "Mangoman (1)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 21.107,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.458,
+    "Bluetooth_connection_established": 4.746,
+    "start_data_exchange": 12.902,
+    "stop_data_exchange": 17.98,
+    "disconnected": 19.101
+   },
+   "metadata_path": "others/Mangoman/1/recording_1/paired/top.yaml"
+  },
+  "Mangoman-1-recording_1-unpaired": {
+   "model": "Mangoman (1)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 29.078,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.406,
+    "Bluetooth_connection_established": 15.495,
+    "start_data_exchange": 20.849,
+    "stop_data_exchange": 25.927,
+    "disconnected": 27.071
+   },
+   "metadata_path": "others/Mangoman/1/recording_1/unpaired/top.yaml"
+  },
+  "Mangoman-2-recording_1-paired": {
+   "model": "Mangoman (2)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 25.214,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.462,
+    "Bluetooth_connection_established": 4.843,
+    "start_data_exchange": 17.016,
+    "stop_data_exchange": 22.074,
+    "disconnected": 23.207
+   },
+   "metadata_path": "others/Mangoman/2/recording_1/paired/top.yaml"
+  },
+  "Mangoman-2-recording_1-unpaired": {
+   "model": "Mangoman (2)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.704,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.405,
+    "Bluetooth_connection_established": 10.042,
+    "start_data_exchange": 15.471,
+    "stop_data_exchange": 20.541,
+    "disconnected": 21.698
+   },
+   "metadata_path": "others/Mangoman/2/recording_1/unpaired/top.yaml"
+  },
+  "Mangoman-3-recording_1-paired": {
+   "model": "Mangoman (3)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.082,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.445,
+    "Bluetooth_connection_established": 4.739,
+    "start_data_exchange": 10.858,
+    "stop_data_exchange": 15.937,
+    "disconnected": 17.074
+   },
+   "metadata_path": "others/Mangoman/3/recording_1/paired/top.yaml"
+  },
+  "Mangoman-3-recording_1-unpaired": {
+   "model": "Mangoman (3)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 28.231,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.482,
+    "Bluetooth_connection_established": 14.659,
+    "start_data_exchange": 20.023,
+    "stop_data_exchange": 25.098,
+    "disconnected": 26.225
+   },
+   "metadata_path": "others/Mangoman/3/recording_1/unpaired/top.yaml"
+  },
+  "Redmi_Buds_3-1-recording_1-paired": {
+   "model": "Redmi Buds 3 (1)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.299,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.443,
+    "Bluetooth_connection_established": 4.724,
+    "start_data_exchange": 10.097,
+    "stop_data_exchange": 15.168,
+    "disconnected": 16.293
+   },
+   "metadata_path": "others/Redmi_Buds_3/1/recording_1/paired/top.yaml"
+  },
+  "Redmi_Buds_3-1-recording_1-unpaired": {
+   "model": "Redmi Buds 3 (1)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.027,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.436,
+    "Bluetooth_connection_established": 10.499,
+    "start_data_exchange": 15.819,
+    "stop_data_exchange": 20.895,
+    "disconnected": 22.021
+   },
+   "metadata_path": "others/Redmi_Buds_3/1/recording_1/unpaired/top.yaml"
+  },
+  "Redmi_Buds_3-2-recording_1-paired": {
+   "model": "Redmi Buds 3 (2)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.48,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.438,
+    "Bluetooth_connection_established": 4.725,
+    "start_data_exchange": 10.277,
+    "stop_data_exchange": 15.344,
+    "disconnected": 16.474
+   },
+   "metadata_path": "others/Redmi_Buds_3/2/recording_1/paired/top.yaml"
+  },
+  "Redmi_Buds_3-2-recording_1-unpaired": {
+   "model": "Redmi Buds 3 (2)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 25.827,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.471,
+    "Bluetooth_connection_established": 12.273,
+    "start_data_exchange": 17.598,
+    "stop_data_exchange": 22.676,
+    "disconnected": 23.819
+   },
+   "metadata_path": "others/Redmi_Buds_3/2/recording_1/unpaired/top.yaml"
+  },
+  "Redmi_Buds_3-3-recording_3-paired": {
+   "model": "Redmi Buds 3 (3)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.306,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.442,
+    "Bluetooth_connection_established": 4.721,
+    "start_data_exchange": 10.105,
+    "stop_data_exchange": 15.179,
+    "disconnected": 16.299
+   },
+   "metadata_path": "others/Redmi_Buds_3/3/recording_3/paired/top.yaml"
+  },
+  "Redmi_Buds_3-3-recording_3-unpaired": {
+   "model": "Redmi Buds 3 (3)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 25.886,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.428,
+    "Bluetooth_connection_established": 12.351,
+    "start_data_exchange": 17.696,
+    "stop_data_exchange": 22.754,
+    "disconnected": 23.88
+   },
+   "metadata_path": "others/Redmi_Buds_3/3/recording_3/unpaired/top.yaml"
+  },
+  "Redmi_Buds_3-4-recording_1-paired": {
+   "model": "Redmi Buds 3 (4)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.526,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.446,
+    "Bluetooth_connection_established": 4.767,
+    "start_data_exchange": 10.318,
+    "stop_data_exchange": 15.399,
+    "disconnected": 16.519
+   },
+   "metadata_path": "others/Redmi_Buds_3/4/recording_1/paired/top.yaml"
+  },
+  "Redmi_Buds_3-4-recording_1-unpaired": {
+   "model": "Redmi Buds 3 (4)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.264,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.443,
+    "Bluetooth_connection_established": 10.677,
+    "start_data_exchange": 16.045,
+    "stop_data_exchange": 21.122,
+    "disconnected": 22.257
+   },
+   "metadata_path": "others/Redmi_Buds_3/4/recording_1/unpaired/top.yaml"
+  },
+  "Redmi_Buds_3-5-recording_1-paired": {
+   "model": "Redmi Buds 3 (5)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.783,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.428,
+    "Bluetooth_connection_established": 4.774,
+    "start_data_exchange": 11.582,
+    "stop_data_exchange": 16.653,
+    "disconnected": 17.775
+   },
+   "metadata_path": "others/Redmi_Buds_3/5/recording_1/paired/top.yaml"
+  },
+  "Redmi_Buds_3-5-recording_1-unpaired": {
+   "model": "Redmi Buds 3 (5)",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 25.802,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.428,
+    "Bluetooth_connection_established": 12.208,
+    "start_data_exchange": 17.582,
+    "stop_data_exchange": 22.655,
+    "disconnected": 23.795
+   },
+   "metadata_path": "others/Redmi_Buds_3/5/recording_1/unpaired/top.yaml"
+  },
+  "Smart_Bracelet_LP715(G)-recording_1": {
+   "model": "Smart Bracelet LP715(G)",
+   "type": "smartwatch/smartband",
+   "bd_addr": null,
+   "bluetooth_version": 4.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 19.591,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.301,
+    "disconnected": 17.587
+   },
+   "metadata_path": "others/Smart_Bracelet_LP715(G)/recording_1/top.yaml"
+  },
+  "Smart_Bracelet_LP715(G)-recording_2": {
+   "model": "Smart Bracelet LP715(G)",
+   "type": "smartwatch/smartband",
+   "bd_addr": null,
+   "bluetooth_version": 4.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 19.611,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.292,
+    "disconnected": 17.604
+   },
+   "metadata_path": "others/Smart_Bracelet_LP715(G)/recording_2/top.yaml"
+  },
+  "Smart_Bracelet_XMSH07HM-recording_1": {
+   "model": "Smart Bracelet XMSH07HM",
+   "type": "smartwatch/smartband",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 19.612,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.308,
+    "disconnected": 17.604
+   },
+   "metadata_path": "others/Smart_Bracelet_XMSH07HM/recording_1/top.yaml"
+  },
+  "Smart_Bracelet_XMSH07HM-recording_2": {
+   "model": "Smart Bracelet XMSH07HM",
+   "type": "smartwatch/smartband",
+   "bd_addr": null,
+   "bluetooth_version": 5.0,
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": null,
+   "duration_s": 19.593,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.302,
+    "disconnected": 17.586
+   },
+   "metadata_path": "others/Smart_Bracelet_XMSH07HM/recording_2/top.yaml"
+  },
+  "BT_headphones_black-recording_1-paired": {
+   "model": "BT headphones black",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 19.102,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.438,
+    "Bluetooth_connection_established": 4.759,
+    "start_data_exchange": 10.9,
+    "stop_data_exchange": 15.971,
+    "disconnected": 17.095
+   },
+   "metadata_path": "others/Unknown_BT_headphones_black/recording_1/paired/top.yaml"
+  },
+  "BT_headphones_black-recording_1-unpaired": {
+   "model": "BT headphones black",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.191,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.473,
+    "Bluetooth_connection_established": 10.599,
+    "start_data_exchange": 15.958,
+    "stop_data_exchange": 21.039,
+    "disconnected": 22.184
+   },
+   "metadata_path": "others/Unknown_BT_headphones_black/recording_1/unpaired/top.yaml"
+  },
+  "BT_headphones_black-recording_2-paired": {
+   "model": "BT headphones black",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.327,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.441,
+    "Bluetooth_connection_established": 4.762,
+    "start_data_exchange": 10.116,
+    "stop_data_exchange": 15.193,
+    "disconnected": 16.321
+   },
+   "metadata_path": "others/Unknown_BT_headphones_black/recording_2/paired/top.yaml"
+  },
+  "BT_headphones_black-recording_2-unpaired": {
+   "model": "BT headphones black",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.756,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.503,
+    "Bluetooth_connection_established": 10.176,
+    "start_data_exchange": 15.554,
+    "stop_data_exchange": 20.626,
+    "disconnected": 21.748
+   },
+   "metadata_path": "others/Unknown_BT_headphones_black/recording_2/unpaired/top.yaml"
+  },
+  "ZABBOW_Scorpion-recording_1-paired": {
+   "model": "ZABBOW Scorpion",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.6,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.419,
+    "Bluetooth_connection_established": 4.697,
+    "start_data_exchange": 10.415,
+    "stop_data_exchange": 15.478,
+    "disconnected": 16.593
+   },
+   "metadata_path": "others/ZABBOW_Scorpion/recording_1/paired/top.yaml"
+  },
+  "ZABBOW_Scorpion-recording_1-unpaired": {
+   "model": "ZABBOW Scorpion",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 24.445,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.433,
+    "Bluetooth_connection_established": 10.812,
+    "start_data_exchange": 16.246,
+    "stop_data_exchange": 21.316,
+    "disconnected": 22.439
+   },
+   "metadata_path": "others/ZABBOW_Scorpion/recording_1/unpaired/top.yaml"
+  },
+  "ZABBOW_Scorpion-recording_2-paired": {
+   "model": "ZABBOW Scorpion",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 18.691,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.448,
+    "Bluetooth_connection_established": 4.74,
+    "start_data_exchange": 10.477,
+    "stop_data_exchange": 15.552,
+    "disconnected": 16.684
+   },
+   "metadata_path": "others/ZABBOW_Scorpion/recording_2/paired/top.yaml"
+  },
+  "ZABBOW_Scorpion-recording_2-unpaired": {
+   "model": "ZABBOW Scorpion",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 23.877,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.406,
+    "Bluetooth_connection_established": 10.306,
+    "start_data_exchange": 15.684,
+    "stop_data_exchange": 20.754,
+    "disconnected": 21.871
+   },
+   "metadata_path": "others/ZABBOW_Scorpion/recording_2/unpaired/top.yaml"
+  },
+  "eSense-recording_1-paired": {
+   "model": "eSence",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 20.612,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.463,
+    "Bluetooth_connection_established": 4.824,
+    "start_data_exchange": 12.41,
+    "stop_data_exchange": 17.477,
+    "disconnected": 18.605
+   },
+   "metadata_path": "others/eSense/recording_1/paired/top.yaml"
+  },
+  "eSense-recording_1-unpaired": {
+   "model": "eSence",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 27.279,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.43,
+    "Bluetooth_connection_established": 13.719,
+    "start_data_exchange": 19.082,
+    "stop_data_exchange": 24.154,
+    "disconnected": 25.27
+   },
+   "metadata_path": "others/eSense/recording_1/unpaired/top.yaml"
+  },
+  "eSense-recording_2-paired": {
+   "model": "eSence",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "paired",
+   "duration_s": 20.611,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.455,
+    "Bluetooth_connection_established": 4.76,
+    "start_data_exchange": 12.381,
+    "stop_data_exchange": 17.46,
+    "disconnected": 18.605
+   },
+   "metadata_path": "others/eSense/recording_2/paired/top.yaml"
+  },
+  "eSense-recording_2-unpaired": {
+   "model": "eSence",
+   "type": "headphones",
+   "bd_addr": null,
+   "bluetooth_version": "unknown",
+   "master_model": "Samsung Galaxy S20 FE",
+   "master_bd_addr": "34:82:C5:37:DC:48",
+   "scenario": "unpaired",
+   "duration_s": 27.808,
+   "timeline_s": {
+    "enabling_Bluetooth_on_smartphone": 1.461,
+    "Bluetooth_connection_established": 14.257,
+    "start_data_exchange": 19.601,
+    "stop_data_exchange": 24.675,
+    "disconnected": 25.801
+   },
+   "metadata_path": "others/eSense/recording_2/unpaired/top.yaml"
+  }
+ }
+}

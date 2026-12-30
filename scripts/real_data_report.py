@@ -1,4 +1,4 @@
-"""Consolidated real-data results: one workbook and one Word report from exp44-exp52.
+"""Consolidated real-data results: one workbook and one Word report from exp44-exp54.
 
     python -m scripts.real_data_report            # reads results/exp4*-exp5*.json
 
@@ -68,6 +68,26 @@ DATASETS = [
          used="the network as one stream and each device on its own; channels 11, 15, 20, 26",
          truth="the logged channels themselves",
          frontend="experiments/tsch_logatec.py"),
+    dict(key="loed", name="LoED: LoRaWAN at the Edge", exps="exp53",
+         source="Bhatia et al., Imperial College London (DATA '20); Zenodo 4121430",
+         licence="CC BY 4.0",
+         devices="8,504 LoRaWAN device addresses heard by nine gateways in central London",
+         capture="gateway logs 2019-2020: device address, frame counter (FCnt) and channel of every "
+                 "uplink; 11.3 million rows, 5.3 million distinct data uplinks",
+         used="the 40 devices with the most uplinks in one uninterrupted FCnt run (3 or 8 EU868 channels)",
+         truth="the logged channels themselves; a missed FCnt is a real miss. LoRaMac-node's "
+               "rand1() rule checked per device",
+         frontend="experiments/lorawan_loed.py"),
+    dict(key="rusins", name="Rusins wearable Bluetooth", exps="exp54",
+         source="Rusins et al., Data 9(4):53, 2024 (EDI Riga); pubfaili.edi.lv/wearsecdata",
+         licence="CC BY-SA 4.0",
+         devices="a Samsung Galaxy S20 FE and 32 wearables; 113 classic-Bluetooth piconets",
+         capture="USRP X310, 100 MS/s over the whole 2.4 GHz band, RF-isolated room; the authors' "
+                 "decoded bursts (frequency, start sample, access-code LAP)",
+         used="every piconet with at least 300 occupied 625 us slots; 64 of the 79 channels visible",
+         truth="measured frequency and slot of every burst; the BR/EDR hop kernel checked per piconet "
+               "with the master's address",
+         frontend="experiments/bt_rusins.py"),
 ]
 
 EXPERIMENTS = [
@@ -98,6 +118,12 @@ EXPERIMENTS = [
     ("exp52", "exp52_share_rate", "LOG-a-TEC 6TiSCH",
      "Fixed-Share share rate between switch recovery and silence", "exp30",
      "claude/vibrant-dirac-22pndv-qnhnkp", "OTS test on BLE dataset"),
+    ("exp53", "exp53_lorawan_loed", "LoED LoRaWAN, 40 devices",
+     "next channel on real uplinks; LoRaMac-node rule recovery; literature panel", "exp53",
+     "claude/clever-volta-3wv11t", "Real-data tests on LoED and the Rusins wearable dataset"),
+    ("exp54", "exp54_bluetooth_rusins", "Rusins wearable Bluetooth, 113 piconets",
+     "next channel on directly observed BR/EDR hops; hop-kernel check; literature panel", "exp54",
+     "claude/clever-volta-3wv11t", "Real-data tests on LoED and the Rusins wearable dataset"),
 ]
 
 #: what each method is, for grouping
@@ -111,7 +137,7 @@ for m in ("repeat", "ppm", "markov1", "stay", "occupancy", "modal", "repeat12", 
     KIND[m] = "training-free baseline"
 for m in ("tcn", "tcn_gru", "cnn_lstm", "cnn_attention", "transformer", "cnn", "cnn+attention", "lstm"):
     KIND[m] = "trained network"
-for m in ("ble_recovery", "ble_follower", "BLEFollower"):
+for m in ("ble_recovery", "ble_follower", "BLEFollower", "loramac_rule", "bredr_rule"):
     KIND[m] = "protocol-aware"
 #: OTS with a part removed or a setting changed: reported, never counted as a competitor
 for m in ("id_only", "ots_no_filters", "ots_design", "ots+oob", "monitor", "tracker",
@@ -129,7 +155,9 @@ NICE = {"ots": "OTS", "ots_design": "OTS (design-point sensor)", "ots+oob": "OTS
         "cnn": "CNN (next 25 ms)", "cnn+attention": "CNN + attention (next 25 ms)",
         "monitor": "OTS + regime monitor", "tracker": "OTS switch tracker",
         "proposed": "OTS", "id_only": "identification bank only",
-        "ble_follower": "BLE follower (knows the standard)"}
+        "ble_follower": "BLE follower (knows the standard)",
+        "loramac_rule": "LoRaMac-node rule (state recovered)",
+        "bredr_rule": "BR/EDR kernel (master clock recovered)"}
 
 
 def kind(m: str) -> str:
@@ -538,12 +566,101 @@ def extract_exp52(r, out):
     out["exp52"] = ts
 
 
+RULE_ID = {"exp53": "loramac_rule", "exp54": "bredr_rule"}
+
+
+def _extract_device_windows(r, out, exp, dataset, devices, label, group_of, cond_of, chance_of, n_of,
+                            unit="hop"):
+    W = r["meta"]["window"]
+    for name, agg in r["results"].items():
+        rec = devices[name]
+        dev, grp, cond = label(name, rec), group_of(rec), cond_of(rec)
+        for proto, key in ((f"{W}-{unit} windows, cold start, all scored {unit}s", "top1"),
+                           (f"{W}-{unit} windows, second half", "top1_steady")):
+            for m in ("proposed", "id_only", "markov1", "ppm", "rule"):
+                v = agg[m][key]
+                if v is None:
+                    continue
+                mid = {"proposed": "ots", "rule": RULE_ID[exp]}.get(m, m)
+                out["nexthop"].append(nh(exp, dataset, dev, grp, cond, proto, mid, v,
+                                         chance=chance_of(name, agg), n=n_of(agg)))
+        dec = agg["bank"]["decisions"]
+        top = max(dec, key=dec.get) if dec else "none"
+        out["ident"].append(dict(exp=exp, dataset=dataset, device=dev, condition=cond,
+                                 declared=f"{top} ({dec[top]}/{sum(dec.values())} windows)" if dec else "none",
+                                 slot=None, top1_after=None))
+
+
+def _extract_literature(r, out, exp, dataset, label, chance_of):
+    lit = r.get("literature")
+    if not lit:
+        return
+    for name, per in lit["results"].items():
+        for m in ("ots", "rule", "tcn", "tcn_gru", "cnn_lstm", "cnn_attention", "transformer", "ppm", "markov1"):
+            x = per.get(m)
+            if not x:
+                continue
+            mid = RULE_ID[exp] if m == "rule" else m
+            out["literature"].append(dict(
+                exp=exp, dataset=dataset, device=label(name), group=dataset, condition="as recorded",
+                method=NICE.get(mid, mid), method_id=mid, kind=kind(mid), top1=x["top1"],
+                top3=x.get("top3"), change=x.get("change"), chance=chance_of(name), n=x.get("n"),
+                protocol="trained on the first half of each segment, scored on the second"))
+
+
+def extract_exp53(r, out):
+    devs = r["devices"]
+    _extract_device_windows(
+        r, out, "exp53", "LoED LoRaWAN", devs,
+        label=lambda n, rec: f"{n} ({rec['M']} ch)",
+        group_of=lambda rec: f"LoRaWAN, {rec['M']} channels",
+        cond_of=lambda rec: "as heard by the gateways",
+        chance_of=lambda n, agg: agg["chance"], n_of=lambda agg: agg["episodes"], unit="FCnt")
+    for n, rec in devs.items():
+        rule = rec["rule"]
+        out["devices"].append(dict(
+            exp="exp53", dataset="LoED LoRaWAN", device=f"{n} ({rec['M']} ch)", M=rec["M"],
+            slots=rec["span"], hops=rec["heard"], frame_ms=None, raster_mhz=0.2, period=None,
+            rule=(f"LoRaMac-node rand1() % {rec['M']}, {rule['draws']} draw(s) per uplink "
+                  f"(reproduces {rule['match']:.3f} of the first {r['meta']['check_n']} uplinks)"
+                  if rule["fits"] else "another stack (the LoRaMac-node rule does not fit)")))
+    _extract_literature(r, out, "exp53", "LoED LoRaWAN", lambda n: f"{n} ({devs[n]['M']} ch)",
+                        lambda n: 1 / devs[n]["M"])
+
+
+def extract_exp54(r, out):
+    pics, chance = r["piconets"], r["meta"]["chance"]
+    role = {"phone": "phone is master", "wearable": "wearable is master", "unknown": "master unknown"}
+    _extract_device_windows(
+        r, out, "exp54", "Rusins Bluetooth", pics,
+        label=lambda n, rec: f"{rec['recording']} / {rec['lap']}",
+        group_of=lambda rec: f"BR/EDR, {role[rec['role']]}",
+        cond_of=lambda rec: "every hop observed (64 of 79 channels visible)",
+        chance_of=lambda n, agg: chance, n_of=lambda agg: agg["episodes"], unit="slot")
+    for n, rec in pics.items():
+        rule = rec["rule"]
+        if rule.get("explained") is not None:
+            desc = (f"BR/EDR basic kernel of the master's address; explains {rule['explained']:.3f} of "
+                    "detections" + (f", AFH same-channel from {rule['switch_s']:.2f} s"
+                                    if rule.get("switch_s") is not None else ""))
+        else:
+            desc = "BR/EDR (master address not in the metadata)" if not rule.get("checked") \
+                else "BR/EDR; no clock found"
+        out["devices"].append(dict(exp="exp54", dataset="Rusins Bluetooth",
+                                   device=f"{rec['recording']} / {rec['lap']}", M=79, slots=rec["span"],
+                                   hops=rec["n_slots"], frame_ms=0.625, raster_mhz=1.0, period=None,
+                                   rule=desc))
+    _extract_literature(r, out, "exp54", "Rusins Bluetooth",
+                        lambda n: f"{pics[n]['recording']} / {pics[n]['lap']}", lambda n: chance)
+
+
 EXTRACT = {"exp44_rfuav": extract_exp44, "exp45_real_mavic3pro": extract_exp45,
            "exp46_real_phantom3": extract_exp46, "exp47_tampere_recordings": extract_exp47,
            "exp50_ble_insectt": extract_exp50,
            "exp48_recorded_like_hoppers": extract_exp48,
            "exp51_tsch_logatec": extract_exp51,
-           "exp49_tampere_literature": extract_exp49, "exp52_share_rate": extract_exp52}
+           "exp49_tampere_literature": extract_exp49, "exp52_share_rate": extract_exp52,
+           "exp53_lorawan_loed": extract_exp53, "exp54_bluetooth_rusins": extract_exp54}
 
 
 def extract() -> dict:
@@ -1681,7 +1798,8 @@ def write_report(d: dict, S: list[dict]) -> Path:
     figs = {"hops": fig_hop_examples(FIGS / "real_data_hop_examples.png")}
     figs["headline"] = fig_headline(S, HEADLINE, FIGS / "real_data_headline.png")
     d["sections"] = [b for b in (section_rfuav(d), section_mavic(d), section_phantom(d),
-                                 section_tampere(d), section_ble(d), section_tsch(d))
+                                 section_tampere(d), section_ble(d), section_tsch(d),
+                                 section_loed(d), section_rusins(d))
                      if b]
     d["literature_section"] = literature_blocks(d)
     d["across_section"] = across_blocks(d)
@@ -1770,6 +1888,67 @@ def section_tsch(d):
                         "caption": "Figure 7c. The share rate on real 6TiSCH streams."})
     return out
 
+
+
+def _group_table(g: dict, methods, names, caption, first="Group", count="devices"):
+    rows = [[k, str(v[count])] + [f2(v[m]["top1_steady"]) for m in methods] for k, v in g.items()]
+    return {"table": {"cols": [first, count.capitalize()] + names, "rows": rows, "caption": caption}}
+
+
+def section_loed(d):
+    r = load("exp53_lorawan_loed")
+    if r is None or "meta" not in r:
+        return []
+    g, devs = r["groups"], r["devices"]
+    fits = [n for n, v in devs.items() if v["rule"]["fits"]]
+    out = [{"h2": "4.7 LoED, LoRaWAN devices in London (exp53)"}]
+    out.append({"p": f"Each of the {len(devs)} devices is one observer: its longest run of frame "
+                     "counters, a hop per counter, the channel the gateways logged, and a real miss "
+                     "where no gateway heard it. Windows of "
+                     f"{r['meta']['window']} counters start cold; a call counts only where the next "
+                     f"uplink was heard. Over all devices OTS gets {f2(g['all']['proposed']['top1_steady'])} "
+                     f"in the second half of a window (PPM-C {f2(g['all']['ppm']['top1_steady'])}, Markov-1 "
+                     f"{f2(g['all']['markov1']['top1_steady'])}; chance {f2(g['all']['chance'])}). "
+                     f"{len(fits)} of the devices pick channels with Semtech LoRaMac-node's rand1(): the "
+                     "rule reproduces their uplinks exactly, and recovering its 32-bit state from "
+                     f"{r['meta']['fit_n']} heard uplinks predicts the rest of the window at "
+                     f"{f2(g.get('LoRaMac-node rule fits', {}).get('rule', {}).get('top1_steady'))}."})
+    out.append(_group_table(g, ("proposed", "id_only", "markov1", "ppm", "rule"),
+                            ["OTS", "Bank only", "Markov-1", "PPM-C", "LoRaMac-node rule"],
+                            "Table 9d. LoED: top-1 over the second half of each window, by group."))
+    if _fig("exp53_lorawan_loed"):
+        out.append({"img": _fig("exp53_lorawan_loed"), "w": 6.4,
+                    "caption": "Figure 7d. LoED: top-1 per device (star: the LoRaMac-node rule)."})
+    return out
+
+
+def section_rusins(d):
+    r = load("exp54_bluetooth_rusins")
+    if r is None or "meta" not in r:
+        return []
+    g, meta = r["groups"], r["meta"]
+    rc = meta["rule_check"]
+    out = [{"h2": "4.8 Rusins wearables, classic Bluetooth with every hop observed (exp54)"}]
+    out.append({"p": f"The receiver saw the whole band, so each burst's channel is its measured "
+                     f"frequency and its slot its start time; nothing is rebuilt. Of the "
+                     f"{rc['piconets']} piconets whose master address the metadata gives, the "
+                     f"standard hop kernel explains at least {meta['rule_min']:.0%} of detections in "
+                     f"{rc['fits']} (median {f2(rc['explained_median'])}); {rc['switched_to_afh']} switch "
+                     "to adaptive hopping during the recording. Over all piconets OTS gets "
+                     f"{f2(g['all']['proposed']['top1_steady'])} in the second half of a window "
+                     f"(PPM-C {f2(g['all']['ppm']['top1_steady'])}, Markov-1 "
+                     f"{f2(g['all']['markov1']['top1_steady'])}; chance {meta['chance']:.3f}), and the "
+                     "kernel with the master's address and a recovered clock gets "
+                     f"{f2(g['all']['rule']['top1_steady'])}."})
+    out.append(_group_table(g, ("proposed", "id_only", "markov1", "ppm", "rule"),
+                            ["OTS", "Bank only", "Markov-1", "PPM-C", "BR/EDR kernel"],
+                            "Table 9e. Rusins: top-1 over the second half of each window, by group.",
+                            count="piconets"))
+    if _fig("exp54_bluetooth_rusins"):
+        out.append({"img": _fig("exp54_bluetooth_rusins"), "w": 6.6,
+                    "caption": "Figure 7e. Rusins: top-1 by group, and how much of each piconet the "
+                               "standard hop kernel explains."})
+    return out
 
 
 if __name__ == "__main__":

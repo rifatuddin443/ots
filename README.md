@@ -15,8 +15,8 @@ next channel where an identification-only bank collapses to the uniform floor (s
 `exp14`, and `fhew.predict.ChannelPredictor`).
 
 Everything here is software-only, and simulation-only except the real-data tests
-`exp44`-`exp52` (recorded drone control links, Bluetooth LE and 6TiSCH traces;
-see "Real data" below). The code is organised so
+`exp44`-`exp54` (recorded drone control links, Bluetooth LE, 6TiSCH, LoRaWAN and
+classic-Bluetooth traces; see "Real data" below). The code is organised so
 that the gym core, the generator registry, the HMM likelihood, and the bank
 carry over unchanged into the full thesis (the journal adds experts, probing and
 allocation *on top of* this, without editing it).
@@ -197,6 +197,8 @@ the exp6/exp7 protocols with the same seeds.
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
 | `exp51_tsch_logatec` | real data (new) | **Next-channel prediction on real 6TiSCH hopping**: five days of LOG-a-TEC testbed logs (15 Contiki-NG devices, IEEE 802.15.4 TSCH over channels 11/15/20/26, Zenodo 7468518); the logged ASN and channel give the real hop sequence and the real gaps, nothing simulated. A network-wide listener and each single device, against the TSCH rule the logs follow. Needs the release zip: `python -m experiments.exp51_tsch_logatec --data <6tisch_dataset.zip>`; add `--literature` for the panel against the trained TCN, CNN + attention and BLE parameter recovery (exp44 protocol, about 30 min on 4 cores) |
 | `exp52_share_rate` | real data (new) | **Fixed-Share share rate on real 6TiSCH**: re-runs the predictor on exp51's windows and segments for alpha 0.02 / 0.005 / 0.002 / 0.0005 / 0 and for the share step applied only on slots with a detection (`share_on_silence=False`), with accuracy split by slotframes since the last transmission. Same data as exp51: `python -m experiments.exp52_share_rate --data <6tisch_dataset.zip>` |
+| `exp53_lorawan_loed` | real data (new) | **Next-channel prediction on real LoRaWAN uplinks**: LoED, nine London gateways (Zenodo 4121430); each device's FCnt is the hop index, so a missed uplink is a real miss; 40 devices with 3 or 8 EU868 channels. Known-rule reference: Semtech LoRaMac-node's `rand1() % n`, its 32-bit state recovered by exhaustive search. `python -m experiments.exp53_lorawan_loed --data <LoED_LoRaWAN_at_edge_dataset.zip>`; add `--literature` for the trained predictors |
+| `exp54_bluetooth_rusins` | real data (new) | **Next-channel prediction on real classic-Bluetooth hopping, every hop observed**: the Rusins wearable dataset's decoded bursts (100 MS/s over the whole band); 113 piconets between a phone and 32 wearables, 64 of 79 channels visible. Ground truth: the BR/EDR hop kernel with the master's address, clock searched over 2^27, adaptive-hopping switch located. `python -m experiments.exp54_bluetooth_rusins --data <_decoded_data folder>`; add `--literature` |
 
 ### Headline findings (30 seeds, `M=16`, `T=100`)
 
@@ -907,7 +909,7 @@ pip install torch
 python -m experiments.exp43_propose_verify_mix          # ~10 min CPU; --quick for a smoke run
 ```
 
-## Real data (`exp44`-`exp52`)
+## Real data (`exp44`-`exp54`)
 
 Five sessions tested OTS on recorded hopping links, each on its own branch; they are
 merged here and renumbered so that every experiment has its own number. The consolidated
@@ -925,6 +927,8 @@ write-up is `docs/reports/OTS_real_data_results.docx`, with every number in
 | `exp50` | InSecTT BLE channel sniff (Zenodo), 18 connections | rebuilt CSA#1 / CSA#2 hop sequences | `exp50_ble_insectt` | archive needed (`--data`) | `exp28`, `vibrant-dirac-22pndv-qnhnkp` |
 | `exp51` | LOG-a-TEC 6TiSCH traces (Zenodo 7468518) | real TSCH hopping, network and per node, literature panel | `exp51_tsch_logatec` | archive needed (`--data`) | `exp29`, `vibrant-dirac-22pndv-qnhnkp` |
 | `exp52` | LOG-a-TEC | Fixed-Share share rate between switch recovery and silence | `exp52_share_rate` | archive needed (`--data`) | `exp30`, `vibrant-dirac-22pndv-qnhnkp` |
+| `exp53` | LoED, LoRaWAN at the Edge (Zenodo 4121430), 40 devices | real uplink channel choice with real misses; LoRaMac-node rule recovery; literature panel | `exp53_lorawan_loed` | archive needed (`--data`) | new, `clever-volta-3wv11t` |
+| `exp54` | Rusins wearable Bluetooth (Data 2024), 113 piconets | classic-Bluetooth hops, every hop observed; hop-kernel check; literature panel | `exp54_bluetooth_rusins` | decoded bursts needed (`--data`); addresses in `data/rusins_devices.json` | new, `clever-volta-3wv11t` |
 
 The Word reports those sessions wrote (`docs/OTS_full_results.docx`,
 `docs/OTS_drone_results.docx`, `docs/Tampere_drone_dataset.docx`,
@@ -940,6 +944,31 @@ package for the `.docx`):
 
 ```bash
 python -m scripts.real_data_report
+```
+
+## Real LoRaWAN and classic Bluetooth: LoED (`exp53`) and Rusins (`exp54`)
+
+Both use hops a receiver actually logged, and both check the hop rule against the standard.
+
+| Data | Streams | OTS | Best training-free | Best trained network | Known rule | Chance |
+| --- | --- | --- | --- | --- | --- | --- |
+| LoED LoRaWAN, all devices (exp53) | 40 | 0.40 | 0.38 (PPM-C) | 0.42 (CNN-LSTM, literature panel) | 1.00 on the 15 LoRaMac-node devices | 0.17 |
+| LoED LoRaWAN, 8 channels | 32 | 0.41 | 0.39 (PPM-C) | 0.45 (CNN-LSTM) | 1.00 | 0.125 |
+| LoED LoRaWAN, 3 channels | 8 | 0.36 | 0.36 (PPM-C) | 0.34 (TCN-GRU) | 1.00 (one device) | 0.33 |
+| Rusins classic Bluetooth (exp54) | 100 | 0.24 | 0.13 (PPM-C) | 0.09 (TCN, literature panel) | 0.93 | 0.016 |
+
+Top-1 over the second half of each window (400 frame counters for LoED, 800 slots for Rusins).
+The trained networks are from each experiment's literature panel (12 LoED devices, 9 Bluetooth
+segments; trained on the first half, scored on the second), so they are not on exactly the same
+hops. "Known rule" re-implements the standard: LoRaMac-node's `rand1() % n` with its 32-bit state
+found by exhaustive search from 40 heard uplinks; the BR/EDR hop kernel with the master's address
+and its 27-bit clock found by search. The bank wrongly names a family in 5.5% of LoED windows and in
+291 of 292 Bluetooth windows (see `docs/CHANGELOG.md`).
+
+```bash
+pip install .[realdata]                                     # pandas, numba
+python -m experiments.exp53_lorawan_loed --data LoED_LoRaWAN_at_edge_dataset.zip --literature
+python -m experiments.exp54_bluetooth_rusins --data _decoded_data --literature
 ```
 
 ## Real radios: OTS on the RFUAV recordings (`exp44`)
@@ -1336,11 +1365,11 @@ fhew/
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml, tampere.yaml (recording formats)
-experiments/         exp1..exp52 + shared style/harness; rfuav_baselines.py (the
+experiments/         exp1..exp54 + shared style/harness; rfuav_baselines.py (the
                      re-implemented literature predictors used by exp44, exp49, exp51)
 scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
                      baseline exp23, the runtime benchmark exp25 and the real-data tests
-                     exp44-exp49 are opt-in via --only; exp50-exp52 run standalone with --data)
+                     exp44-exp49 are opt-in via --only; exp50-exp54 run standalone with --data)
 scripts/extract_hops.py     IQ recordings -> small .hops.json files (Tampere, exp47)
 scripts/extract_rfuav_hops.py, extract_dronerfa_hops.py  hop slots for exp45 / exp46
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)

@@ -11,6 +11,55 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-30 — Two more real datasets: LoRaWAN uplinks (LoED, `exp53`) and classic Bluetooth with every hop observed (Rusins, `exp54`)
+
+Two gaps in the real-data table motivated these. exp50's BLE hops were rebuilt from a sniffer
+parked on one channel, so they followed the hop rule by construction, and no real hopper was
+expected to be unpredictable. Both new tests use hops a receiver actually logged.
+
+**exp53, LoED (Zenodo 4121430, CC BY 4.0).** Nine London gateways logged 5.3 million distinct
+LoRaWAN data uplinks. The frame counter is the hop index, so a counter that no gateway heard is a real
+miss (`experiments/lorawan_loed.py`). On the 40 devices with the longest runs, over the second half of
+400-counter windows, OTS gets 0.40 top-1 (PPM-C 0.38, Markov-1 0.28, chance 0.17). On 8-channel
+devices it gets 0.41 (PPM-C 0.39, chance 0.125). The 3-channel devices are at chance for every method
+(0.36 against 0.33).
+Ground truth: 15 of the 40 devices pick channels with Semtech LoRaMac-node's `rand1() % n`, an LCG
+whose low bits cycle with period 8. The loader re-implements the stack's channel choice, and an
+exhaustive 2^32 search recovers the generator state from 40 heard uplinks. In every one of those
+devices' 75 windows the recovered state then calls every later uplink correctly (1.000). Without
+the state, each uplink of such an 8-channel device reveals only about one bit of it: OTS gets 0.43
+on them, and in the literature panel (three such devices) OTS 0.48 and the best trained network
+0.53 (TCN-GRU). The bank names
+the Markov family in 145 of 200 windows and H_0 in 44. In 11 windows (5.5%) it names a specific
+keyed or algebraic family (`weak_seed`, `lcg`, `lfsr`): false identifications.
+
+**exp54, Rusins wearable dataset (Data 9(4):53, 2024, CC BY-SA).** A USRP X310 recorded the whole
+2.4 GHz band while a phone paired with and streamed to 32 wearables. The authors' decoded bursts give
+each hop's measured frequency and start time, so nothing is rebuilt (`experiments/bt_rusins.py`). The
+recording's channelised files never cover 15 of the 79 channels, a real partial-band sensor
+(passed to OTS as blanked channels).
+Ground truth: the loader implements the BR/EDR basic hop-selection kernel and searches the 2^27
+master clocks. With the master's address from the metadata (`data/rusins_devices.json`), the standard
+rule explains a median 0.88 of each piconet's detections. It explains at least 80% of 65 of the 94
+piconets with a known master, and 54 of those switch from basic hopping to AFH's same-channel
+mechanism during the recording (phone-mastered piconets about a second after connecting; JBL, when
+it is master, near the start of audio). The unexplained rest is mostly AFH remapping around unused
+channels, which is not modelled.
+Prediction, 100 piconets, second half of 800-slot windows: OTS 0.24, PPM-C 0.13, Markov-1 0.12,
+chance 0.016. The kernel with a recovered clock gets 0.93. OTS's gain comes from the same-channel
+mechanism (a slave slot repeats the master's channel), which it learns without being told. In the
+literature panel the trained networks fail (0.02-0.09): a 2,000-slot training half holds a few
+hundred labelled hops for 79 classes. **The bank fails here**: it declares a family in 291 of 292
+windows (`chaos` 212, `markov` 77) for a keyed hopper it has no expert for.
+
+Both experiments need the data (`--data`; LoED: the release zip; Rusins: the `_decoded_data` folder,
+776 MB of `pubfaili.edi.lv/wearsecdata`). With `--literature` they took about 30 minutes (exp53,
+2 workers) and 90 minutes (exp54, 4 workers). Their result files are kept in `docs/reports/data/`, figures in `docs/figures/`.
+`scripts/real_data_report.py` gains the two datasets, extractors and report sections (the consolidated
+`.docx`/`.xlsx` were not rebuilt here, because exp44-exp52's result files are not in this checkout).
+The known-rule searches use numba when it is installed (`pip install .[realdata]`), numpy otherwise.
+13 new tests; full suite 581 passed, 1 skipped.
+
 ## 2026-12-30 — Real-data branches merged; consolidated report and workbook
 
 Five sessions had tested OTS on recorded hopping, each on its own branch. They are merged
