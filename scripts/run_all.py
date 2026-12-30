@@ -120,8 +120,8 @@ EXPERIMENTS = {
     "exp47": exp44_tampere_recordings,
     "exp48": exp45_recorded_like_hoppers,
     "exp49": exp46_tampere_literature,
-    "exp44": exp44_real_mavic3pro,
-    "exp45": exp45_real_phantom3,
+    "exp45": exp44_real_mavic3pro,
+    "exp46": exp45_real_phantom3,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are

@@ -254,9 +254,9 @@ def analyse(rec: HopRecording, *, n_seeds: int = 10, n_shuffles: int = 99,
                "duty": rec.timing.duty},
            "grid": {"spacing_hz": rec.grid.spacing_hz, "uniform": rec.grid.uniform},
            "info": rec.info, "cycle": find_cycle(ref),
-           "experts_left_out": sorted(
-               {s.label for s in prediction_expert_specs(M)}
-               - {s.label for s in predictor_specs(M)}),
+           # the register experts need a power-of-two M; fhew.config already drops them
+           # from prediction_expert_specs otherwise, so name them from the family list
+           "experts_left_out": ([] if is_power_of_two(M) else sorted(POWER_OF_TWO_FAMILIES)),
            "sensor_fit": sensor.as_dict()}
 
     # ---- the stream as measured
