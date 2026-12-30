@@ -919,6 +919,9 @@ python -m scripts.extract_hops --selftest         # no data needed: render, extr
 
 The results of `exp44`, `exp45` and `exp46`, with graphs, are also in one Word file:
 [`docs/OTS_drone_results.docx`](docs/OTS_drone_results.docx).
+
+Everything in one place, the dataset, every result table and every graph, is in
+[`docs/OTS_full_results.docx`](docs/OTS_full_results.docx).
 The dataset itself (files, signals, format, limits) is described in
 [`docs/Tampere_drone_dataset.docx`](docs/Tampere_drone_dataset.docx).
 

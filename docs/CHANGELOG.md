@@ -11,6 +11,11 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-30 — Word document with the dataset and all results
+
+**New.** `docs/OTS_full_results.docx`: the dataset, the test set-up, every result of exp44, exp45 and exp46 and every graph (12 figures,
+27 tables), with each method on each link in an appendix. No new measurements. `docs/OTS_drone_results.docx` is unchanged.
+
 ## 2026-12-30 — Word document describing the Tampere dataset
 
 **New.** `docs/Tampere_drone_dataset.docx`: the 19 recordings, the twelve hopping links, the wide signals, how to read the files, the
