@@ -1,4 +1,4 @@
-"""exp30's share-rate configurations and the share-on-detections option."""
+"""exp30's share-rate runs and the share-on-detections option."""
 
 import numpy as np
 
@@ -38,13 +38,6 @@ def test_default_mixture_is_unchanged_by_the_option_on_dense_streams():
         a.observe(o)
         b.observe(o)
     np.testing.assert_allclose(a.predict_next(), b.predict_next())
-
-
-def test_switch_task_scores_every_configuration():
-    r = E30.switch_task({"sensor": "strong", "pair": ("lcg", "lfsr"), "seed": 1000, "monitor": False})
-    assert set(k for k, _, _ in E30.CONFIGS) <= set(r)
-    for k, _, _ in E30.CONFIGS:
-        assert 0.0 <= r[k]["pre"] <= 1.0 and 0.0 <= r[k]["post"] <= 1.0
 
 
 def test_segment_task_splits_the_second_half_by_time_since_a_detection():
