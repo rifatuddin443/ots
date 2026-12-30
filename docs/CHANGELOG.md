@@ -175,6 +175,37 @@ hold hopping links too.
 **Open, in OTS itself.** Four weaknesses: a false `lcg_full` on the Mavic Pro, repeat rules discarded too
 early, a known rule lost under the contested sensor, no model of a reflected sweep. Fixed the
 same day, see the entry above. The scores in this entry are from before the fixes.
+## 2026-12-30 — Second real drone: DJI Phantom 3 from DroneRFa (`exp45`)
+
+**Data.** `scripts/extract_dronerfa_hops.py` → `data/dronerfa_phantom3_hops.csv` (13 recordings,
+CC BY-NC-SA 4.0, see the `.source.json`). DroneRFa is continuous for only 0.1 s at a time.
+
+**Result.** The link hops +15 channels modulo 37. Restarted every 0.1 s, OTS gets 0.740 top-1 (0.83
+once it has seen four hops) where PPM-C and Markov-1 get 0; with state carried across gaps,
+0.923. A one-line "same step again" rule gets 0.812 / 0.882; a TCN trained on this link 0.982.
+Told 36 channels instead of 37, OTS falls to 0.325 / 0.605. Details: methodology §5.25.
+
+**Fix (`fhew/config.py`).** `ChannelPredictor` raised for any channel count that is not a power
+of two. The LFSR experts are now left out there, as `tracker_bank_specs` already did;
+`POWER_OF_TWO_FAMILIES` and `is_power_of_two` moved from `fhew/tracker.py` to `fhew/config.py`
+(still importable from the tracker).
+
+## 2026-12-29 — First test on real hops: DJI Mavic 3 Pro (`exp44`)
+
+**Data.** `scripts/extract_rfuav_hops.py` turns the raw IQ of RFUAV's DJI Mavic 3 Pro captures
+into `data/rfuav_mavic3pro_hops.csv` (2,436 continuous hop slots, 1,973 in-band hops, per-channel
+energies; provenance in the `.source.json`). `fhew/realdata.py` loads it, draws detections at
+lower SNR and scores time-frequency overlap.
+
+**Result.** The untuned default predictor gets 0.843 top-1 (0.858 when told which slots were
+empty; chance 0.03). PPM-C with the same information gets 0.867: a tie. OTS is ahead under added
+noise (0.58 against 0.35 with 72 % of hops detected). Errors sit in the first ~120 ms after the
+link changes its pattern, where PPM-C re-locks faster. Details and limits: methodology §5.24.
+
+**Not tested.** The recordings of Thiele et al. 2023 are not public as far as we found. The public
+DroneRF set (not DroneRFa) also has a "Phantom" but its samples are real-valued (the band folds
+onto itself) and the segment inspected shows wideband bursts, not narrowband hops, so it was
+not used. DroneRFa followed on 2026-12-30.
 
 ## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
 

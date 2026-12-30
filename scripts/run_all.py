@@ -64,6 +64,8 @@ from experiments import (
     exp44_tampere_recordings,
     exp45_recorded_like_hoppers,
     exp46_tampere_literature,
+    exp44_real_mavic3pro,
+    exp45_real_phantom3,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -118,6 +120,8 @@ EXPERIMENTS = {
     "exp47": exp44_tampere_recordings,
     "exp48": exp45_recorded_like_hoppers,
     "exp49": exp46_tampere_literature,
+    "exp44": exp44_real_mavic3pro,
+    "exp45": exp45_real_phantom3,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -336,6 +340,9 @@ def _headline(name: str, r: dict) -> dict:
         if name == "exp49":
             return {c: {m: round(v["mean"], 3) for m, v in row.items()}
                     for c, row in r["summary"].items()}
+        if name in ("exp45", "exp46"):
+            return {"next_hop_top1": {m: round(d["top1"], 3) for m, d in r["next_hop"].items()},
+                    "iou_25ms": {m: round(d["iou"], 3) for m, d in r["ahead"].items()}}
         if name == "exp41":
             A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
             return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)

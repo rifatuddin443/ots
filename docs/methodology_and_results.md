@@ -1129,6 +1129,114 @@ implementation is built for and this repo leaves to the user (d'Ascoli et al. 20
 clean-integer-sequence precedent; the lossy sensor and the behavioural reward are what is
 new).
 
+### 5.24 A real drone: DJI Mavic 3 Pro hops from RFUAV — `exp44_real_mavic3pro.png`
+
+![exp44_real_mavic3pro.png](figures/exp44_real_mavic3pro.png)
+
+*Measured signals, not simulation. Two public RFUAV captures of one DJI Mavic 3 Pro
+(100 MS/s IQ at 5.8 GHz), 2,436 hop slots of which 1,973 hold a hop inside the recorded band.
+Default predictor, `M = 32`, the "typical" sensor of `exp23`, nothing tuned.*
+
+**From IQ to hops** (`scripts/extract_rfuav_hops.py` → `data/rfuav_mavic3pro_hops.csv`).
+The control link sends two 0.5 ms bursts per 10 ms frame on a 3 MHz raster. A slot's label is its
+strongest channel; there is no hop log to check against, but the native SNR is typically
+35–50 dB and the dominant cycle found, 12 slots or 60 ms, equals the pattern period RFUAV
+publishes for this model. Both recordings lose samples part-way (burst timing starts to jump at
+random), so only the first 3.78 s and 8.39 s are used. About one slot in six is empty because
+the hop fell outside the 100 MHz recorded; such slots are observed as empty and never scored.
+
+**What the link does.** It repeats a short up-and-down sweep over about six channels (period
+12, 10 or 5 slots) and redraws the channels or the order after 0.1–1 s: 25 stretches in 12 s.
+
+| Next hop (chance 0.03) | top-1 [95 % CI] | top-3 | IoU, next 25 ms |
+|---|---|---|---|
+| **OTS, default** | **0.843** [0.804, 0.879] | 0.920 | 0.549 |
+| **OTS + out-of-band symbol** | **0.858** [0.820, 0.893] | 0.920 | 0.744 |
+| PPM-C + out-of-band symbol | 0.867 [0.833, 0.900] | 0.916 | 0.748 |
+| PPM-C | 0.687 [0.654, 0.718] | 0.813 | – |
+| repeat 12 slots ago (told the period) | 0.764 [0.707, 0.819] | 0.823 | 0.655 |
+| TCN, trained on the other capture | 0.487 [0.449, 0.525] | 0.707 | – |
+| CNN / CNN + attention + hop prior, trained | – | – | 0.401 / 0.438 |
+| Markov-1 | 0.223 [0.200, 0.245] | 0.620 | – |
+| perfect forecast | 1 | 1 | 0.892 |
+
+**Reading.**
+
+- *OTS transfers to a real link without training.* Once a pattern has lasted 24 slots
+  (120 ms) it is right on 91–100 % of hops. Nearly all its errors are in the first 24 slots
+  after a pattern change.
+- *On clean data it is not better than PPM-C.* Told which slots were empty, PPM-C ties it
+  (difference −0.009 [−0.029, +0.010]) and re-locks faster (0.87 against 0.63 in slots 12–23).
+  This repeats the simulated result of `exp37`.
+- *Its advantage is noise.* With white noise added until 72 % of hops are detected, OTS keeps
+  0.58 where PPM-C keeps 0.33–0.35; at 49 %, 0.37 (0.40 with the sensor matched) against
+  0.20–0.23. The margin over the repeater that is told the period is smaller, and from about 40 %
+  detection downwards the default sensor setting no longer beats it.
+- *The out-of-band symbol matters for forecasting ahead.* Without it OTS predicts a hop in slots
+  where none will be visible, which costs 0.2 of IoU.
+
+**What this does not show.** One drone model, two short recordings, one link. The networks are
+re-implementations of the *approach* of Thiele et al. (2023) and Y. Li et al. (2026) from their
+abstracts, trained on 4–8 s of signal, and their 50 ms window is shorter than the 60 ms cycle;
+they are not those authors' systems. Published scores (about 0.9 and 0.903) use other
+recordings and a score whose definition is not in the abstracts, so they must not be
+set beside the IoU here.
+
+### 5.25 A second real drone: DJI Phantom 3 from DroneRFa — `exp45_real_phantom3.png`
+
+![exp45_real_phantom3.png](figures/exp45_real_phantom3.png)
+
+*The dataset and drone of Y. Li et al. (2026). Twelve recordings, the same four segment numbers
+at each of three distances (20–150 m), fixed before any was downloaded; a thirteenth served to
+read off slot timing, raster and channel count and is not scored. 173 stretches, 2,375 hops.
+Same predictor and sensor setting as §5.24, `M = 37`.*
+
+**The link.** One 1.8 ms burst every 7.0 ms on a 2.048 MHz raster. The next channel is the
+current one plus 15, modulo 37, with one value skipped; 96 % of observed steps are +15 and
+nearly all others are the skip. The rule is the same in all thirteen recordings.
+
+**The catch in the data.** DroneRFa was recorded capture-store-capture-store: only 0.1 s at a time
+is continuous (13–15 hops), with gaps of unknown length. The hop cycle is 36 hops, so inside a
+stretch no channel repeats and copying the past scores zero. `cold` restarts the predictor in every
+stretch; `carry` keeps its state, with the gap shown as one empty slot. The first hop after a gap
+is never scored.
+
+| Next hop (chance 0.03) | cold | carry | IoU, next 25 ms (cold / carry) |
+|---|---|---|---|
+| **OTS, default** | **0.740** [0.719, 0.760] | **0.923** [0.899, 0.944] | 0.855 / 0.890 |
+| same step again, mod 37 | 0.812 [0.787, 0.835] | 0.882 [0.855, 0.905] | 0.837 / 0.837 |
+| PPM-C | 0.000 | 0.741 [0.688, 0.793] | 0.000 / 0.697 |
+| Markov-1 | 0.000 | 0.740 [0.687, 0.792] | – |
+| TCN, trained on this link | – | 0.982 [0.973, 0.988] | – |
+| CNN / CNN + attention + hop prior, trained on this link | – | – | 0.947 / 0.919 |
+| OTS told 40 channels | 0.561 | 0.908 | – |
+| OTS told 36 channels | 0.325 | 0.605 | – |
+
+**Reading.**
+
+- *Rule inference works on a real link.* From nothing, OTS is right on 83 % of hops once it has seen
+  four (28 ms) and on 92–95 % from nine on. PPM-C and Markov-1 cannot start until they have
+  seen a full 252 ms cycle.
+- *A one-line extrapolator that knows the kind of rule is nearly as good*: it locks after two hops
+  and beats OTS cold, and loses to it by 0.04 once state is carried. What OTS adds is not having to
+  be told the kind of rule: the same settings handle the Mavic's sweeps, where a fixed step
+  means nothing.
+- *Networks trained on this link are better* (0.98 against 0.92; IoU 0.95 against 0.89). They
+  saw the identical rule in training. On the Mavic, whose patterns differ between captures, the same
+  networks did much worse than OTS.
+- *The channel count matters.* 36 channels are ever used; the modulus is 37. Told 36, OTS drops to
+  0.33 / 0.61. We read 37 off the setup recording by eye. A fielded system would have to search the
+  modulus, which the rule-search expert does not do.
+
+**A defect this exposed.** `ChannelPredictor` could not be built for 37 channels at all: two LFSR
+experts exist only for powers of two. `prediction_expert_specs` now leaves them out in that case, as
+the switch tracker already did. Power-of-two results are unaffected.
+
+**What this does not show.** 13 of 48 Phantom 3 recordings of one drone and one rule, short
+stretches, labels measured from the signal. Y. Li et al. report a "label-prediction score" of 0.903
+(0.835 without attention) on this dataset; its definition and their train/test split are not in
+the abstract, so neither 0.923 nor 0.890 may be read as beating or matching it.
+
 ---
 
 ### 5.24 Recorded drone control links — `exp44_tampere_recordings.png`
@@ -1341,7 +1449,7 @@ algebraic cryptanalysis because its short period makes it trivially Markov; a
 larger `M` would separate the two experts. (2) Calibration ECE (0.154) is pulled
 up by confident mid-range errors on boundary sources under a short window. (3)
 The e-process bound is proven only for in-bank truths; out-of-bank protection is
-empirical, via `H_0`. (4) Results are simulation-only, with parameter ranges
+empirical, via `H_0`. (4) Results are simulation-only except `exp44` and `exp45` (two real drones), with parameter ranges
 calibrated-or-assumed as labelled. These are reported as first-class results
 rather than smoothed over, consistent with the methodology's emphasis on
 measured shortfalls over unfounded guarantees.
@@ -1435,7 +1543,7 @@ pipeline's load-bearing weakness under decoys. **Limitations.** The adversary's
 feedback and the jam effect model are detection-level, matching the rest of the
 codebase; the OTS defences evaluated here are those already built (knapsack /
 conformal / reactive allocation and `H_0`), not the emitter-ID sorting that would
-blunt coherent decoys; and, as everywhere but Section 5.24, results are simulation-only.
+blunt coherent decoys; and, as everywhere but the real-data tests (`exp44`-`exp52`), results are simulation-only.
 
 The same two-sided engagement is playable by hand in the dashboard's **Control room**.
 Evasion and deception are levers of the running engagement there, not of the session:
