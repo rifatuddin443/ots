@@ -454,7 +454,7 @@ the same experts. Accuracy is next-hop top-1 after the first switch.
   sensor and 0.13 (0.06–0.21) on the typical one, and is within about 0.01 of the oracle.
   It costs about 25 times more per hop.
 - `e_sr` is a Shiryaev-Roberts e-detector whose ARL is stated in advance
-  (`docs/theory.md`, Proposition 10). It is the best detector for the cheap restart arm.
+  (`docs/theory.md`, Proposition 15). It is the best detector for the cheap restart arm.
   Inside the tracker (`SwitchTracker(detector="e_sr", arl=...)`) it detects no better than
   the posterior rule and leaves the forecast unchanged; it only adds the stated ARL. That
   number holds pooled over algorithms up to about 1,100 hops, not for every algorithm.

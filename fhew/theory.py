@@ -321,3 +321,63 @@ def hedge_fisher_information(losses: np.ndarray, p0: np.ndarray, eta: float) -> 
         cum = cum + L[t]
     return info / max(L.shape[0], 1)
 
+
+
+# ------------------------------------------------- Theorem T (tone-spend converse)
+def binary_entropy(x: float) -> float:
+    """``h_b(x)`` in nats."""
+    x = float(x)
+    if x <= 0.0 or x >= 1.0:
+        return 0.0
+    return float(-x * math.log(x) - (1 - x) * math.log(1 - x))
+
+
+def list_fano_entropy_cap(eps: float, k: int, M: int) -> float:
+    """Lemma T: any law on ``M`` symbols putting mass ``1 - eps`` on a set of size ``k``
+    has entropy ``<= h_b(eps) + (1-eps) log k + eps log(M-k)`` (nats)."""
+    out = binary_entropy(eps) + (1 - eps) * math.log(max(k, 1))
+    if M - k > 0:
+        out += eps * math.log(M - k)
+    return float(out)
+
+
+def tone_spend_lower_bound(h_bar: float, miss: float, M: int) -> float:
+    """Theorem T: floor on the long-run *average* set size (tones) of ANY jammer.
+
+    If the emitter's next hop has conditional entropy ``>= h_t`` nats given everything
+    up to slot ``t`` (both sides' pasts and the jammer's own randomisation), with
+    running average ``h_bar``, and the jammer's long-run average miss (non-denial)
+    probability is ``miss <= 1/2``, then its average set size satisfies::
+
+        (1/T) sum E|S_t|  >=  exp(h_bar - h_b(miss) - miss log M).
+
+    (Per slot: Lemma T gives ``log|S_t| >= H_t - h_b(eps_t) - eps_t log M``; average,
+    apply Jensen to the concave ``h_b`` and then AM-GM.) Clipped below at 1.
+    """
+    if not 0.0 <= miss <= 0.5:
+        raise ValueError("the converse is stated for an average miss rate in [0, 1/2]")
+    return float(max(1.0, math.exp(h_bar - binary_entropy(miss) - miss * math.log(M))))
+
+
+def uniform_support_oracle_size(L: int, miss: float) -> float:
+    """Achiever for Theorem T: against a hopper uniform on a known support of size ``L``
+    (``h = log L``), the randomised oracle set has average size ``(1 - miss) L`` --
+    within a factor ``(1 - miss) e^{h_b(miss)} M^{miss}`` of the floor."""
+    return float(max(1.0, (1.0 - miss) * L))
+
+
+def tone_spend_gap(L: int, miss: float, M: int) -> float:
+    """Oracle size / converse floor for the uniform-support hopper."""
+    return uniform_support_oracle_size(L, miss) / tone_spend_lower_bound(math.log(L), miss, M)
+
+
+# ------------------------------------------------------- Theorem CaM (deterministic)
+def cam_aci_estimate_bound(alpha: float, gamma: float, alpha1: float, T: int,
+                           e_hat_max: float) -> float:
+    """Theorem CaM, part (i): ``(1/T) sum e_hat_t <= alpha + (alpha_1 + gamma (e_hat_max -
+    alpha)^+) / (gamma T)`` deterministically for ACI driven by CaM measurements, where
+    ``e_hat_max`` bounds ``e_hat`` (the ACI level can undershoot 0 by at most
+    ``gamma (e_hat_max - alpha)``; a whole-band set measures ``e_hat = 0`` exactly)."""
+    if T <= 0:
+        return math.inf
+    return float(alpha + (alpha1 + gamma * max(e_hat_max - alpha, 0.0)) / (gamma * T))

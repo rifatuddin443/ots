@@ -423,7 +423,7 @@ after a switch: tracker 0.71 / 0.68 (strong / typical), best baseline 0.63 / 0.5
 restart 0.72 / 0.69, at 44–50 ms per hop against 2.
 
 **e-SR rule (`fhew.regime.SREDetector`, `SwitchTracker(detector="e_sr")`).** A stated
-average run length (Proposition 10). Best detector for the restart baseline. In the tracker
+average run length (Proposition 15). Best detector for the restart baseline. In the tracker
 it matches the posterior rule and changes no forecast, so the posterior rule stays the
 default. The stated ARL holds pooled up to about 1,100 hops and fails on single
 algorithms the experts misfit.

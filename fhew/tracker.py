@@ -262,7 +262,7 @@ class SwitchTracker:
         reaches ``arl``, with ``Q_k`` the forecast of the segment born at slot ``k`` and
         ``P`` the forecast of the current regime's segments. If the observations follow
         ``P`` the mean time to the first false alarm is at least ``arl``, at any stopping
-        time (``docs/theory.md``, Proposition 10). Only the declaration changes: the
+        time (``docs/theory.md``, Proposition 15). Only the declaration changes: the
         forecast and the identification marginalise over segments either way.
     merge:
         A takeover within this many slots of the last declared switch re-dates
