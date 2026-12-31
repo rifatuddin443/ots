@@ -206,6 +206,9 @@ the exp6/exp7 protocols with the same seeds.
 | `exp65_channel_scaling` | — | **Scaling** beyond `M = 16` |
 | `exp66_h0_floor_sweep` | — | **`H_0` prior floor** sweep |
 | `exp67_model_converse` | — | **Model-based converse**: a lower bound on hops-to-identify computed from generator and sensor alone |
+| `exp68_cam` | theory, Theorem 11 (new) | **Censoring-as-measurement**: coverage on the full stream when the jammer's own transmission hides the label |
+| `exp69_tone_spend` | theory, Theorem 13 (new) | **Tone spend**: tones used against the minimax lower bound |
+| `exp70_robust_risk` | theory, Proposition 14 (new) | **Robust risk control** when the sensor model is wrong |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |

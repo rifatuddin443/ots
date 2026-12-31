@@ -11,6 +11,15 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-31 — Censoring-as-measurement, self-interference, tone spend, robust control (`exp68`-`exp70`)
+
+`fhew/cam.py` measures the conformal miss bit on every slot through the known sensor, so
+coverage control keeps working when the jammer's own transmission hides the label.
+`fhew/selfint.py` replaces on/off blanking with a power- and separation-dependent sensor.
+Statements and proofs: `docs/theory.md`, Proposition 10 to Proposition 14.
+
+---
+
 ## 2026-12-31 — Timing-jitter tolerance: alignment-marginalised likelihood
 
 The pipeline was slot-synchronous: it assumed hop `k` is seen in slot `k`. An emitter

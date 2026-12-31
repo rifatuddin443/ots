@@ -17,7 +17,7 @@ algorithm. OTS watches it through a noisy passive sensor and:
 4. **plans jamming** across one or more channels according to how sure it is;
 5. is **tested against adversaries** that evade, deceive or learn.
 
-Most results are from simulation. `exp44`-`exp54` use recorded real links (`exp48` is simulated).
+Most results are from simulation. `exp44`-`exp54` use recorded real links.
 
 ## 2. Capabilities
 
@@ -33,6 +33,7 @@ Most results are from simulation. `exp44`-`exp54` use recorded real links (`exp4
 | Action | Multi-tone power allocation (greedy, exact DP, learned), reactive and follower jamming, feasibility map, active probing |
 | Adversaries | Evasion, deception, DQN / PPO / bandit hoppers, a hopper that refits when jammed, a differentially private hopper, learned jammer, PSRO exploitability lower bound, inverse game |
 | Many emitters | Sorting detections by emitter (graph-attention network, classical multiple-hypothesis tracker, Kalman tracks) |
+| Censored feedback | Keep a coverage guarantee when the jammer's own transmission hides the label (CaM), lower bounds on tone spend, control that tolerates a wrong sensor model (`exp68`-`exp70`) |
 | Theory | Stated and checked bounds (`docs/theory.md`, `theory.py`, `converse.py`) |
 | Demo | Four-page dashboard: live Control room, Proof, How it works, The game |
 
@@ -74,7 +75,7 @@ re-measured after this merge; `exp14` and `exp18` were.
 
 ## 4. What was done, in order
 
-Dates (all 2026, month-day) are those recorded in git and the changelog.
+Dates are those recorded in git and the changelog.
 
 | When | Work |
 | --- | --- |
@@ -89,9 +90,9 @@ Dates (all 2026, month-day) are those recorded in git and the changelog.
 | 12-21 to 12-22 | Research-integrity fixes; CTW and Transformer baselines; reject option, calibration, robustness, scaling |
 | 12-28 | Switch-tracking baselines; e-SR detector; noisy feedback; rule ablation; literature review |
 | 12-29 to 12-30 | Real data: BLE, 6TiSCH, RFUAV, Tampere, Mavic 3 Pro, Phantom 3, LoRaWAN, classic Bluetooth; consolidated report |
-| 12-31 | Over-declaration fix and protocol experts; timing jitter; novelty research reports with citation checks; all branches merged |
+| 12-31 | Over-declaration fix and protocol experts; timing jitter; novelty research reports with citation checks; censoring-as-measurement (CaM); all branches merged |
 
-Authorship in git: seven commits are under your own name (the initial commit, a pull-request merge and the
+Authorship in git: seven commits are under your own name (the initial commit and the
 2026-12-29 work on the BLE and 6TiSCH tests, the Markov baseline fix and a report). The
 rest were written in Claude sessions working for you.
 
@@ -108,6 +109,7 @@ rest were written in Claude sessions working for you.
 | `cool-pascal-ronruc`, `zealous-darwin-fwidg2` | Research reports and notes |
 | `modest-bohr-anof2m` | Explainer video and its build pipeline |
 | `upbeat-bell-pveu8h` | Google Scholar MCP configuration |
+| `dreamy-newton-fk84vs` | CaM, self-interference model, tone-spend converse, robust risk control (now `exp68`-`exp70`) |
 
 Changes made while merging:
 
@@ -119,7 +121,9 @@ Changes made while merging:
   [`docs/archive/q1_integrity_branch/`](docs/archive/q1_integrity_branch/). Its paper text
   is not in the current paper.
 - **Fixes.** A duplicate `pcg` generator was removed, a stale import in the channel-count
-  experiment was corrected, and `exp60` was added to the run-all script.
+  experiment was corrected, `exp60` was added to the run-all script, the run-all script no
+  longer requires a plot (`exp61` has none), and the `exp23` plot got its two missing colours.
+  The e-SR switch rule is now Proposition 15, since CaM also used the number 10.
 
 ## 6. All experiments
 
@@ -192,6 +196,9 @@ Changes made while merging:
 | `exp65` | `exp65_channel_scaling` | Scaling beyond M = 16 channels. |
 | `exp66` | `exp66_h0_floor_sweep` | Sweeping the generative H_0 prior floor. |
 | `exp67` | `exp67_model_converse` | A MODEL-BASED lower bound (converse) on hops-to-identify. |
+| `exp68` | `exp68_cam` | CaM -- calibrating a self-blinding jammer on the full stream. |
+| `exp69` | `exp69_tone_spend` | The minimax tone-spend converse (Theorem T) and how close OTS gets. |
+| `exp70` | `exp70_robust_risk` | Risk control that survives a wrong sensor model. |
 
 ## 7. Code map
 
@@ -200,6 +207,7 @@ Changes made while merging:
 | `fhew/align.py` | Alignment-marginalised likelihood: a banded pair-HMM forward pass. |
 | `fhew/allocator.py` | Layer 4: threshold-aware multi-tone power allocation (thesis Section 7). |
 | `fhew/baselines.py` | Fair baselines: pairwise SPRT, fixed-length LRT, learned classifier (+ optional LSTM). |
+| `fhew/cam.py` | CaM -- censoring-as-measurement, and what self-blanking leaves observable. |
 | `fhew/channels.py` | The channel set C over which the emitter hops. |
 | `fhew/config.py` | Config dataclasses, YAML loading, and bank builders (design rule 5). |
 | `fhew/conformal.py` | Conformal next-channel prediction sets with a distribution-free coverage guarantee (thesis §4.2 / §6, the calibrated-set head the allocator consumes). |
@@ -244,6 +252,7 @@ Changes made while merging:
 | `fhew/rl/jammer.py` | The end-to-end learned jammer -- the "PPO / CVaR-PPO jammer" baseline (Section 12). |
 | `fhew/rl/psro.py` | The empirical game: payoff oracle, meta-Nash, PSRO and the exploitability certificate. |
 | `fhew/scenarios.py` | Non-stationary and long-dwell episode builders (thesis Sections 6.4 / 11). |
+| `fhew/selfint.py` | Self-interference: a power- and frequency-separation-dependent sensor. |
 | `fhew/sensor.py` | The detection-level sensor model and the frozen observation schema (v1). |
 | `fhew/sim.py` | The FH-EW gym core: episodes and the end-to-end slot loop. |
 | `fhew/sorter.py` | Layer 0: track-aware emitter sorting -- a graph-attention sorter over Kalman tracks. |
@@ -283,6 +292,7 @@ python -m dashboard.serve
 
 ## 10. Limits and open items
 
+- The merged experiments were checked with short runs, not their full runs.
 - The README lists what the architecture names but the code does not build (Global PSRO,
   TD-MPC2, a shared Mamba-2 encoder, an open-set embedding score and others).
 - The conference paper was not revised during this merge. Check its numbers against the

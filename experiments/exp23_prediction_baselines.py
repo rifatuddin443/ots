@@ -446,9 +446,10 @@ def plot(results: dict, path: str | Path) -> Path:
 
     names = list(results["sensors"])
     methods = results["meta"]["methods"]
-    colors = dict(zip(METHODS, (style.PALETTE["blue"], style.PALETTE["orange"],
-                                style.PALETTE["grey"], style.PALETTE["green"],
-                                style.PALETTE["vermillion"])))
+    colors = {"proposed": style.PALETTE["blue"], "id_only": style.PALETTE["orange"],
+              "markov1": style.PALETTE["grey"], "ppm": style.PALETTE["green"],
+              "ctw": style.PALETTE["sky"], "lstm": style.PALETTE["vermillion"],
+              "transformer": style.PALETTE["purple"]}
     fig, axes = plt.subplots(1, len(names), figsize=(5.6 * len(names), 4.2), sharey=True)
     axes = np.atleast_1d(axes)
     x = np.arange(len(TEST_GENERATORS))
