@@ -644,6 +644,186 @@ single-canonical-form special case).
   versus the `1.4 x 10^5` rules the enumeration expert scores -- which need the
   larger-scale training this repo leaves to the user.
 
+## Self-blanking, observability and CaM (Propositions 10, 14; Theorems 11-13)
+
+*Code: `fhew/cam.py`, `fhew/selfint.py`, `fhew/theory.py` (Theorem 13); experiments
+`exp44` (CaM, observability, self-interference), `exp45` (tone spend), `exp46` (robust
+risk control); tests `tests/test_cam.py`.*
+
+**Setting.** On slot `t` the jammer has committed a conformal set `S_t` and a power
+vector `x_t` (non-zero only on `S_t`). Its own transmission changes what it can hear:
+on channel `j` the receiver detects the hop (if `c_t = j`) with probability `d_j` and
+false-alarms otherwise with probability `f_j`, independently across channels, with
+`(d_j, f_j)` a known function of `x_t` (the *sensor map*). Write `Δ_j = d_j − f_j` and
+`Z_t = {j : Δ_j = 0}` (channels that carry no information this slot).
+
+* *Binary blanking* (`blank_jammed`, `SelfInterferenceModel.binary`): `d_j = f_j = 0`
+  on transmit channels, `(P_d, P_fa)` elsewhere, so `Z_t` is the funded set.
+* *Self-interference* (`SelfInterferenceModel`): leaked power
+  `z_j = Σ_k (x_k/x_ref) 10^{−L(|j−k|)/10}` (own-channel isolation, then adjacent-
+  channel rejection), sensitivity `s_j = 1/(1 + z_j^β)`, `f_j = P_fa + ρ_fa (1 − s_j)`,
+  `d_j = f_j + (P_d − P_fa) s_j`. The separation `Δ_j = (P_d − P_fa) s_j` falls smoothly
+  to 0. Both maps are **affine in `(P_d, P_fa)`** for fixed power, which Proposition 14
+  uses. A receiver memory term (`recovery`) breaks slot independence and is used only
+  as a stress test.
+
+The hidden quantity is the *miss bit* `e_t = 1[c_t ∉ S_t]`. Under binary blanking a
+covered hop is never heard, so clean-label feedback is censored exactly on success;
+Proposition 1's guarantee is therefore stated on the clean sub-stream only.
+
+### Proposition 10 (what self-blanking leaves observable)
+
+Let `φ : [M] → R` be any function of the hop. (i) If `φ(c) ≠ φ(c')` for some
+`c, c' ∈ Z_t`, **no** estimator of `φ(c_t)` from slot `t`'s observation is unbiased.
+(ii) If `φ` is constant (`= κ`) on `Z_t`, then
+
+    φ̂ = κ + Σ_{j ∉ Z_t} (φ(j) − κ) (D_j − f_j) / Δ_j
+
+satisfies `E[φ̂ | c] = φ(c)` for every `c` (and when `Z_t = ∅` any `κ` works; the code
+picks the one minimising `max_c Var`).
+
+*Proof.* (i) For `c ∈ Z_t` channel `c` is `Bern(d_c) = Bern(f_c)` and every other
+channel `Bern(f_j)`, so the observation law `P_c` is the same for all `c ∈ Z_t`; any
+statistic has the same mean under all of them. (ii) `E[D_j | c] = f_j + Δ_j 1[c = j]`,
+so `E[φ̂ | c] = κ + (φ(c) − κ) 1[c ∉ Z_t] = φ(c)`. ∎
+
+*Consequences.* The miss bit is constant (`= 0`) on `Z_t ⊆ S_t`, so **coverage survives
+binary blanking**. The CDT knob's loss `1 − g(x_c)` varies across funded channels and
+is generally **not** identifiable under binary blanking; partial desensitisation
+(`Δ_j > 0` on transmit channels, `Z_t = ∅`) makes every `φ` identifiable. If leakage
+gates a channel *outside* `S_t` while a funded one is also gated, the miss bit itself
+becomes unidentifiable -- a design constraint on look-through gating.
+
+### Theorem 11 (CaM: full-stream coverage under hidden-on-success censoring)
+
+Assume (A1) given everything up to the choice of `c_t` (both sides' pasts, `S_t`,
+`x_t`, `c_t`) the slot-`t` detections follow the believed sensor map with fresh noise,
+and (A2) `Z_t ⊆ S_t`. The emitter may be **arbitrarily adaptive** -- `c_t` may depend
+on every past jam plan and denial. Run ACI on the CaM measurement of the miss bit,
+`α_{t+1} = min(α_t + γ(α − ê_t), 1)`, with the whole band as the set whenever
+`α_t ≤ 0`. Let `ê_max ≥ sup_t ê_t`, `v_t = max_c Var(ê_t | c)` and `ℓ_t = min ê_t`
+(both computable from `S_t, x_t`). Then
+
+(i) deterministically, `(1/T) Σ_t ê_t ≤ α + (α_1 + γ(ê_max − α)^+) / (γT)`;
+
+(ii) with probability `≥ 1 − δ`, **simultaneously for all `t`**,
+
+    (1/t) Σ_{s≤t} e_s ≤ (1/t) [ Σ_{s≤t} ê_s + min_k ( log(1/(w_k δ)) + Σ_{s≤t} v_s ψ(λ_k, 1 − ℓ_s) ) / λ_k ],
+
+`ψ(λ, b) = (e^{λb} − 1 − λb)/b²`, for any finite grid `λ_k > 0` with weights `w_k`.
+
+Hence the realised full-stream miss rate is `≤ α + O(1/T) + O(√(v̄ log(1/δ)/T))`.
+
+*Proof.* (i) The upper clip only lowers `α_{t+1}`, so `α_{t+1} ≤ α_t + γ(α − ê_t)`. If
+`α_t ≤ 0` the set is the whole band, `Z_t = [M]` and `ê_t = κ = 0`, so `α_t` rises; if
+`α_t > 0` then `α_{t+1} ≥ α_t − γ(ê_max − α)^+`. Hence `α_t ≥ −γ(ê_max − α)^+` for all
+`t`, and telescoping `Σ(α − ê_t) ≥ (α_{T+1} − α_1)/γ` gives (i). (ii) Let `G_t` be the
+σ-field of everything before slot `t`'s sensor noise (including `c_t`). By
+Proposition 10, `X_t = e_t − ê_t` has `E[X_t | G_t] = 0`, `E[X_t² | G_t] ≤ v_t` and
+`X_t ≤ 1 − ℓ_t`, with `v_t, ℓ_t` `G_t`-measurable. Bennett's inequality gives
+`E[e^{λX_t} | G_t] ≤ exp(v_t ψ(λ, 1 − ℓ_t))`, so for each `λ ≥ 0`,
+`exp(λ Σ X_s − Σ v_s ψ(λ, 1 − ℓ_s))` is a non-negative supermartingale; so is the
+`w`-mixture, and Ville's inequality bounds the probability that it ever exceeds
+`1/δ`. Rearranging on the complement gives (ii). ∎
+
+*Why this is new relative to the MAR fix.* Corollary 1 needs the clean-slot
+probability to be independent of coverage; here the "propensity" is `1[c_t ∉ S_t]`
+itself, so re-weighting is impossible -- CaM replaces re-weighting by measurement and
+needs no assumption on the emitter.
+
+*The band narrows as the jam succeeds.* Under binary blanking with `A = M − |S|`
+uncovered channels, `Var(ê | hit) = A f(1−f)/Δ²` and
+`Var(ê | miss) = Var(ê | hit) + (d − f)(1 − d − f)/Δ²`, so the realised error variance
+`p Var(hit) + (1−p) Var(miss)` **decreases in the denial rate `p` iff `P_d + P_fa < 1`**,
+and both terms fall as the set grows (`A` shrinks). The certificate in (ii) uses the
+worst case `v_t = Var(miss)`, which falls with set size but not with `p`.
+
+### Theorem 12 (the observability floor, and CaM's optimality)
+
+For a binary target `φ` and any unbiased estimator `h` of `φ(c_t)`, the
+Hammersley-Chapman-Robbins bound over mixtures `Q` of the opposite-class hops gives
+
+    Var_c(h) ≥ 1 / min_Q χ²(Q ‖ P_c)                       (computed exactly: hcr_lower_bound)
+
+(only channels `a, b, c` differ between `P_a, P_b, P_c`, so the Gram matrix of
+likelihood ratios is a product of ≤ 3 per-channel factors). Under binary blanking with
+a fully funded set of size `|S|` and `A = M − |S|`:
+
+    hit slots  (c ∈ S):  Var_c(h) ≥ A f(1−f) / Δ²       = Var_c(CaM)      (attained)
+    miss slots (c ∉ S):  Var_c(h) ≥ d(1−d) / Δ²         ≤ Var_c(CaM) = d(1−d)/Δ² + (A−1) f(1−f)/Δ²
+
+so CaM is **exactly optimal on every hit slot** and within a factor 2 of the minimax
+unbiased variance. For *any* regular estimator of the coverage rate `p` (hop in `S` with
+probability `p`, uniform within each class), the per-slot Fisher information
+`I(p) = Σ_N (P_in(N) − P_out(N))² / P_p(N)` of the sufficient count `N` of detections
+on the uncovered channels gives the Hájek-Le Cam floor `1/(T I(p))`
+(`fisher_coverage_rate`); CaM's efficiency `I(p)^{-1} / Var_CaM` is `≈ 0.98` at the
+typical sensor (`M = 16`, `|S| = 4`, `p = 0.9`). Every floor scales as `1/Δ²` and
+diverges as `P_d → P_fa`: **no method can certify its own success when the sensor's
+separation vanishes.**
+
+*Proof (closed forms).* Hit, `c ∈ S`: every alternative `a ∉ S` differs from `P_c` only
+on channel `a` (`Bern(d)` vs `Bern(f)`; channel `c` is gated under both), so
+`G_ab = 1` for `a ≠ b` and `G_aa = 1 + χ²_1`, `χ²_1 = Δ²/(f(1−f))`; then
+`π'Gπ − 1 = χ²_1 Σ π_a² ≥ χ²_1 / A` with equality at uniform `π`. Miss, `c ∉ S`: every
+alternative `a ∈ S` has the same law (channel `c` is `Bern(f)` instead of `Bern(d)`), so
+`χ² = Δ²/(d(1−d))`. CaM's variances follow from `w_j = 1/Δ` on `S^c`. Since
+`(A−1) f(1−f)/Δ² ≤` the hit floor, `max_c Var(CaM) ≤ 2 max_c floor`. ∎
+
+*Caveat.* Without blanking (look-through slots) the minimum-variance *linear*
+estimator is not optimal: at `M = 16`, `|S| = 4` its worst-case variance is `0.19`
+against an HCR floor of `0.062`; non-linear estimators could do better there.
+
+### Theorem 13 (minimax tone spend)
+
+*Lemma.* Any law on `M` symbols putting mass `1 − ε` on a set of size `k` has entropy
+`≤ h_b(ε) + (1−ε) log k + ε log(M − k)` (chain rule on the indicator of the set).
+
+*Theorem.* Let `F_t` hold everything before hop `t+1` is drawn (both sides' pasts and
+the jammer's randomisation), suppose `H(c_{t+1} | F_t) ≥ h_t` a.s. with
+`h̄ = (1/T) Σ h_t`, and let `ε̄ = (1/T) Σ P(c_{t+1} ∉ S_t) ≤ 1/2`. Then **every** jammer --
+adaptive, learned or randomised -- satisfies
+
+    (1/T) Σ_t E|S_t|  ≥  exp( h̄ − h_b(ε̄) − ε̄ log M ).
+
+Applied to the denied set (a hop is denied only on a funded channel) it lower-bounds
+the average number of tones.
+
+*Proof.* Per realisation the Lemma gives `log|S_t| ≥ (1−ε_t) log|S_t| ≥
+h_t − h_b(ε_t) − ε_t log M`. Average and take expectations; `h_b` is concave, so
+`(1/T)Σ E h_b(ε_t) ≤ h_b(ε̄)`, and `h_b(x) + x log M` is increasing on `[0, 1/2]`. Then
+AM ≥ GM: `(1/T)Σ E|S_t| ≥ exp((1/T)Σ E log|S_t|)`. ∎
+
+*Achievability.* Against a hopper uniform on a support of size `L` that the jammer
+knows (`h = log L`), the randomised oracle set has average size `(1 − ε)L`, a factor
+`(1−ε) e^{h_b(ε)} M^ε` above the floor (`1.76` at `ε = 0.1`, `M = 32`) -- matched up
+to a constant for fixed `ε, M`. `exp45` measures the oracle and the training-free OTS
+predictor against the floor on such hoppers. *Caveats:* `h_t` is the emitter's entropy
+given the jammer's *entire* information; the `M^ε` factor grows slowly with `M`.
+
+### Proposition 14 (risk control that survives a wrong sensor model)
+
+Suppose only that the true operating point lies in a box
+`Θ = [P_d^-, P_d^+] × [P_fa^-, P_fa^+]`. For fixed weights `w` and centring `f̃`, the
+measurement `ê = κ + Σ w_j (D_j − f̃_j)` has mean `μ_c(θ) = κ + Σ_j w_j (f_j(θ) − f̃_j)
++ w_c Δ_c(θ)`, **affine in `θ`** because the sensor map is. Hence its minimum over `Θ`
+sits at a corner, and with `β_t = max_{corners, c} (φ(c) − μ_c)^+` the shifted
+measurement `u_t = ê_t + β_t` has `E_θ[u_t | c] ≥ φ(c)` for **every** `θ ∈ Θ`. The
+conditional variance is bounded by `Σ_j w_j² max_{q ∈ I_j} q(1−q)`, `I_j` the corner
+interval of channel `j`'s Bernoulli parameter. Theorem 11 then holds verbatim with
+`u_t` in place of `ê_t`, uniformly over `Θ`.
+
+*The least-favourable-corner design.* Building `w` at the per-channel smallest
+separation `Δ_j^-` and centring at `f_j^-` (where `w_j ≥ 0`) makes the binary-blanking
+estimator conservative by itself (`β_t = 0`): `μ_c = 1[c ∉ S] Δ_c(θ)/Δ^- + Σ_{j∉S}
+(f_j(θ) − f^-)/Δ^- ≥ φ(c)`. It over-counts misses by at most `Δ^+/Δ^-` on miss slots,
+and by `A (f(θ) − f^-)/Δ^-` on every slot. That second term is the **price of
+false-alarm uncertainty**: it is multiplied by the number `A` of observable channels,
+so once `A(P_fa^+ − P_fa^-)/Δ^- ≥ α` the target is infeasible and the controller
+saturates at the whole band (as Proposition 7's CDT does). A CFAR detector, which fixes
+`P_fa` by design, is what makes robust risk control cheap; uncertainty in `P_d` costs
+only a multiplicative factor on the miss rate. ∎
+
 ---
 
 ## References
@@ -667,3 +847,7 @@ single-canonical-form special case).
 - A. C. Y. Tossou and C. Dimitrakakis, "Achieving privacy in the adversarial multi-armed bandit," AAAI 2017 (private EXP3).
 - S. d'Ascoli, P.-A. Kamienny, G. Lample and F. Charton, "Deep symbolic regression for recurrent sequences," ICML 2022 (Transformer sequence-to-program; the clean-integer precedent).
 - R. J. Williams, "Simple statistical gradient-following algorithms for connectionist reinforcement learning," Machine Learning 8, 1992 (REINFORCE).
+- W. Hoeffding / G. Bennett, "Probability inequalities for the sum of independent random variables," JASA 1962 (Bennett's inequality).
+- J. Ville, *Étude critique de la notion de collectif*, 1939 (Ville's inequality); S. R. Howard, A. Ramdas, J. McAuliffe and J. Sekhon, "Time-uniform, nonparametric, nonasymptotic confidence sequences," Ann. Statist. 2021.
+- J. M. Hammersley, "On estimating restricted parameters," JRSS-B 1950; D. G. Chapman and H. Robbins, "Minimum variance estimation without regularity assumptions," Ann. Math. Statist. 1951 (HCR bound).
+- T. M. Cover and J. A. Thomas, *Elements of Information Theory*, 2nd ed. 2006 (Fano's inequality, grouping).
