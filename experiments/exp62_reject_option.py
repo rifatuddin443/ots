@@ -33,7 +33,7 @@ from fhew.logging_utils import load_json, save_json
 from fhew.sensor import SensorModel
 from fhew.sim import make_episode, run_bank
 
-NAME = "exp29_reject_option"
+NAME = "exp62_reject_option"
 
 SENSORS = {"typical": (0.8, 0.02), "contested": (0.6, 0.05)}
 IN_BANK = ("lfsr", "filtered_lfsr", "lcg", "weak_seed", "logistic", "markov")

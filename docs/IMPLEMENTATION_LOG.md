@@ -88,11 +88,11 @@ was held out of the *predictor* as a whole.
   `GENERATOR_TARGET_FAMILY`; added `HELD_OUT_HARD_GENERATORS` and a new
   `universal_only_expert_specs()` (context-mixing + phase-space + barrage only,
   no identification/rule/seed/BM experts) for honest attribution.
-- `experiments/exp28_prediction_ablation.py` (new): top-1 steady-state for each
+- `experiments/exp61_prediction_ablation.py` (new): top-1 steady-state for each
   generator under three predictor configs (`full`, `no_rule`, `univ_only`) and
   three sensors.
 
-**Verification (exp28, 2 seeds smoke run; full run in the repro pass).**
+**Verification (exp61, 2 seeds smoke run; full run in the repro pass).**
 - `pcg`/`xoshiro` visit all 16 channels (non-degenerate) yet predict at the 1/M
   floor (~0.04-0.09) under every config and sensor, exactly like `csprng`.
 - Attribution on the strong sensor: `lagged_fib` full=1.00 but univ_only=0.63;
@@ -184,7 +184,7 @@ PPM/CTW baseline" item was already met. Added the two missing pieces:
 
 - **Chow reject-option identification baseline** (`fhew/baselines.py`
   `LearnedClassifier.chow_label`): declare the argmax family only if its
-  probability reaches a threshold, else abstain. `experiments/exp29_reject_option.py`
+  probability reaches a threshold, else abstain. `experiments/exp62_reject_option.py`
   (new) trains a *closed-set* classifier on the known families (no unknown class)
   and sweeps the Chow threshold to trace the hard-false-ID vs abstention
   trade-off on an out-of-bank pool (`csprng`, `pcg`, `xoshiro`), overlaying OTS's
@@ -196,7 +196,7 @@ PPM/CTW baseline" item was already met. Added the two missing pieces:
     no worse than — here strictly better than — a tuned discriminative reject
     option, stated fairly.
 
-- **Next-hop prediction calibration** (`experiments/exp30_prediction_calibration.py`,
+- **Next-hop prediction calibration** (`experiments/exp63_prediction_calibration.py`,
   new): reliability curve + ECE of the predictor's top-1 probability vs the
   empirical hit rate, across the mixed pool and three sensors (reuses
   `fhew.metrics.reliability_curve` / `ece`). This is the calibration the
@@ -213,7 +213,7 @@ available (it is the method that can crack `pcg`/`xoshiro`, which OTS cannot).
 
 ## 2026-12-22 — Robustness (report §3.C): mis-specification, bursty, M-scaling
 
-- `experiments/exp31_robustness.py` (new).
+- `experiments/exp64_robustness.py` (new).
   - **Mis-specified sensor**: inference frozen at assumed (0.8, 0.02); true P_d
     swept 0.95->0.5. Conformal coverage stays near target (0.94-0.96) because the
     quantile tracker compensates, at the cost of larger sets (7.7 -> 10.5 tones)
@@ -222,7 +222,7 @@ available (it is the method that can crack `pcg`/`xoshiro`, which OTS cannot).
     to i.i.d. (0.96), top-1 slightly lower (0.53 vs 0.57). Quantifies the i.i.d.
     assumption's cost. (GE generator is local to the experiment; the core
     `SensorModel` is unchanged.)
-- `experiments/exp32_channel_scaling.py` (new), M in {16,32,64,128}.
+- `experiments/exp65_channel_scaling.py` (new), M in {16,32,64,128}.
   - `lfsr` identification stays acc=1.00 and hops-to-ID *drops* with M (5.5 ->
     3.8: more channels = more bits per hop); prediction top1 stays 0.99.
   - Large-state families degrade at the fixed 160-hop window: `lcg_full`
@@ -253,7 +253,7 @@ available (it is the method that can crack `pcg`/`xoshiro`, which OTS cannot).
 - exp21 converse, 400 seeds: efficiency **1.13-1.98, mean 1.32**, every cell at
   or above the bound; D (hence the bound) scales exactly as 1/P_d
   (P_d 0.8/0.7/0.6/0.5 -> bound 13.3/15.2/17.8/21.3).
-- exp28 ablation, 12 seeds, strong sensor: lagged-Fib full **1.00** vs
+- exp61 ablation, 12 seeds, strong sensor: lagged-Fib full **1.00** vs
   univ-only **0.69** vs no-rule 0.69 (rule search carries it); quad-CG 0.99 vs
   0.82; pcg/xoshiro ~0.05 under *all* configs; csprng ~0.07. Confirms the
   universal path alone beats the LSTM (0.09) but trails the full mixture.
@@ -265,10 +265,10 @@ available (it is the method that can crack `pcg`/`xoshiro`, which OTS cannot).
   sensor, because the quantile tracker must keep coverage over a stream whose
   observed channel is often a miss/false alarm. Typical lagged-Fib 2.4->2.8,
   sine 5.6->6.5. Four tones still deny 0.64 of contested lagged-Fib hops.
-- exp29 reject-option, 60 seeds: at matched abstention the bank+H0 makes far
+- exp62 reject-option, 60 seeds: at matched abstention the bank+H0 makes far
   fewer hard false IDs than Chow (typical 0.004 vs 0.044; contested 0.004 vs
   0.131; bank<=chow True both).
-- exp30 calibration, 20 seeds: ECE 0.021-0.027, mean-conf ~= mean-acc -- the
+- exp63 calibration, 20 seeds: ECE 0.021-0.027, mean-conf ~= mean-acc -- the
   predictor's top-1 probability is well calibrated.
 
 ### Paper edits (docs/paper/ieee/ots_conference_paper_1.tex)
@@ -292,7 +292,7 @@ available (it is the method that can crack `pcg`/`xoshiro`, which OTS cannot).
 ### Reproducibility
 - `.gitignore`: results/*.json now tracked (seeds + metadata in `meta`);
   figures/summary still ignored.
-- `scripts/run_all.py`: exp28-32 registered, so `python -m scripts.run_all`
+- `scripts/run_all.py`: exp61-32 registered, so `python -m scripts.run_all`
   regenerates them too.
 
 ---
@@ -308,8 +308,8 @@ baselines, not removing the rule-search families).
   prime modulus 2^31-1 = the reviewer's "LCG with an unseen modulus"). Both fold
   to the channel and are registered as `unknown` family / `HELD_OUT_HARD_GENERATORS`.
   Verified deterministic under reset and at the 1/M floor under the FULL bank
-  (rule search + BM + context) in `exp28` and a new unit test
-  `test_hard_held_out_generators_are_at_chance_under_full_bank`. Added to exp28's
+  (rule search + BM + context) in `exp61` and a new unit test
+  `test_hard_held_out_generators_are_at_chance_under_full_bank`. Added to exp61's
   ablation pool. Now four out-of-everything controls (pcg, xoshiro, mersenne, minstd).
 - **CTW baseline** (`exp23`): a correct symbol-level Context-Tree Weighting
   predictor (KT estimator, exact beta-weighting via log-domain Pw ratios),
@@ -317,7 +317,7 @@ baselines, not removing the rule-search families).
   training-free universal predictor to sit beside PPM-C and the paper's own
   context-mixing expert; it tracks PPM-C and, like it, cannot match the bank's
   algebraic experts and collapses as the sensor degrades.
-- **H_0 prior-floor sweep** (`exp33`, new): sweeps the generative H_0 floor and
+- **H_0 prior-floor sweep** (`exp66`, new): sweeps the generative H_0 floor and
   reports hard-false-ID / OOB-abstain / in-bank accuracy. Result (contested
   sensor): floor < 0.1 -> hard-false-ID 0.28; deployed 0.15 -> 0.01 with in-bank
   accuracy ~0.90; higher floors only trade accuracy for abstention. So 0.15 is

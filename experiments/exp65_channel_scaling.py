@@ -32,7 +32,7 @@ from fhew.predict import ChannelPredictor, predict_over_episode
 from fhew.sensor import SensorModel
 from fhew.sim import make_episode, run_bank
 
-NAME = "exp32_channel_scaling"
+NAME = "exp65_channel_scaling"
 
 M_GRID = (16, 32, 64, 128)
 ID_GENERATORS = ("lfsr", "lcg_full", "markov")

@@ -26,7 +26,7 @@ from fhew.metrics import ece, reliability_curve
 from fhew.predict import ChannelPredictor
 from fhew.sensor import SensorModel
 
-NAME = "exp30_prediction_calibration"
+NAME = "exp63_prediction_calibration"
 
 POOL = ("lfsr", "weak_seed", "lcg", "markov", "lagged_fib", "quadratic_cg",
         "sine_map", "csprng", "pcg")

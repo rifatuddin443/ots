@@ -32,7 +32,7 @@ from fhew.logging_utils import load_json, save_json
 from fhew.predict import ChannelPredictor, predict_over_episode
 from fhew.sensor import Detection, Observation, SensorModel
 
-NAME = "exp31_robustness"
+NAME = "exp64_robustness"
 
 POOL = ("lfsr", "markov", "lagged_fib", "csprng")
 ASSUMED = (0.8, 0.02)           # what the inference believes the sensor is

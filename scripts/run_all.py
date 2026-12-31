@@ -38,12 +38,12 @@ from experiments import (
     exp19_sequence_coverage,
     exp20_conformal_sets,
     exp21_identification_converse,
-    exp28_prediction_ablation,
-    exp29_reject_option,
-    exp30_prediction_calibration,
-    exp31_robustness,
-    exp32_channel_scaling,
-    exp33_h0_floor_sweep,
+    exp61_prediction_ablation,
+    exp62_reject_option,
+    exp63_prediction_calibration,
+    exp64_robustness,
+    exp65_channel_scaling,
+    exp66_h0_floor_sweep,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -72,12 +72,12 @@ EXPERIMENTS = {
     "exp19": exp19_sequence_coverage,
     "exp20": exp20_conformal_sets,
     "exp21": exp21_identification_converse,
-    "exp28": exp28_prediction_ablation,
-    "exp29": exp29_reject_option,
-    "exp30": exp30_prediction_calibration,
-    "exp31": exp31_robustness,
-    "exp32": exp32_channel_scaling,
-    "exp33": exp33_h0_floor_sweep,
+    "exp61": exp61_prediction_ablation,
+    "exp62": exp62_reject_option,
+    "exp63": exp63_prediction_calibration,
+    "exp64": exp64_robustness,
+    "exp65": exp65_channel_scaling,
+    "exp66": exp66_h0_floor_sweep,
 }
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so

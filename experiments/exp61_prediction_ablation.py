@@ -39,7 +39,7 @@ from fhew.logging_utils import load_json, save_json
 from fhew.predict import ChannelPredictor, predict_over_episode
 from fhew.sensor import SensorModel
 
-NAME = "exp28_prediction_ablation"
+NAME = "exp61_prediction_ablation"
 
 LCG_SEED_MAX = 256
 WEAK_KEYSPACE = 256

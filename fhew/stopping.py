@@ -87,7 +87,7 @@ class EProcess(StoppingRule):
     * **Matched sensor.** Each ``p_j`` is computed with the *assumed* ``(P_d,
       P_fa)``. Ville's inequality controls error only if the assumed sensor
       equals the true one; under a mis-specified sensor the likelihoods are
-      wrong and the guarantee does not carry (see exp29 for the empirical cost).
+      wrong and the guarantee does not carry (see exp62 for the empirical cost).
     * **Competitor-family marginal.** Each ``p_j`` already marginalises family
       ``j``'s own parameters (seeds) under the bank's prior (the per-hypothesis
       ``cum_loglik`` is a ``logsumexp`` over particles), so the ``max`` bound is
