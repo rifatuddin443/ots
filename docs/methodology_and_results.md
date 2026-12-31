@@ -699,7 +699,7 @@ algorithms the *identification* bank has no family for (`lagged_fib`,
 | **`quadratic_cg_trunc`** (new, hidden state) | 0.06 | 0.06 | 0.06 | 0.07 | 0.08 / 0.05 / 0.07 |
 | csprng | 0.06 | 0.07 | 0.07 | 0.07 | 0.06 / 0.05 / 0.04 |
 
-(2026-12-29 rerun with the rule-search fixes and the two exact filters of Section 5.25. The
+(2026-12-29 rerun with the rule-search fixes and the two exact filters of Section 5.28. The
 one change beyond 0.02 is `lagged_fib` under the typical sensor, 0.90 before.)
 
 **What the result is — and is not.** On `lagged_fib` the proposed predictor reaches
@@ -823,7 +823,7 @@ experiments measure.
 = median observed slots after which the next five predictions are all right.
 "Before" is `prediction_expert_specs(structured=False)`, "after" adds
 `rule_search`, `seed_beam_weak`, `seed_beam_lcg`, `bm_wide`, `sweep` and `cycle`
-(2026-12-29 rerun; the last two are described in Section 5.25).*
+(2026-12-29 rerun; the last two are described in Section 5.28).*
 
 | type | top-1 before → after (`P_d .95, P_fa 0`) | lock after | top-1 before → after (`P_d .85, P_fa .02`) | lock after |
 | --- | --- | --- | --- | --- |
@@ -852,7 +852,7 @@ re-opened library seeded only with post-switch channels (old channels would
 refute the new table rule before its period came round), and it re-locks in a
 handful of hops. The noisy rule is bounded by its own entropy (≈ 0.9 at
 `P_d = 0.95`); under false alarms a mismatch could be a ghost, so a rule re-syncs
-only once a wrong history has become the likelier explanation (Section 5.25).
+only once a wrong history has become the likelier explanation (Section 5.28).
 
 **Secrets outside the recce range.** The seed beam keeps 2^18 weak-seed
 candidates (or all 2^16 LCG seeds) as arrays and prunes those > 25 nats behind,
@@ -1225,8 +1225,7 @@ is never scored.
   saw the identical rule in training. On the Mavic, whose patterns differ between captures, the same
   networks did much worse than OTS.
 - *The channel count matters.* 36 channels are ever used; the modulus is 37. Told 36, OTS drops to
-  0.33 / 0.61. We read 37 off the setup recording by eye. A fielded system would have to search the
-  modulus, which the rule-search expert does not do.
+  0.33 / 0.61. We read 37 off the setup recording by eye. §5.26 adds a search for it.
 
 **A defect this exposed.** `ChannelPredictor` could not be built for 37 channels at all: two LFSR
 experts exist only for powers of two. `prediction_expert_specs` now leaves them out in that case, as
@@ -1237,9 +1236,48 @@ stretches, labels measured from the signal. Y. Li et al. report a "label-predict
 (0.835 without attention) on this dataset; its definition and their train/test split are not in
 the abstract, so neither 0.923 nor 0.890 may be read as beating or matching it.
 
+### 5.26 Searching for the channel count — `exp56_channel_count.png`
+
+![exp56_channel_count.png](figures/exp56_channel_count.png)
+
+*Three Phantom 3 recordings (one per distance) downloaded only after the option was built; 24
+simulated hoppers per sensor.* Every rule family works modulo the channel count the predictor is given.
+`prediction_expert_specs(M, any_modulus=True)` adds one family to rule search: constant steps
+of any modulus from `M/2` (at most 24 below `M`) to `M + 1`, on any block of channels, with one value optionally
+skipped. `M` then only has to be a rough upper bound.
+
+| Told | next hop, cold | next hop, carry | next 25 ms IoU, cold |
+|---|---|---|---|
+| 36 (channels in use) | 0.335 → **0.722** | 0.612 → **0.903** | 0.289 → **0.998** |
+| 37 (true modulus) | 0.764 → 0.793 | 0.949 → 0.932 | 0.891 → 0.914 |
+| 40 (fits the band) | 0.590 → 0.733 | 0.931 → 0.920 | 0.844 → 0.914 |
+| 41 | 0.388 → **0.746** | 0.625 → **0.896** | 0.333 → **0.925** |
+| 48 | 0.386 → **0.742** | 0.644 → **0.899** | 0.386 → **0.940** |
+
+- *It removes the dependence on the guess.* With the search the cold score is 0.72–0.79 and the
+  carried one 0.90–0.93 whatever count is given. Without it 41 instead of 40 is enough to fall
+  from 0.93 to 0.63. That 37–40 work at all is partly luck: `pary_bm` works modulo the largest prime up
+  to `M`, which is 37 for all of them.
+- *It also learns the skipped channel*, which no other family can express.
+- *It costs a little when the count was already right*: −0.01 to −0.02 carried, all of it in the first hop
+  or two after a recording gap, where rule search needs two hops to re-synchronise.
+- *In simulation* (random step, modulus, offset and skip inside 40 channels, typical sensor) accuracy
+  after ten hops goes from 0.55 to 0.92.
+- *No harm elsewhere* (a one-off check, not re-run by `exp56`). Over 39 generator families at two sensors (`M = 16`, 16 seeds) the largest
+  loss in mean accuracy is 0.002; Mavic 3 Pro results are unchanged; no measurable extra time per hop.
+
+**Why it is off by default.** The bar set beforehand was that, told 40, it must match the
+hand-set 37 on these recordings. It does on the next 25 ms (0.914 against 0.891 cold, equal carried) and
+misses on the next hop (0.733 against 0.764 cold, 0.920 against 0.949 carried). Cold, that is the hop it
+takes to find the modulus out. Use it whenever the count is not known for certain.
+
+**Speed, with or without it.** The first five hops of a cold start take about 25 ms each on one core,
+longer than this link's 7 ms slot, because the whole rule library is still alive; the median hop
+takes 3–8 ms.
+
 ---
 
-### 5.24 Recorded drone control links — `exp47_tampere_recordings.png`
+### 5.27 Recorded drone control links — `exp47_tampere_recordings.png`
 
 ![exp47_tampere_recordings.png](figures/exp47_tampere_recordings.png)
 
@@ -1268,7 +1306,7 @@ Yuneec link has an irregular table of period 64, closed by overlaps at both ends
 Four links do not hop and are refused or flagged.
 
 **Results.** The README section on `exp47` has the table. The first run (commit `702ae36`) exposed the
-weaknesses that Section 5.25 fixes. With the fixes, OTS top-1 is 1.00 on the constant-step
+weaknesses that Section 5.28 fixes. With the fixes, OTS top-1 is 1.00 on the constant-step
 links as recorded and under light simulated loss, and 0.94 to 0.97 under contested loss (first
 run: 0.56 to 0.80; repeating the last step: 0.10 to 0.16). On the Mavic Pro it is 0.98 (first run
 0.57, last step 0.76), with three misses just after the step changes. On the Mambo it is 0.91
@@ -1281,7 +1319,7 @@ this is a check and not a test. `M`, the slot clock and the noise floor are esti
 whole recording, and `lfsr` / `filtered_lfsr` are left out wherever `M` is not a power of two,
 which is everywhere but the Mavic Pro.
 
-### 5.25 Finding a hop rule, keeping it, and not over-claiming — `exp48_recorded_like_hoppers.png`
+### 5.28 Finding a hop rule, keeping it, and not over-claiming — `exp48_recorded_like_hoppers.png`
 
 ![exp48_recorded_like_hoppers.png](figures/exp48_recorded_like_hoppers.png)
 
@@ -1339,7 +1377,7 @@ tables above carry the new numbers. Two results are slightly worse: the conteste
 set in exp38 panel D grows from 9.7 to 10.0 channels (3.2 to 3.9 debiased), and in exp18 one of 30
 switches goes undetected at the contested sensor, where none had.
 
-### 5.26 Published hop predictors on the recorded links — `exp49_tampere_literature.png`
+### 5.29 Published hop predictors on the recorded links — `exp49_tampere_literature.png`
 
 ![exp49_tampere_literature.png](figures/exp49_tampere_literature.png)
 

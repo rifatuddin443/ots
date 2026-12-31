@@ -224,3 +224,46 @@ def test_default_predictor_runs_on_any_channel_count():
     assert calls[4:] == seq[4:].tolist()         # the rule is pinned down within four hops
     labels = set(ChannelPredictor(ChannelSet.of_size(32), SensorModel(0.8, 0.02)).mixture.labels)
     assert {"lfsr", "filtered_lfsr", "bm_wide"} <= labels
+
+
+# ------------------------------------------------ constant steps of unknown modulus
+def _phantom_like(n, m=37, s=15, x=3):
+    """x -> x + s mod m over the non-zero residues (the DJI Phantom 3 link)."""
+    out = []
+    for _ in range(n):
+        out.append(x)
+        x = (x + s) % m or s
+    return np.array(out)
+
+
+def _calls(pred, seq, M):
+    calls = []
+    for t, c in enumerate(seq):
+        calls.append(pred.predict_top1())
+        pred.observe(Observation(slot=t, n_channels=M,
+                                 detections=(Detection(slot=t, channel=int(c)),)))
+    return np.array(calls)
+
+
+@pytest.mark.parametrize("M, shift", [(36, -1), (37, 0), (41, 0), (48, 6)])
+def test_unknown_modulus_is_found(M, shift):
+    """36 channels in use, modulus 37: any channel count from 36 up has to do."""
+    seq = _phantom_like(120) + shift
+    pred = ChannelPredictor(ChannelSet.of_size(M), SensorModel(0.8, 0.02),
+                            specs=prediction_expert_specs(M, any_modulus=True))
+    calls = _calls(pred, seq, M)
+    assert (calls[6:] == seq[6:]).mean() > 0.97
+    rs = next(h for h in pred.mixture.experts if h.label == "rule_search")
+    family, rule = rs.map_rule()
+    assert family == "step_mod" and (rule["s"], rule["m"]) == (15, 37)
+
+
+def test_step_mod_rules_stay_inside_the_channel_set():
+    for M in (8, 16, 37, 64):
+        fam = next(f for f in default_rule_library(M, any_modulus=True) if f.name == "step_mod")
+        for c in range(M):
+            nxt = fam.fn(lambda j, c=c: np.full(fam.K, c, dtype=np.int32), fam.params, M)
+            assert nxt.min() >= -1 and nxt.max() < M
+            # -1 is "cannot tell"; a real forecast never names the skipped channel
+            assert not np.any((nxt >= 0) & (fam.params["skip"] == 1) & (nxt == fam.params["o"]))
+    assert "step_mod" not in {f.name for f in default_rule_library(16)}

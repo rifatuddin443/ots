@@ -192,6 +192,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp49_tampere_literature` | — (new) | **Published hop predictors on the recorded drones**: TCN, TCN-GRU, CNN-LSTM, CNN + attention, phase-space Transformer and Bluetooth LE recovery, each network trained on the recording's first half, on simulated hoppers, or both, against OTS on the same hops |
 | `exp45_real_mavic3pro` | thesis §4.2 (new) | **Real hops**: the default predictor on the control link of a DJI Mavic 3 Pro (public RFUAV recordings, 1,973 hops): top-1 0.84 untrained; tied with PPM-C on clean data once both know which hops were out of band, ahead of it under added noise; next-25 ms overlap against re-implemented CNN predictors (needs `torch` for the networks) |
 | `exp46_real_phantom3` | thesis §4.2 (new) | **Real hops, inferred rule**: the same predictor on a DJI Phantom 3 (public DroneRFa recordings, 2,375 hops, 20–150 m). The link hops +15 mod 37; from a cold start OTS has it after four hops, where PPM-C and Markov-1 score zero; 0.92 top-1 with state carried across the recording gaps, against 0.98 for a network trained on this link |
+| `exp56_channel_count` | thesis §4.2 (new) | **Unknown channel count**: telling OTS 41 channels instead of 37–40 drops it from 0.93 to 0.63 on the Phantom 3; `prediction_expert_specs(M, any_modulus=True)` searches for the modulus and keeps it at 0.90–0.93 for any count from 36 to 48. Opt-in |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
@@ -1412,7 +1413,7 @@ dashboard/           demo dashboard: recorder, proofs, build, live server, pages
 tests/test_fhew.py                81 tests incl. the information-parity audit
 tests/test_mixture_allocation.py  39 tests for the mixture / regime / allocator (incl. the CDT knob)
 tests/test_tracker.py             27 tests for the switch tracker, recurrence learner, control room
-tests/test_sequences.py           24 tests for the structured-sequence experts
+tests/test_sequences.py           29 tests for the structured-sequence experts
 tests/test_conformal.py           13 tests for the conformal sets (+ label-noise debiasing) + identification converse
 tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
@@ -1420,7 +1421,7 @@ tests/test_private_learners.py    16 tests for the DP hoppers, accounting, exact
 tests/test_pvm.py                 12 tests for Propose→Verify→Mix (1 torch test skips if absent)
 tests/test_extended_generators.py 35 tests for the 16 extended FH families (coding-theory, hard keyed, new schemes)
 tests/test_extended_experts.py   13 tests for the pary_bm / without_replacement / subband experts
-tests/test_realdata.py            11 tests for the real hop tables, the noise model and exp45/45 scoring
+tests/test_realdata.py            12 tests for the real hop tables, the noise model and exp45/45 scoring
 tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
 tests/test_rl.py                  22 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay, random-barrage floor)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh

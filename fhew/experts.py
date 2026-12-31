@@ -1440,10 +1440,40 @@ def _ghost_probability(log_emission: np.ndarray) -> float:
     return float(np.clip(ghost / (good + ghost), 1e-9, 0.5))
 
 
+def _f_step_mod(get, p, M):
+    # x -> x + s mod m on channels o .. o+m-1; with ``skip`` residue 0 is never used and is
+    # stepped over, as in a hop set that is the non-zero residues of a prime
+    c1 = get(1)
+    x = c1 - p["o"]
+    y = (x + p["s"]) % p["m"]
+    y = np.where((p["skip"] == 1) & (y == 0), p["s"], y)
+    return np.where((c1 >= 0) & (x >= p["skip"]) & (x < p["m"]), y + p["o"], -1)
+
+
+def _step_mod_grid(M: int) -> dict[str, np.ndarray]:
+    """Every constant step on a block of ``m`` channels inside ``0 .. M-1``.
+
+    ``m`` runs from half the channel set (at most 24 short of it, to bound the search) up;
+    with ``skip`` the unused residue may lie just outside the set, so ``m = M + 1`` is
+    possible. ``m = M`` without a skip is left to the affine and polynomial families.
+    """
+    rows = []
+    for skip in (0, 1):
+        for m in range(max(4, M // 2, M - 24), M + 1 + skip):
+            if m == M and not skip:
+                continue
+            o, st = np.meshgrid(np.arange(-skip, M - m + 1), np.arange(1, m), indexing="ij")
+            rows.append(np.stack([st.ravel(), np.full(st.size, m), o.ravel(),
+                                  np.full(st.size, skip)]))
+    s, m, o, skip = np.concatenate(rows, axis=1).astype(np.int32)
+    return {"s": s, "m": m, "o": o, "skip": skip}
+
+
 _POLY_MAX_DEG = 5
 
 
-def default_rule_library(M: int, max_lag: int = 64, heavy: bool = True) -> list[RuleFamily]:
+def default_rule_library(M: int, max_lag: int = 64, heavy: bool = True,
+                         any_modulus: bool = False) -> list[RuleFamily]:
     """The rule families searched by :class:`RuleSearchHypothesis`.
 
     Sized for ``M = 16`` at roughly 140k rules; for larger ``M`` the
@@ -1451,6 +1481,10 @@ def default_rule_library(M: int, max_lag: int = 64, heavy: bool = True) -> list[
     the search stays tractable. ``heavy=False`` drops the two 65k-rule
     families (order-3 affine, order-2 bilinear) for callers that run many
     copies at once, such as the switch tracker's segments (~10k rules).
+
+    Every family above works modulo ``M``, the size of the channel set. ``any_modulus``
+    adds constant-step rules whose modulus is unknown, for when ``M`` is only an upper bound
+    on the emitter's own channel count (or one short of it).
     """
     fams = [
         RuleFamily("affine1", 1, _grid(a=_coef_set(M, 256), b=np.arange(M)), _f_affine1),
@@ -1482,6 +1516,8 @@ def default_rule_library(M: int, max_lag: int = 64, heavy: bool = True) -> list[
         nb = M.bit_length() - 1
         fams.append(RuleFamily("xor2", 2, {"k": np.arange(M, dtype=np.int32)}, _f_xor2))
         fams.append(RuleFamily("rotxor1", 1, _grid(r=np.arange(nb), k=np.arange(M)), _f_rotxor1))
+    if any_modulus and M >= 5:
+        fams.append(RuleFamily("step_mod", 1, _step_mod_grid(M), _f_step_mod))
     return fams
 
 
@@ -1528,7 +1564,7 @@ class RuleSearchHypothesis(Hypothesis):
 
     def __init__(self, label: str, channels: ChannelSet, max_lag: int = 64,
                  prune: float = 18.0, families: list[RuleFamily] | None = None,
-                 heavy: bool = True,
+                 heavy: bool = True, any_modulus: bool = False,
                  restart_after: int = 2, surprise_p: float = 1e-3,
                  refute: float = 12.0, jump: float = 3e-3):
         self.label = label
@@ -1540,7 +1576,8 @@ class RuleSearchHypothesis(Hypothesis):
         self.restart_after = int(restart_after)
         self.surprise_p = float(surprise_p)
         self.families = (families if families is not None
-                         else default_rule_library(self.M, max_lag, heavy=heavy))
+                         else default_rule_library(self.M, max_lag, heavy=heavy,
+                                                   any_modulus=any_modulus))
         F = len(self.families)
         self._log_prior = [-np.log(F) - np.log(f.K) for f in self.families]
         self._width = max(f.width for f in self.families)
@@ -2142,7 +2179,8 @@ def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
                                     max_lag=spec.options.get("max_lag", 64),
                                     prune=spec.options.get("prune", 18.0),
                                     heavy=spec.options.get("heavy", True),
-                                    jump=spec.options.get("jump", 3e-3))
+                                    jump=spec.options.get("jump", 3e-3),
+                                    any_modulus=spec.options.get("any_modulus", False))
     if spec.kind == "sweep":
         return SweepHypothesis(spec.label, channels, hazard=spec.options.get("hazard", 2e-3))
     if spec.kind == "cycle":

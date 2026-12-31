@@ -130,3 +130,11 @@ def test_window_iou():
     s = R.Stretch("x", 0, np.array([1, 2, -1, 4]), np.zeros((4, 37)))
     assert E46.window_iou(s, 0, [1, 2, 9, 4]) == 1.0     # the unlabelled slot is not scored
     assert E46.window_iou(s, 0, [1, 9, 9, 9]) == pytest.approx(1 / 5)
+
+
+def test_holdout_recordings_are_new_and_follow_the_same_rule(phantom):
+    held = R.load_stretches(R.PHANTOM3_HOLDOUT)
+    assert len(held) == 3 and not set(held) & set(phantom)
+    steps = np.concatenate([np.diff(s.truth)[(s.truth[1:] >= 0) & (s.truth[:-1] >= 0)] % 37
+                            for st in held.values() for s in st])
+    assert np.mean(steps == 15) > 0.95

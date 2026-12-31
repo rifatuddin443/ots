@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import csv
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -73,6 +73,8 @@ class Link:
 PHANTOM3 = Link("DJI Phantom 3", DATA_DIR / "dronerfa_phantom3_hops.csv", n_channels=37,
                 channel0_mhz=-36.6, raster_mhz=2.048, slot_ms=7.0, hop_ms=1.8,
                 threshold_db=3.0)
+#: three more recordings, first used to judge the channel-count search (Experiment 46)
+PHANTOM3_HOLDOUT = replace(PHANTOM3, table=DATA_DIR / "dronerfa_phantom3_holdout_hops.csv")
 #: a hop stands this far above the channels two steps either side of it; Wi-Fi does not
 CONTRAST_DB = 3.0
 

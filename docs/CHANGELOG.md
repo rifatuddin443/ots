@@ -11,6 +11,17 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-30 — Search for the channel count, opt-in (`exp56`)
+
+`prediction_expert_specs(M, any_modulus=True)` adds the `step_mod` family to rule search: constant
+steps of unknown modulus, offset and optional skipped value. On three Phantom 3 recordings not used
+before, next-hop accuracy with state carried is 0.90–0.93 for any assumed count from 36 to 48;
+without it, 0.61–0.64 for 36, 41, 44 and 48. No loss above 0.002 on 39 simulated families, none on the Mavic.
+Off by default: with 40 channels assumed it misses the hand-set 37 by about 0.03 on the next hop, which
+was the bar set beforehand. Existing results are unaffected. Details: methodology §5.26.
+
+## 2026-12-30 — Second real drone: DJI Phantom 3 from DroneRFa (`exp45`)
+
 ## 2026-12-31 — Honest improvements: abstention fix, protocol experts, and a leave-one-out test
 
 Follow-up to exp53/exp54, in answer to two questions: can the results be improved, and is a

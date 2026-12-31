@@ -66,6 +66,7 @@ from experiments import (
     exp49_tampere_literature,
     exp45_real_mavic3pro,
     exp46_real_phantom3,
+    exp56_channel_count,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -122,6 +123,7 @@ EXPERIMENTS = {
     "exp49": exp49_tampere_literature,
     "exp45": exp45_real_mavic3pro,
     "exp46": exp46_real_phantom3,
+    "exp56": exp56_channel_count,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -134,7 +136,7 @@ EXPERIMENTS = {
 #: -out test) need the dataset and run standalone with --data.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
-                   *(f"exp{i}" for i in range(44, 50))}
+                   *(f"exp{i}" for i in range(44, 50)), "exp56"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -327,6 +329,9 @@ def _headline(name: str, r: dict) -> dict:
                     "mix_lift": {k: {"base": v["base_top1"]["mean"],
                                      "oracle": v["oracle_top1"]["mean"]}
                                  for k, v in r["C"].items()}}
+        if name == "exp56":
+            return {k: {m: round(d["carry"]["top1"], 3) for m, d in v.items()}
+                    for k, v in r["phantom"].items()}
         if name == "exp44":
             return {m: {s: round(v["ots"]["top1"], 3) for s, v in d["sensors"].items()}
                     for m, d in r["models"].items() if "sensors" in d}
