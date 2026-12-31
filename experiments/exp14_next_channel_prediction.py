@@ -13,9 +13,9 @@ What it shows, with the attribution arms that keep the claim honest:
    experts alone (`universal`: context mixing + phase space + barrage) reach 0.84
    under the near-perfect sensor but only 0.34 under a typical one (P_d 0.8,
    P_fa 0.02), where `proposed` still gets 0.90 -- the gain there comes from the
-   prediction bank's generic **rule-search** expert, whose affine-recurrence family
-   contains the lag-2 Fibonacci rule as one instance. `quadratic_cg` (coefficients
-   drawn per instance) is likewise inside rule search's quadratic family, and is a
+   prediction bank's generic **rule-search** expert, whose order-3 affine and
+   bilinear families contain the lag-2 Fibonacci rule as special cases (exp59).
+   `quadratic_cg` (coefficients drawn per instance) has no rule family, but is a
    fixed permutation cycle the identification bank's Markov expert also learns
    (0.998). `sine_map` sits near 0.44 for every method: no method-specific gain.
 2. **A genuinely hidden-state new generator is not predicted.**

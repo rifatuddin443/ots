@@ -24,8 +24,14 @@ Detectors (all share ``update(x) -> bool`` + ``reset()``):
       loss stream (the "CUSUM as cheap fallback" of Section 6.4).
     * :class:`BOCPDDetector`  -- a compact Bayesian online change-point detector
       (constant-hazard, Gaussian observation model) on the loss stream.
-    * :class:`ConformalEDetector` -- a distribution-free betting e-detector with
-      average-run-length control, matching the conformal spirit of Layer 3.
+    * :class:`ConformalEDetector` -- a betting e-detector on the loss ranks.
+    * :class:`SREDetector` -- a Shiryaev-Roberts e-detector fed one-step log
+      e-values; its average run length is at least ``arl`` whenever they are
+      genuine e-values (``docs/theory.md``, Proposition 10).
+
+:class:`RestartingPredictor` closes the loop the direct way: on an alarm it restarts
+the predictor from the estimated switch slot. It is the switch-tracking baseline
+:class:`~fhew.tracker.SwitchTracker` is compared with in exp57.
 """
 
 from __future__ import annotations
@@ -245,6 +251,44 @@ class ConformalEDetector(ChangeDetector):
         return False
 
 
+class SREDetector(ChangeDetector):
+    """Shiryaev-Roberts e-detector: an alarm rule with a stated average run length.
+
+    ``update(log_e)`` consumes one slot's log e-value, ``log Q_t(o_t) / P_t(o_t)``,
+    where ``P_t`` is the running model's forecast of the observation and ``Q_t`` any
+    alternative forecast, both fixed before the slot. The statistic
+    ``R_t = (R_{t-1} + 1) e_t`` sums the evidence for a switch at every past slot, and
+    an alarm is raised when ``R_t >= arl``.
+
+    If the observations follow ``P_t`` then ``E[e_t | past] = 1``, so ``R_t - t`` is a
+    martingale and the mean time to the first false alarm is at least ``arl``, at any
+    (data-dependent) stopping time (Shin, Ramdas & Rinaldo, "E-detectors"). When the
+    running model is wrong or still learning the bound does not apply; exp57 measures
+    what happens then.
+    """
+
+    name = "e_sr"
+
+    def __init__(self, arl: float = 1000.0):
+        if arl < 1.0:
+            raise ValueError("arl must be at least 1")
+        self.arl = float(arl)
+        self.reset()
+
+    def reset(self) -> None:
+        self.log_r = -np.inf
+
+    def update(self, x: float) -> bool:
+        x = float(x)
+        if not np.isfinite(x):
+            return False
+        self.log_r = float(np.logaddexp(self.log_r, 0.0)) + x
+        if self.log_r >= np.log(self.arl):
+            self.reset()
+            return True
+        return False
+
+
 def make_detector(kind: str = "cusum", **kwargs) -> ChangeDetector:
     kind = kind.lower()
     if kind in ("cusum",):
@@ -253,6 +297,8 @@ def make_detector(kind: str = "cusum", **kwargs) -> ChangeDetector:
         return BOCPDDetector(**kwargs)
     if kind in ("conformal", "conformal_e", "e-detector", "edetector"):
         return ConformalEDetector(**kwargs)
+    if kind in ("e_sr", "sr"):
+        return SREDetector(**kwargs)
     raise ValueError(f"unknown change detector '{kind}'")
 
 
@@ -326,6 +372,80 @@ class RegimeController:
         return RegimeStep(slot=self.t, loglik=step.loglik, surprise=step.surprise,
                           alarmed=alarmed, kappa=self.mixture.predictability(),
                           top1=int(np.argmax(p)), weights=step.weights)
+
+
+class RestartingPredictor:
+    """Detect-then-restart: one predictor, one change detector, a replay buffer.
+
+    The standard alternative to carrying a run-length posterior. Every slot the
+    predictor's forecast is scored against the uniform forecast,
+    ``log e_t = log U(o_t) - log P_t(o_t)``. An :class:`SREDetector` reads that on
+    every slot; the loss detectors read the predictor's surprise on clean slots, as in
+    :class:`RegimeController`. On an alarm the switch is dated by maximum likelihood
+    (the start of the suffix with the largest summed ``log e``), the predictor is reset
+    and the observations since that slot are replayed, so counter-anchored experts
+    restart at the right slot. ``detector=None`` never restarts on its own
+    (:meth:`restart` is the oracle's handle).
+    """
+
+    def __init__(self, predictor, detector: ChangeDetector | None = None):
+        self.pred = predictor
+        self.detector = detector
+        self.M = predictor.M
+        self.reset()
+
+    def reset(self) -> None:
+        self.pred.reset()
+        if self.detector is not None:
+            self.detector.reset()
+        self.t = 0
+        self._begin = 0                                # slot of _obs[0]
+        self._obs: list[Observation] = []
+        self._log_e: list[float] = []
+        self.switches: list[tuple[int, int]] = []      # (slot declared, estimated start)
+
+    def observe(self, obs: Observation) -> bool:
+        """Consume one slot; return True iff a switch is declared at it."""
+        p = self.pred.predict_next()                   # the forecast reported for this slot
+        log_em = self.pred.mixture.emission.log_emission(obs)
+        em = np.exp(log_em - log_em.max())
+        ll = float(np.log(max(float(p @ em), 1e-300)))
+        log_e = float(np.log(em.mean())) - ll
+        self.pred.observe(obs)
+        self._obs.append(obs)
+        self._log_e.append(log_e)
+        self.t += 1
+        if self.detector is None:
+            return False
+        if isinstance(self.detector, SREDetector):
+            alarm = self.detector.update(log_e)
+        elif len(obs.detections) == 1:
+            c = obs.detections[0].channel
+            alarm = self.detector.update(-float(np.log(max(float(p[c]), 1e-12))))
+        else:
+            alarm = False
+        if alarm:
+            tail = np.cumsum(self._log_e[::-1])
+            start = self.t - 1 - int(np.argmax(tail))
+            self.switches.append((self.t - 1, start))
+            self.restart(start)
+        return bool(alarm)
+
+    def restart(self, start: int) -> None:
+        """Restart the predictor as if the emitter had begun at slot ``start``."""
+        keep = self._obs[start - self._begin:]
+        self.pred.reset()
+        for o in keep:
+            self.pred.observe(o)
+        if self.detector is not None:
+            self.detector.reset()
+        self._begin, self._obs, self._log_e = self.t, [], []
+
+    def predict_next(self) -> np.ndarray:
+        return self.pred.predict_next()
+
+    def predict_top1(self) -> int:
+        return self.pred.predict_top1()
 
 
 def recovery_time(top1_correct: list[bool] | np.ndarray, switch_at: int, *,

@@ -193,6 +193,9 @@ the exp6/exp7 protocols with the same seeds.
 | `exp45_real_mavic3pro` | thesis §4.2 (new) | **Real hops**: the default predictor on the control link of a DJI Mavic 3 Pro (public RFUAV recordings, 1,973 hops): top-1 0.84 untrained; tied with PPM-C on clean data once both know which hops were out of band, ahead of it under added noise; next-25 ms overlap against re-implemented CNN predictors (needs `torch` for the networks) |
 | `exp46_real_phantom3` | thesis §4.2 (new) | **Real hops, inferred rule**: the same predictor on a DJI Phantom 3 (public DroneRFa recordings, 2,375 hops, 20–150 m). The link hops +15 mod 37; from a cold start OTS has it after four hops, where PPM-C and Markov-1 score zero; 0.92 top-1 with state carried across the recording gaps, against 0.98 for a network trained on this link |
 | `exp56_channel_count` | thesis §4.2 (new) | **Unknown channel count**: telling OTS 41 channels instead of 37–40 drops it from 0.93 to 0.63 on the Phantom 3; `prediction_expert_specs(M, any_modulus=True)` searches for the modulus and keeps it at 0.90–0.93 for any count from 36 to 48. Opt-in |
+| `exp57_switch_baselines` | review item 12 | **Switch-tracking baselines at matched ARL**: CUSUM, BOCPD, conformal-e and e-SR restarts, the tracker under both rules, and an oracle; stated vs measured ARL (~18 min on 4 cores, opt-in) |
+| `exp58_noisy_feedback` | theory, Remark 1 | **True-hop coverage under false-alarm labels**: plain vs debiased ACI, an adaptive hopper, and a mis-stated sensor (empirical) |
+| `exp59_rule_ablation` | review item 8 | What the removed `affine2` / `quad1` rule families bought, in the default and the tracker's rule library |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
@@ -221,8 +224,9 @@ the exp6/exp7 protocols with the same seeds.
   for, the predictor reaches **1.00 top-1** vs **0.35** for the identification-only
   bank (30 seeds), and 1.00 vs 0.37 under a typical sensor (P_d 0.8, P_fa 0.02).
   Attribution: the training-free universal experts alone give 0.84 / 0.34; the rest
-  comes from the prediction bank's rule-search expert, whose affine-recurrence family
-  contains the lag-2 Fibonacci rule. `quadratic_cg` is predicted by every bank
+  comes from the prediction bank's rule-search expert, whose order-3 affine and bilinear
+  families contain the lag-2 Fibonacci rule as special cases, so this is a lookup and not
+  generalisation (`exp59`). `quadratic_cg` is predicted by every bank
   (1.00 / 0.996), `sine_map` sits near 0.44 for every method, and the hidden-state
   `quadratic_cg_trunc` stays at chance for all of them — the "new algorithm" result
   holds for new rules inside a searched family, not for hidden-state generators.
@@ -234,7 +238,7 @@ cover the classic ways to build a hop sequence:
 
 | Expert | Covers | Locks after (perfect sensor) |
 | --- | --- | --- |
-| `rule_search` (`RuleSearchHypothesis`) | arithmetic progressions, polynomials (degree ≤ 5), affine recurrences (order ≤ 3), quadratic / bilinear / XOR / rotate rules, periodic lookup tables (period ≤ 64), table + drift and rule-switching hybrids, rules with random jumps | 3 hops (AP), ~d+3 (degree-d polynomial), P+1 (period-P table) |
+| `rule_search` (`RuleSearchHypothesis`) | arithmetic progressions, polynomials (degree ≤ 5), affine recurrences (order 1 and 3), bilinear / XOR / rotate rules, periodic lookup tables (period ≤ 64), table + drift and rule-switching hybrids, rules with random jumps | 3 hops (AP), ~d+3 (degree-d polynomial), P+1 (period-P table) |
 | `seed_beam_weak` / `seed_beam_lcg` (`SeedBeamHypothesis`) | weak-seed PRNG with any seed in 2^18; the truncated LCG with *any* seed of its modulus | ~log_M(keyspace) clean hops |
 | `bm_wide` (`AdaptiveBMHypothesis`) | LFSRs and other GF(2)-linear generators up to length 32 | ~(8/3)·L/b consecutive clean hops |
 | `sweep` (`SweepHypothesis`) | a constant step, wrapped or reflected at the band edges, that may change (`exp48`) | 3 hops; needs no clean slots |
@@ -402,13 +406,12 @@ LCG-anchoring fix (earlier run):
 | Typical | 11 % (11) | 55 % (51) | **71 % (58)** | **75 % (60)** |
 | Contested | 3 % (4) | 21 % (21) | 50 % (44) | 61 % (52) |
 
-- From hop 6 on, the tracker matches an oracle restarted at the exact switch hop;
-  hops 1–5 are the evidence any detector needs to notice the switch. What remains
+- From hop 6 on, the tracker matches an oracle restarted at the exact switch hop
+  (`exp57`); hops 1–5 are the evidence any detector needs to notice the switch. What remains
   is each algorithm's own learning time — a Markov hopper's sparse transitions
   cannot be predicted before they are seen, and the quantised chaotic maps cap
   near 60 %.
-- **Every switch *into* an algorithm the bank has an expert for was detected**, on
-  every sensor; the misses are between two sources with no exact structure for
+- The misses in the 2026-12-05 run were between two sources with no exact structure for
   the bank (e.g. Markov → CSPRNG), where the old segment's learners just adapt.
 - "Closest family" is the graceful answer for the new algorithms and the CSPRNG
   (e.g. the quadratic PRNG described as a Markov hopper); never an algebraic claim.
@@ -417,7 +420,43 @@ LCG-anchoring fix (earlier run):
   residual false-ID rate under that sensor (exp13: hard false-ID <= 0.05). Locks need
   two consecutive hops at 95 %, which removed a perfect-sensor case (a candidate
   matching the first four hops after a switch to a CSPRNG exactly, by chance).
+- A switch from the CSPRNG to `lagged_fib` is now missed on all four sensors: without the
+  rule itself, that generator looks unstructured for its first period.
 - Cost: 40–90 ms per hop at `M=16` (more segments are protected under a worse sensor).
+
+### Is the tracker worth its cost? (`exp57`)
+
+Every detector is compared at the same measured average run length (ARL, hops to a false
+alarm on a hopper that never switches) of at least 500, on 16 random plans per sensor with
+the same experts. Accuracy is next-hop top-1 after the first switch.
+
+| System | Top-1, strong | Top-1, typical | Switches detected (strong / typical) | ms per hop |
+| --- | --- | --- | --- | --- |
+| Fixed-Share, no restart | 0.38 | 0.33 | – | 2 |
+| CUSUM + restart | 0.39 | 0.38 | 9 % / 20 % | 2 |
+| BOCPD on the loss + restart | 0.39 | 0.38 | 4 % / 25 % | 2 |
+| Conformal e-detector + restart | 0.60 | 0.38 | 70 % / 32 % | 2 |
+| e-SR + restart | 0.63 | 0.55 | 82 % / 70 % | 2 |
+| **SwitchTracker** (posterior or e-SR rule) | **0.71** | **0.68** | 95 % / 93 % | 44–50 |
+| Oracle restart at the true switch | 0.72 | 0.69 | – | 2 |
+
+- The tracker beats the best cheap alternative by 0.08 (95 % CI 0.04–0.12) on the strong
+  sensor and 0.13 (0.06–0.21) on the typical one, and is within about 0.01 of the oracle.
+  It costs about 25 times more per hop.
+- `e_sr` is a Shiryaev-Roberts e-detector whose ARL is stated in advance
+  (`docs/theory.md`, Proposition 10). It is the best detector for the cheap restart arm.
+  Inside the tracker (`SwitchTracker(detector="e_sr", arl=...)`) it detects no better than
+  the posterior rule and leaves the forecast unchanged; it only adds the stated ARL. That
+  number holds pooled over algorithms up to about 1,100 hops, not for every algorithm.
+- BOCPD on the loss reaches ARL 500 on the strong sensor only at settings that almost
+  never fire, so its row there shows what it can do at that budget, not a tuned optimum.
+
+```python
+from fhew.predict import ChannelPredictor
+from fhew.regime import RestartingPredictor, SREDetector
+
+cheap = RestartingPredictor(ChannelPredictor(channels, sensor, alpha=1e-4), SREDetector(arl=500))
+```
 
 ---
 
@@ -1397,9 +1436,9 @@ fhew/
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml, tampere.yaml (recording formats)
-experiments/         exp1..exp54 + shared style/harness; rfuav_baselines.py (the
+experiments/         exp1..exp59 + shared style/harness; rfuav_baselines.py (the
                      re-implemented literature predictors used by exp44, exp49, exp51)
-scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
+scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, exp56, exp57, the torch
                      baseline exp23, the runtime benchmark exp25 and the real-data tests
                      exp44-exp49 are opt-in via --only; exp50-exp54 run standalone with --data)
 scripts/extract_hops.py     IQ recordings -> small .hops.json files (Tampere, exp47)

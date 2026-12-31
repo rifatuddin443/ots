@@ -1,14 +1,15 @@
 # Theoretical guarantees
 
-Nine results that turn demonstrated behaviour into stated, checkable guarantees. Each is
+Ten results that turn demonstrated behaviour into stated, checkable guarantees. Each is
 stated for the system **as implemented** (the code paths are named), each has a
 computable counterpart in `fhew/theory.py` (or the module it names), and each is checked
 episode by episode: `experiments/exp35_theory_checks.py` (Propositions 1–3 and 7),
 `experiments/exp21_identification_converse.py` (Proposition 4),
 `experiments/exp39_learner_identification.py` (Proposition 5),
 `experiments/exp40_inverse_game.py` (Proposition 6),
-`experiments/exp42_private_hopper.py` (Proposition 8) and
-`experiments/exp43_propose_verify_mix.py` (Proposition 9).
+`experiments/exp42_private_hopper.py` (Proposition 8),
+`experiments/exp43_propose_verify_mix.py` (Proposition 9) and
+`experiments/exp57_switch_baselines.py` (Proposition 10).
 
 Notation. Channels `C`, `|C| = M`; slots `t = 1..T`; true hop `c_t`; detection set
 `D_t ⊆ C`; detection-level sensor with detection probability `P_d` and independent
@@ -102,6 +103,15 @@ with probability `≥ 1 − δ`,
 (`fhew.theory.aci_debiased_miss_bound`). The `m_T/n` term is gone; the price is that the
 guarantee is no longer distribution-free in the sensor: a wrong `ε` biases the
 calibration by `O(|ε̂ − ε|/d)`. The plain update stays the default.
+
+*Check of Remark 1 (exp58; an empirical check of true-hop coverage).* 4 emitters and a
+hopper that always leaves the set when it can, 3 sensors, 30 episodes of 400 hops each,
+`α = 0.1`, `δ = 0.05`: 0 of 450 episodes exceed the bound. The bound is loose
+(0.18 / 0.21 / 0.33 at the strong / typical / contested sensor, against realised miss
+rates of at most 0.13), so it is a sanity limit and the measured rates are the result. Debiasing
+matters most against the adaptive hopper at the contested sensor (true miss 0.17 plain,
+0.13 debiased). With a mis-stated sensor, over-stating `P_fa` four-fold raises the
+lagged-Fibonacci miss rate from 0.05 to 0.15, above the target.
 
 *Check (exp35, panel A).* 30 episodes × 5 emitters (incl. a reactive evader) × 2 sensors ×
 2 budgets × 2 levels: the deterministic inequality holds in **100 %** of episodes. With
@@ -643,6 +653,48 @@ single-canonical-form special case).
   large spaces panel D quantifies -- a length-32 LFSR is one of `4.3 x 10^9` programs,
   versus the `1.4 x 10^5` rules the enumeration expert scores -- which need the
   larger-scale training this repo leaves to the user.
+
+---
+
+## Proposition 10 (the e-SR switch rule: a stated average run length)
+
+**Setting** (`fhew/regime.py`, `SREDetector`; `fhew/tracker.py`,
+`SwitchTracker(detector="e_sr", arl=A)`). Before slot `t` the current regime's model
+reports a forecast `P_t` of the observation, and for every slot `k ≤ t` an alternative
+"the generator switched at `k`" reports `Q^k_t`. Both are the reported next-hop forecast
+pushed through the sensor emission, so both are normalised up to a factor that depends
+only on `o_t` and cancels. The rule declares a switch at the first `t` with
+
+```
+R_t = Σ_{k≤t} Π_{s=k..t} Q^k_s(o_s) / P_s(o_s)  ≥  A.
+```
+
+The restart baseline uses one alternative (the uniform forecast), for which
+`R_t = (R_{t−1} + 1) Q_t/P_t`. The tracker uses the forecast of the segment born at `k`.
+
+**Proposition 10.** If each `o_t` is drawn from `P_t` given the past, then
+`E[τ] ≥ A` for the alarm time `τ`. Dropping terms from the sum (pruned or too-young
+segments) keeps the bound.
+
+*Proof.* Given the past, `E[Q^k_t/P_t] ≤ 1`, so `E[R_t | past] ≤ R_{t−1} + 1` and
+`R_t − t` is a supermartingale. If `E[τ] = ∞` there is nothing to show; otherwise optional
+stopping at `τ ∧ n` and Fatou's lemma give `A ≤ E[R_τ] ≤ E[τ]`. A sum over fewer
+non-negative terms is no larger. ∎ (This is the e-detector argument of Shin, Ramdas and
+Rinaldo; the application is new here, the result is not.)
+
+**What it does not cover.** The premise is that the running model's forecast is right. It
+is not while a model is still learning, nor on a source the experts misfit, and there the
+measured ARL can fall below `A`. The bound concerns the first alarm of a regime, not
+detection delay.
+
+*Check (exp57, panel A).* In-control runs of 13 algorithms × 4 seeds × 400 hops per
+sensor. Pooled over algorithms, the restart baseline's measured ARL is at or above the
+stated one at every swept value that alarmed. The tracker's rule holds up to a stated
+ARL of about 1,100 and then falls short (stated 7,800, measured 2,000–2,600). Per
+algorithm it can fail much earlier: at a stated 412 the sine map gives 67–118 and, on the
+typical sensor, the Markov hopper 129, because the experts misfit or are still learning
+those sources. So the stated ARL is usable as a design number, not as a guarantee for an
+arbitrary emitter.
 
 ---
 

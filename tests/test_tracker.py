@@ -354,8 +354,20 @@ def test_recurrence_learner_survives_a_noisy_sensor_and_invents_nothing():
     assert np.mean(rand) <= 0.2                                         # chance is 1/16
 
 
-def test_tracker_predicts_a_new_lagged_generator_soon_after_the_switch(library):
+def _hits_after_switch(library, gen, n):
     sensor = SensorModel(1.0, 0.0)
     tr = SwitchTracker(ChannelSet.of_size(M), sensor, library=library)
-    _, _, hits = _drive(tr, [("weak_seed", 0), ("lagged_fib", 40)], 80, sensor, seed=7)
-    assert all(hits[39 + 8:])                                           # every hop from 8 after the switch
+    _, _, hits = _drive(tr, [("weak_seed", 0), (gen, 40)], 40 + n, sensor, seed=7)
+    return hits[39:]
+
+
+def test_tracker_predicts_a_searched_rule_soon_after_the_switch(library):
+    assert all(_hits_after_switch(library, "arithmetic", 40)[8:])
+
+
+def test_tracker_learns_a_held_out_lagged_generator_in_context(library):
+    # no rule family holds the order-2 recurrence, so it is learnt from its repeats:
+    # c_t = c_{t-1} + c_{t-2} (mod 16) has period 24
+    hits = _hits_after_switch(library, "lagged_fib", 70)
+    assert not all(hits[8:24])
+    assert all(hits[30:])

@@ -707,10 +707,10 @@ one change beyond 0.02 is `lagged_fib` under the typical sensor, 0.90 before.)
 1.00 vs 0.37 under the typical sensor. The attribution arm says where that comes
 from: the universal experts alone reach 0.84 under the near-perfect sensor but only
 0.34 under the typical one, so under realistic loss the gain is the prediction
-bank's **rule-search** expert, whose affine-recurrence family (order ≤ 3) contains
-the lag-2 Fibonacci rule as one instance. `quadratic_cg` is inside rule search's
-quadratic family too, and with coefficients drawn per instance it is a fixed
-permutation cycle the bank's Markov expert also learns (0.996). `sine_map` sits
+bank's **rule-search** expert, whose order-3 affine and bilinear families contain
+the lag-2 Fibonacci rule as special cases. The dedicated order-2 affine and quadratic
+families were removed on 2026-12-28, and this table did not move (exp59 shows why).
+`quadratic_cg`, with coefficients drawn per instance, is a fixed permutation cycle the bank's Markov expert also learns (0.996). `sine_map` sits
 near 0.44 for every method. The hidden-state `quadratic_cg_trunc` stays at chance
 for every method, exactly like the keyed CSPRNG. So "the system still predicts a
 new algorithm" holds for **a new rule inside a family the prediction bank searches,
@@ -841,7 +841,7 @@ experiments measure.
 | keyed CSPRNG (control) | 0.07 → 0.06 | never | 0.07 → 0.08 | never |
 
 **Every structured type is now predicted at or near its ceiling.** The rule search
-is a Bayesian program search over ~140k vectorised rules with an Occam
+is a Bayesian program search over ~130k vectorised rules with an Occam
 (equal-mass-per-family) prior, so it locks close to the information minimum: a
 period-`P` table cannot be predicted before one period has been seen, and it
 locks right after (`P + 1` on a perfect sensor). Refuted rules are pruned, so

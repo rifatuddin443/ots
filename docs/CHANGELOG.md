@@ -362,6 +362,30 @@ DroneRF set (not DroneRFa) also has a "Phantom" but its samples are real-valued 
 onto itself) and the segment inspected shows wideband bursts, not narrowband hops, so it was
 not used. DroneRFa followed on 2026-12-30.
 
+## 2026-12-28 — Switch baselines at matched ARL, an e-SR switch rule, noisy-feedback check, rule removal
+
+**Switch baselines (`exp57`, `fhew.regime.RestartingPredictor`).** The tracker is now
+compared with detect-then-restart systems at the same false-alarm rate. Next-hop top-1
+after a switch: tracker 0.71 / 0.68 (strong / typical), best baseline 0.63 / 0.55, oracle
+restart 0.72 / 0.69, at 44–50 ms per hop against 2.
+
+**e-SR rule (`fhew.regime.SREDetector`, `SwitchTracker(detector="e_sr")`).** A stated
+average run length (Proposition 10). Best detector for the restart baseline. In the tracker
+it matches the posterior rule and changes no forecast, so the posterior rule stays the
+default. The stated ARL holds pooled up to about 1,100 hops and fails on single
+algorithms the experts misfit.
+
+**Noisy feedback (`exp58`).** Remark 1's bound on true-hop coverage was never exceeded
+in 450 episodes, but it is loose. Reported as an empirical check.
+
+**Rule removal (`fhew/experts.py`, `exp59`).** `affine2` and `quad1` are gone from
+`default_rule_library`: they were the exact rules of `lagged_fib` and `quadratic_cg`. In
+the tracker's light library the effect is real: `lagged_fib` 0.87 → 0.71 and
+`quadratic_cg` 0.94 → 0.87 over 120 hops (typical sensor), and lower exp18 accuracy. In the default library
+it is nearly nil (0.875 → 0.870), because `affine3` and `bilinear2` contain every order-2
+affine rule; exp14's table does not move. Dropping those too gives 0.70 on `lagged_fib`
+and costs `linear_rec` 0.83 → 0.69 and `nonlinear_rec` 0.90 → 0.76. Not done.
+
 ## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
 
 The exp28 certificate reported a meta-Nash denial of **0.074** with exploitability
