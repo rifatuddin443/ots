@@ -60,9 +60,9 @@ from experiments import (
     exp41_online_conformal,
     exp42_private_hopper,
     exp43_propose_verify_mix,
-    exp44_cam,
-    exp45_tone_spend,
-    exp46_robust_risk,
+    exp68_cam,
+    exp69_tone_spend,
+    exp70_robust_risk,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -113,20 +113,20 @@ EXPERIMENTS = {
     "exp41": exp41_online_conformal,
     "exp42": exp42_private_hopper,
     "exp43": exp43_propose_verify_mix,
-    "exp44": exp44_cam,
-    "exp45": exp45_tone_spend,
-    "exp46": exp46_robust_risk,
+    "exp68": exp68_cam,
+    "exp69": exp69_tone_spend,
+    "exp70": exp70_robust_risk,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
 # slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
-# The CaM closed-loop sweeps (exp44-exp46) run thousands of duels in a process pool
+# The CaM closed-loop sweeps (exp68-exp70) run thousands of duels in a process pool
 # (~1 h together at their own default seeds), so they are opt-in as well.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
-                   "exp44", "exp45", "exp46"}
+                   "exp68", "exp69", "exp70"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -319,15 +319,15 @@ def _headline(name: str, r: dict) -> dict:
                     "mix_lift": {k: {"base": v["base_top1"]["mean"],
                                      "oracle": v["oracle_top1"]["mean"]}
                                  for k, v in r["C"].items()}}
-        if name == "exp44":
+        if name == "exp68":
             A = r["panelA"]["results"]["typical"]
             return {g: {a: {"denied": round(v["denied_frac"], 3),
                             "tones": round(v["set_size"], 2)} for a, v in rows.items()}
                     for g, rows in A.items()}
-        if name == "exp45":
+        if name == "exp69":
             return {k: {m: {"size": round(v["set_size"], 2), "floor": round(v["floor"], 2)}
                         for m, v in d.items()} for k, d in r["conditions"].items()}
-        if name == "exp46":
+        if name == "exp70":
             return {t: {a: round(v["coverage"], 3) for a, v in G["csprng"].items()}
                     for t, G in r["results"].items()}
         if name == "exp41":

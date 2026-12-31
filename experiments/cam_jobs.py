@@ -1,4 +1,4 @@
-"""Shared closed-loop job for the CaM experiments (exp44, exp46).
+"""Shared closed-loop job for the CaM experiments (exp68, exp70).
 
 One job = one ``run_duel`` with the conformal jam plan under a given sensing model and
 calibration rule, reduced to the full-stream metrics the CaM theorems talk about. Jobs

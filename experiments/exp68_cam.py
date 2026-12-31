@@ -47,7 +47,7 @@ from fhew.cam import (
 from fhew.logging_utils import load_json, save_json
 from fhew.selfint import SelfInterferenceModel
 
-NAME = "exp44_cam"
+NAME = "exp68_cam"
 M = 16
 ALPHA = 0.1
 SENSORS = {"strong": (0.95, 0.01), "typical": (0.8, 0.02), "contested": (0.6, 0.05)}

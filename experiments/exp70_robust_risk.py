@@ -1,6 +1,6 @@
 """Experiment 46: risk control that survives a wrong sensor model.
 
-CaM (exp44) is unbiased only if the jammer's ``(P_d, P_fa)`` is right. The robust
+CaM (exp68) is unbiased only if the jammer's ``(P_d, P_fa)`` is right. The robust
 controller (:class:`fhew.cam.CaMCalibrator` with a ``box``) assumes only that the true
 sensor lies in ``P_d in [0.70, 0.90]`` (detection depends on the unknown SNR) and
 ``P_fa in [0.015, 0.025]`` (a CFAR detector sets it by design) around the nominal
@@ -34,7 +34,7 @@ from experiments import style
 from experiments.cam_jobs import mean_rows, run_jobs
 from fhew.logging_utils import load_json, save_json
 
-NAME = "exp46_robust_risk"
+NAME = "exp70_robust_risk"
 M = 16
 ALPHA = 0.1
 NOMINAL = (0.8, 0.02)

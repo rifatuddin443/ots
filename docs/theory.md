@@ -647,7 +647,7 @@ single-canonical-form special case).
 ## Self-blanking, observability and CaM (Propositions 10, 14; Theorems 11-13)
 
 *Code: `fhew/cam.py`, `fhew/selfint.py`, `fhew/theory.py` (Theorem 13); experiments
-`exp44` (CaM, observability, self-interference), `exp45` (tone spend), `exp46` (robust
+`exp68` (CaM, observability, self-interference), `exp69` (tone spend), `exp70` (robust
 risk control); tests `tests/test_cam.py`.*
 
 **Setting.** On slot `t` the jammer has committed a conformal set `S_t` and a power
@@ -797,7 +797,7 @@ AM ≥ GM: `(1/T)Σ E|S_t| ≥ exp((1/T)Σ E log|S_t|)`. ∎
 *Achievability.* Against a hopper uniform on a support of size `L` that the jammer
 knows (`h = log L`), the randomised oracle set has average size `(1 − ε)L`, a factor
 `(1−ε) e^{h_b(ε)} M^ε` above the floor (`1.76` at `ε = 0.1`, `M = 32`) -- matched up
-to a constant for fixed `ε, M`. `exp45` measures the oracle and the training-free OTS
+to a constant for fixed `ε, M`. `exp69` measures the oracle and the training-free OTS
 predictor against the floor on such hoppers. *Caveats:* `h_t` is the emitter's entropy
 given the jammer's *entire* information; the `M^ε` factor grows slowly with `M`.
 

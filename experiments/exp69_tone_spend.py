@@ -40,7 +40,7 @@ from fhew.theory import (
     uniform_support_oracle_size,
 )
 
-NAME = "exp45_tone_spend"
+NAME = "exp69_tone_spend"
 M = 32
 ALPHA = 0.1
 LS = (1, 2, 4, 8, 16)
