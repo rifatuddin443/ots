@@ -1,4 +1,4 @@
-"""Experiment 46: what the ``affine2`` and ``quad1`` rule families were buying.
+"""Experiment 59: what the ``affine2`` and ``quad1`` rule families were buying.
 
 Rule search used to enumerate ``c_t = a1 c_{t-1} + a2 c_{t-2} + b`` and
 ``c_t = a c_{t-1}^2 + b c_{t-1} + e``: exactly the rules of ``lagged_fib`` and

@@ -1,4 +1,4 @@
-"""Experiment 32: scaling beyond M = 16 channels.
+"""Experiment 65: scaling beyond M = 16 channels.
 
 The whole study runs at M = 16. A reviewer asks whether the identification and
 prediction behaviour survives at the channel counts of real hoppers (Bluetooth's

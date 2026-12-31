@@ -1,4 +1,4 @@
-"""Experiment 29: the fair reject-option baseline for the none-of-the-above class.
+"""Experiment 62: the fair reject-option baseline for the none-of-the-above class.
 
 The earlier identification comparison (exp22) pits the bank + generative ``H_0``
 against closed-set tests (pairwise SPRT, fixed-length LRT) that *must* name a

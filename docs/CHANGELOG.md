@@ -75,8 +75,6 @@ without it, 0.61–0.64 for 36, 41, 44 and 48. No loss above 0.002 on 39 simulat
 Off by default: with 40 channels assumed it misses the hand-set 37 by about 0.03 on the next hop, which
 was the bar set beforehand. Existing results are unaffected. Details: methodology §5.26.
 
-## 2026-12-30 — Second real drone: DJI Phantom 3 from DroneRFa (`exp45`)
-
 ## 2026-12-31 — Honest improvements: abstention fix, protocol experts, and a leave-one-out test
 
 Follow-up to exp53/exp54, in answer to two questions: can the results be improved, and is a

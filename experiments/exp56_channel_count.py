@@ -1,4 +1,4 @@
-"""Experiment 46: what if the channel count is wrong, and does searching for it help?
+"""Experiment 56: what if the channel count is wrong, and does searching for it help?
 
 OTS works modulo the channel count it is given. In Experiment 45 that count (37) was read off
 a recording by eye. Here the default predictor is told other counts, with and without
@@ -24,7 +24,7 @@ import numpy as np
 
 from experiments import common as C
 from experiments import style
-from experiments.exp45_real_phantom3 import OTS, _ratio_ci, hits, run, window_iou
+from experiments.exp46_real_phantom3 import OTS, _ratio_ci, hits, run, window_iou
 from fhew.channels import ChannelSet
 from fhew.config import prediction_expert_specs
 from fhew.logging_utils import load_json, save_json

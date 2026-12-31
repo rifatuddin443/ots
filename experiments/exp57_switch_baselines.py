@@ -1,4 +1,4 @@
-"""Experiment 44: is the switch tracker worth its cost? Baselines at matched ARL.
+"""Experiment 57: is the switch tracker worth its cost? Baselines at matched ARL.
 
 exp18 reports how :class:`fhew.tracker.SwitchTracker` behaves, with nothing to compare
 it with and no false-alarm budget. This experiment adds both.

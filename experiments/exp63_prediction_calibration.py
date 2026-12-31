@@ -1,4 +1,4 @@
-"""Experiment 30: calibration of the predicted next-hop distribution.
+"""Experiment 63: calibration of the predicted next-hop distribution.
 
 exp10 calibrates the *identification* posterior (is the declared family right?).
 This experiment calibrates the *prediction* head: when the next-channel predictor

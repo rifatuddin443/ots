@@ -1,4 +1,4 @@
-"""Experiment 31: robustness to a mis-specified and a bursty sensor.
+"""Experiment 64: robustness to a mis-specified and a bursty sensor.
 
 Every guarantee in the system (the e-process false-ID bound, conformal coverage)
 assumes the *assumed* sensor ``(P_d, P_fa)`` equals the *true* one. Real passive

@@ -70,6 +70,7 @@ from experiments import (
     exp57_switch_baselines,
     exp58_noisy_feedback,
     exp59_rule_ablation,
+    exp60_jitter,
     exp61_prediction_ablation,
     exp62_reject_option,
     exp63_prediction_calibration,
@@ -137,6 +138,7 @@ EXPERIMENTS = {
     "exp57": exp57_switch_baselines,
     "exp58": exp58_noisy_feedback,
     "exp59": exp59_rule_ablation,
+    "exp60": exp60_jitter,
     "exp61": exp61_prediction_ablation,
     "exp62": exp62_reject_option,
     "exp63": exp63_prediction_calibration,
@@ -156,7 +158,7 @@ EXPERIMENTS = {
 #: -out test) need the dataset and run standalone with --data.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
-                   *(f"exp{i}" for i in range(44, 50)), "exp56", "exp57"}
+                   *(f"exp{i}" for i in range(44, 50)), "exp56", "exp57", "exp60"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.

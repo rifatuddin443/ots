@@ -688,18 +688,19 @@ algorithms the *identification* bank has no family for (`lagged_fib`,
 
 | generator | proposed | universal only | bank only | online Markov | proposed / universal / bank, typical sensor |
 | --- | --- | --- | --- | --- | --- |
-| lfsr | **1.00** | 0.62 | 1.00 | 0.07 | 1.00 / 0.24 / 1.00 |
+| lfsr | **1.00** | 0.62 | 1.00 | 0.32 | 1.00 / 0.24 / 1.00 |
 | weak-seed | **1.00** | 0.07 | 1.00 | 0.06 | |
 | lcg | **1.00** | 0.07 | 1.00 | 0.07 | |
-| logistic | 0.57 | 0.52 | 0.56 | 0.05 | |
-| markov | 0.34 | 0.35 | 0.35 | 0.10 | 0.22 / 0.19 / 0.19 |
-| **`lagged_fib`** (new) | **1.00** | 0.84 | 0.35 | 0.20 | **1.00** / 0.34 / 0.37 |
-| **`quadratic_cg`** (new) | **1.00** | 0.94 | 1.00 | 0.02 | **1.00** / 0.54 / 0.53 |
-| **`sine_map`** (new) | 0.43 | 0.47 | 0.44 | 0.05 | 0.36 / 0.27 / 0.36 |
-| **`quadratic_cg_trunc`** (new, hidden state) | 0.06 | 0.06 | 0.06 | 0.07 | 0.08 / 0.05 / 0.07 |
-| csprng | 0.06 | 0.07 | 0.07 | 0.07 | 0.06 / 0.05 / 0.04 |
+| logistic | 0.57 | 0.52 | 0.56 | 0.42 | |
+| markov | 0.34 | 0.35 | 0.35 | 0.29 | 0.22 / 0.19 / 0.19 |
+| **`lagged_fib`** (new) | **1.00** | 0.84 | 0.35 | 0.32 | **1.00** / 0.34 / 0.37 |
+| **`quadratic_cg`** (new) | **1.00** | 0.94 | 1.00 | 0.81 | **1.00** / 0.54 / 0.53 |
+| **`sine_map`** (new) | 0.43 | 0.47 | 0.44 | 0.38 | 0.36 / 0.27 / 0.36 |
+| **`quadratic_cg_trunc`** (new, hidden state) | 0.06 | 0.06 | 0.06 | 0.06 | 0.08 / 0.05 / 0.07 |
+| csprng | 0.06 | 0.07 | 0.07 | 0.06 | 0.06 / 0.05 / 0.04 |
 
-(2026-12-29 rerun with the rule-search fixes and the two exact filters of Section 5.28. The
+(The online-Markov column was re-measured on the merged code, which includes the fix for
+that baseline calling each hop one slot late. 2026-12-29 rerun with the rule-search fixes and the two exact filters of Section 5.28. The
 one change beyond 0.02 is `lagged_fib` under the typical sensor, 0.90 before.)
 
 **What the result is — and is not.** On `lagged_fib` the proposed predictor reaches

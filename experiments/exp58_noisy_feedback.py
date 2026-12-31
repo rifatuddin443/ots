@@ -1,4 +1,4 @@
-"""Experiment 45: does coverage of the *true* hop survive noisy feedback?
+"""Experiment 58: does coverage of the *true* hop survive noisy feedback?
 
 On a clean slot the one detection is a false alarm with probability ``epsilon``, so the
 calibrator is told "covered" or "missed" about the wrong channel. ``docs/theory.md``,

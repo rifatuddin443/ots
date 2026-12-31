@@ -1,4 +1,4 @@
-"""Experiment 28: prediction ablation — who actually predicts the new algorithms?
+"""Experiment 61: prediction ablation — who actually predicts the new algorithms?
 
 The headline prediction claim (exp14) reports top-1 ~1.0 on the "new algorithm"
 generators and credits the training-free universal predictor. That credit is only

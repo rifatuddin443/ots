@@ -1,4 +1,4 @@
-"""Experiment 44: timing-jitter tolerance (alignment-marginalised likelihood).
+"""Experiment 60: timing-jitter tolerance (alignment-marginalised likelihood).
 
 The whole pipeline is slot-synchronous: it assumes hop ``k`` is seen in slot ``k``.
 A real emitter has dwell-time jitter and an unknown start phase, so a long dwell is

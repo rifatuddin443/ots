@@ -1,4 +1,4 @@
-"""Experiment 33: sweeping the generative H_0 prior floor.
+"""Experiment 66: sweeping the generative H_0 prior floor.
 
 The bank carries an explicit "unknown" hypothesis H_0 with a prior *floor* that
 keeps a minimum mass on "no known generator" no matter how well an algebraic

@@ -21,6 +21,8 @@ that the gym core, the generator registry, the HMM likelihood, and the bank
 carry over unchanged into the full thesis (the journal adds experts, probing and
 allocation *on top of* this, without editing it).
 
+Everything built across all sessions, and what it can do, is summarised in [`WORK_SUMMARY.md`](WORK_SUMMARY.md).
+
 ---
 
 ## What this implements (conference paper)
@@ -196,6 +198,14 @@ the exp6/exp7 protocols with the same seeds.
 | `exp57_switch_baselines` | review item 12 | **Switch-tracking baselines at matched ARL**: CUSUM, BOCPD, conformal-e and e-SR restarts, the tracker under both rules, and an oracle; stated vs measured ARL (~18 min on 4 cores, opt-in) |
 | `exp58_noisy_feedback` | theory, Remark 1 | **True-hop coverage under false-alarm labels**: plain vs debiased ACI, an adaptive hopper, and a mis-stated sensor (empirical) |
 | `exp59_rule_ablation` | review item 8 | What the removed `affine2` / `quad1` rule families bought, in the default and the tracker's rule library |
+| `exp60_jitter` | — (new) | **Timing jitter**: the slot-synchronous bank against an alignment-marginalised one when dwells jitter or the start phase is unknown |
+| `exp61_prediction_ablation` | — | **Who predicts the new algorithms**: rule search, seed beam and universal experts switched off in turn, plus generators held out of every expert |
+| `exp62_reject_option` | — | **Reject-option baseline**: the `H_0` class against a learned classifier allowed to abstain |
+| `exp63_prediction_calibration` | — | **Calibration** of the next-hop distribution (ECE) |
+| `exp64_robustness` | — | **Mis-specified and bursty sensor** (Gilbert-Elliott) |
+| `exp65_channel_scaling` | — | **Scaling** beyond `M = 16` |
+| `exp66_h0_floor_sweep` | — | **`H_0` prior floor** sweep |
+| `exp67_model_converse` | — | **Model-based converse**: a lower bound on hops-to-identify computed from generator and sensor alone |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
@@ -390,21 +400,21 @@ python -m dashboard.control --hops 150 --sensor clear  --plan csprng:0 \
 
 | Sensor | Switches detected | Delay (median / 90th pct) | False alarms / 100 hops | Named exactly by regime end (+ closest family) | Dangerous locks |
 | --- | --- | --- | --- | --- | --- |
-| Perfect (`P_d=1, P_fa=0`) | 100 % | 0 / 6 hops | 0.04 | 81 % (+19 %) | 0 % |
-| Strong (0.95, 0.01) | 97 % | 1 / 6 | 0.04 | 72 % (+28 %) | 0 % |
-| Typical (0.8, 0.02) | 97 % | 4 / 11 | 0.08 | 75 % (+25 %) | 0 % |
-| Contested (0.6, 0.05) | 97 % | 9 / 23 | 0.04 | 72 % (+19 %) | 3 % (1 of 36) |
+| Perfect (`P_d=1, P_fa=0`) | 97 % | 0 / 5 hops | 0.04 | 81 % (+19 %) | 0 % |
+| Strong (0.95, 0.01) | 93 % | 1 / 5 | 0.04 | 72 % (+28 %) | 0 % |
+| Typical (0.8, 0.02) | 93 % | 4 / 9 | 0.08 | 75 % (+25 %) | 0 % |
+| Contested (0.6, 0.05) | 90 % | 9 / 26 | 0.04 | 72 % (+19 %) | 3 % (1 of 36) |
 
-Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-29
-rerun); in brackets, the same plans without the recurrence learner and the
-LCG-anchoring fix (earlier run):
+Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; measured on the
+merged code); in brackets, the same plans while rule search still carried the `affine2`
+and `quad1` families, i.e. the exact rules of two generators counted as new (`exp59`):
 
 | Sensor | hops 1–5 | 6–10 | 11–20 | 21–40 |
 | --- | --- | --- | --- | --- |
-| Perfect | 27 % (30) | **77 % (66)** | **76 % (64)** | 77 % (73) |
-| Strong | 21 % (19) | **69 % (59)** | **74 % (60)** | **75 % (64)** |
-| Typical | 11 % (11) | 55 % (51) | **71 % (58)** | **75 % (60)** |
-| Contested | 3 % (4) | 21 % (21) | 50 % (44) | 61 % (52) |
+| Perfect | 27 % (27) | 67 % (77) | 64 % (76) | 74 % (77) |
+| Strong | 21 % (21) | 62 % (69) | 63 % (74) | 69 % (75) |
+| Typical | 11 % (11) | 53 % (55) | 62 % (71) | 68 % (75) |
+| Contested | 4 % (3) | 23 % (21) | 47 % (50) | 55 % (61) |
 
 - From hop 6 on, the tracker matches an oracle restarted at the exact switch hop
   (`exp57`); hops 1–5 are the evidence any detector needs to notice the switch. What remains
