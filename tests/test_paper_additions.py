@@ -5,7 +5,8 @@ import numpy as np
 from experiments import common as C
 from experiments import exp20_conformal_sets as E20
 from experiments import exp24_denial as E24
-from experiments.exp23_prediction_baselines import PPM, Markov1, _sense_masks
+from experiments.exp14_next_channel_prediction import _markov_top1
+from experiments.exp23_prediction_baselines import PPM, Markov1, _online_calls, _sense_masks
 from fhew.channels import ChannelSet
 from fhew.conformal import ConformalChannelPredictor
 from fhew.predict import ChannelPredictor
@@ -63,3 +64,20 @@ def test_denial_is_monotone_in_the_tone_budget_and_cheap_on_an_lfsr():
     assert all(b >= a for a, b in zip(denied, denied[1:]))
     assert denied[0] > 0.9                    # one tone already denies an LFSR
     assert denied[-1] == float((ranks < sizes).mean())
+
+
+def test_exp14_markov_baseline_ingests_a_slot_before_calling_the_next():
+    """Regression: exp14's online Markov used to call slot t+1 before seeing slot t,
+    one hop behind every other method, and scored ~0 on a deterministic rule."""
+    M = 16
+    additive = np.array([(5 * t) % M for t in range(200)])        # c_{t+1} = c_t + 5
+    obs = [_obs(t, [int(c)]) for t, c in enumerate(additive)]
+    assert _markov_top1(additive, obs, M) > 0.9         # right on every call after one period
+
+
+def test_exp14_markov_baseline_matches_exp23_markov1_on_a_clean_stream():
+    rng = np.random.default_rng(3)
+    true = rng.integers(0, 16, size=150)
+    obs = [_obs(t, [int(c)]) for t, c in enumerate(true)]
+    calls = _online_calls(Markov1(16), obs)
+    assert _markov_top1(true, obs, 16) == float(np.mean(calls[:-1] == true[1:]))

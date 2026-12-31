@@ -14,7 +14,9 @@ zero-shot *universal predictor*; on a brand-new generator it keeps predicting th
 next channel where an identification-only bank collapses to the uniform floor (see
 `exp14`, and `fhew.predict.ChannelPredictor`).
 
-Everything here is software-only and simulation-only. The code is organised so
+Everything here is software-only, and simulation-only except the real-data tests
+`exp44`-`exp54` (recorded drone control links, Bluetooth LE, 6TiSCH, LoRaWAN and
+classic-Bluetooth traces; see "Real data" below). The code is organised so
 that the gym core, the generator registry, the HMM likelihood, and the bank
 carry over unchanged into the full thesis (the journal adds experts, probing and
 allocation *on top of* this, without editing it).
@@ -184,8 +186,19 @@ the exp6/exp7 protocols with the same seeds.
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
 | `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
+| `exp44_rfuav` | thesis §12 (new) | **Real radios (RFUAV)**: OTS on over-the-air IQ of 16 drone controllers: hop tracks recovered from the raw samples, real detections at three SNRs, next-hop top-1 vs five baselines, algebraic claims checked against each radio's own rule, switch tracking against the reference's table changes, conformal coverage, and six predictors from the literature (TCN, TCN-GRU, CNN-LSTM with transfer learning, CNN + attention, phase-space Transformer, BLE parameter recovery) trained on each recording's first half |
+| `exp47_tampere_recordings` | — (new) | **Recorded drones**: the predictor, conformal sets and bank on hop sequences extracted from IQ recordings (Tampere, Zenodo 4264467), against one-line and PPM baselines, a shuffled-order control and simulated sensor loss |
+| `exp48_recorded_like_hoppers` | — (new) | **Lock and claims**: finding and keeping hop rules of the recorded kinds (steps, reflected sweeps, step changes, tables, Bluetooth LE) with random parameters, from a clean to a contested sensor; false identifications and their withdrawal |
+| `exp49_tampere_literature` | — (new) | **Published hop predictors on the recorded drones**: TCN, TCN-GRU, CNN-LSTM, CNN + attention, phase-space Transformer and Bluetooth LE recovery, each network trained on the recording's first half, on simulated hoppers, or both, against OTS on the same hops |
+| `exp45_real_mavic3pro` | thesis §4.2 (new) | **Real hops**: the default predictor on the control link of a DJI Mavic 3 Pro (public RFUAV recordings, 1,973 hops): top-1 0.84 untrained; tied with PPM-C on clean data once both know which hops were out of band, ahead of it under added noise; next-25 ms overlap against re-implemented CNN predictors (needs `torch` for the networks) |
+| `exp46_real_phantom3` | thesis §4.2 (new) | **Real hops, inferred rule**: the same predictor on a DJI Phantom 3 (public DroneRFa recordings, 2,375 hops, 20–150 m). The link hops +15 mod 37; from a cold start OTS has it after four hops, where PPM-C and Markov-1 score zero; 0.92 top-1 with state carried across the recording gaps, against 0.98 for a network trained on this link |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
+| `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
+| `exp51_tsch_logatec` | real data (new) | **Next-channel prediction on real 6TiSCH hopping**: five days of LOG-a-TEC testbed logs (15 Contiki-NG devices, IEEE 802.15.4 TSCH over channels 11/15/20/26, Zenodo 7468518); the logged ASN and channel give the real hop sequence and the real gaps, nothing simulated. A network-wide listener and each single device, against the TSCH rule the logs follow. Needs the release zip: `python -m experiments.exp51_tsch_logatec --data <6tisch_dataset.zip>`; add `--literature` for the panel against the trained TCN, CNN + attention and BLE parameter recovery (exp44 protocol, about 30 min on 4 cores) |
+| `exp52_share_rate` | real data (new) | **Fixed-Share share rate on real 6TiSCH**: re-runs the predictor on exp51's windows and segments for alpha 0.02 / 0.005 / 0.002 / 0.0005 / 0 and for the share step applied only on slots with a detection (`share_on_silence=False`), with accuracy split by slotframes since the last transmission. Same data as exp51: `python -m experiments.exp52_share_rate --data <6tisch_dataset.zip>` |
+| `exp53_lorawan_loed` | real data (new) | **Next-channel prediction on real LoRaWAN uplinks**: LoED, nine London gateways (Zenodo 4121430); each device's FCnt is the hop index, so a missed uplink is a real miss; 40 devices with 3 or 8 EU868 channels. Known-rule reference: Semtech LoRaMac-node's `rand1() % n`, its 32-bit state recovered by exhaustive search. `python -m experiments.exp53_lorawan_loed --data <LoED_LoRaWAN_at_edge_dataset.zip>`; add `--literature` for the trained predictors |
+| `exp54_bluetooth_rusins` | real data (new) | **Next-channel prediction on real classic-Bluetooth hopping, every hop observed**: the Rusins wearable dataset's decoded bursts (100 MS/s over the whole band); 113 piconets between a phone and 32 wearables, 64 of 79 channels visible. Ground truth: the BR/EDR hop kernel with the master's address, clock searched over 2^27, adaptive-hopping switch located. `python -m experiments.exp54_bluetooth_rusins --data <_decoded_data folder>`; add `--literature` |
 
 ### Headline findings (30 seeds, `M=16`, `T=100`)
 
@@ -205,7 +218,7 @@ the exp6/exp7 protocols with the same seeds.
   CSPRNG collapses to chance (~1/16), the predictability boundary.
 - On **`lagged_fib`**, an order-2 generator the *identification* bank has no family
   for, the predictor reaches **1.00 top-1** vs **0.35** for the identification-only
-  bank (30 seeds), and 0.90 vs 0.37 under a typical sensor (P_d 0.8, P_fa 0.02).
+  bank (30 seeds), and 1.00 vs 0.37 under a typical sensor (P_d 0.8, P_fa 0.02).
   Attribution: the training-free universal experts alone give 0.84 / 0.34; the rest
   comes from the prediction bank's rule-search expert, whose affine-recurrence family
   contains the lag-2 Fibonacci rule. `quadratic_cg` is predicted by every bank
@@ -215,7 +228,7 @@ the exp6/exp7 protocols with the same seeds.
 
 ### Structured sequence types (`exp19`)
 
-The default predictor (`prediction_expert_specs`) also carries three experts that
+The default predictor (`prediction_expert_specs`) also carries five experts that
 cover the classic ways to build a hop sequence:
 
 | Expert | Covers | Locks after (perfect sensor) |
@@ -223,6 +236,8 @@ cover the classic ways to build a hop sequence:
 | `rule_search` (`RuleSearchHypothesis`) | arithmetic progressions, polynomials (degree ≤ 5), affine recurrences (order ≤ 3), quadratic / bilinear / XOR / rotate rules, periodic lookup tables (period ≤ 64), table + drift and rule-switching hybrids, rules with random jumps | 3 hops (AP), ~d+3 (degree-d polynomial), P+1 (period-P table) |
 | `seed_beam_weak` / `seed_beam_lcg` (`SeedBeamHypothesis`) | weak-seed PRNG with any seed in 2^18; the truncated LCG with *any* seed of its modulus | ~log_M(keyspace) clean hops |
 | `bm_wide` (`AdaptiveBMHypothesis`) | LFSRs and other GF(2)-linear generators up to length 32 | ~(8/3)·L/b consecutive clean hops |
+| `sweep` (`SweepHypothesis`) | a constant step, wrapped or reflected at the band edges, that may change (`exp48`) | 3 hops; needs no clean slots |
+| `cycle` (`CycleHypothesis`) | any table that repeats within 128 hops (`exp48`) | one period; needs no clean slots |
 
 What stays out of reach is reported, not hidden: keyed CSPRNGs (by design), and
 filtered LFSRs with an unknown high-degree filter or long registers under a lossy
@@ -373,9 +388,9 @@ python -m dashboard.control --hops 150 --sensor clear  --plan csprng:0 \
 | Perfect (`P_d=1, P_fa=0`) | 100 % | 0 / 6 hops | 0.04 | 81 % (+19 %) | 0 % |
 | Strong (0.95, 0.01) | 97 % | 1 / 6 | 0.04 | 72 % (+28 %) | 0 % |
 | Typical (0.8, 0.02) | 97 % | 4 / 11 | 0.08 | 75 % (+25 %) | 0 % |
-| Contested (0.6, 0.05) | 100 % | 12 / 28 | 0.08 | 75 % (+17 %) | 3 % (1 of 36) |
+| Contested (0.6, 0.05) | 97 % | 9 / 23 | 0.04 | 72 % (+19 %) | 3 % (1 of 36) |
 
-Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-05
+Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-29
 rerun); in brackets, the same plans without the recurrence learner and the
 LCG-anchoring fix (earlier run):
 
@@ -383,8 +398,8 @@ LCG-anchoring fix (earlier run):
 | --- | --- | --- | --- | --- |
 | Perfect | 27 % (30) | **77 % (66)** | **76 % (64)** | 77 % (73) |
 | Strong | 21 % (19) | **69 % (59)** | **74 % (60)** | **75 % (64)** |
-| Typical | 11 % (11) | 55 % (51) | **70 % (58)** | **75 % (60)** |
-| Contested | 3 % (4) | 19 % (21) | 48 % (44) | 60 % (52) |
+| Typical | 11 % (11) | 55 % (51) | **71 % (58)** | **75 % (60)** |
+| Contested | 3 % (4) | 21 % (21) | 50 % (44) | 61 % (52) |
 
 - From hop 6 on, the tracker matches an oracle restarted at the exact switch hop;
   hops 1–5 are the evidence any detector needs to notice the switch. What remains
@@ -731,7 +746,7 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
 - **Scaling to M = 64 / 128** (`exp36`, 30 seeds, load-matched false alarms). What holds:
   deterministic families are identified with accuracy 1.00 and *faster* as M grows
   (4.5 -> 2.6 hops: more bits per hop) and predicted at >= 0.99; held-out lagged-Fibonacci
-  stays at 0.98-1.00 and quadratic-CG (coefficients drawn per instance) at 0.85-1.00; ACI coverage stays at ~0.90; LFSR denial
+  stays at 0.99-1.00 and quadratic-CG (coefficients drawn per instance) at 0.87-1.00; ACI coverage stays at ~0.90; LFSR denial
   stays at 0.66-0.81; CSPRNG denial tracks Theorem 3's ceiling (0.181 / 0.047 / 0.019 vs
   0.188 / 0.047 / 0.023). What does not: first-order Markov hoppers, whose M x M law cannot
   be learned in 120 slots (identification 1.00 -> 0.63, prediction 0.28 -> 0.01 at M = 128),
@@ -747,7 +762,7 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
   +0.23 over a fixed top-3, MHT sorting -1.00 on the decoy attack, reactive-refit DQN
   -0.08 denial, MLP head +0.028 optimality over greedy. Not significant after
   correction: in-bank accuracy vs the SPRT (tied), proposed vs PPM-C on held-out families
-  (+0.015), and -- on the smaller four-family conference bank -- the bank-vs-SPRT safety
+  (+0.014), and -- on the smaller four-family conference bank -- the bank-vs-SPRT safety
   gap (0.000 vs 0.033): its size depends on how many algebraic families the closed-set
   test can wrongly name.
 - **Sensitivity** (`exp38`). ACI coverage tracks 1 - alpha for every gamma in
@@ -761,11 +776,11 @@ python -m experiments.exp39_learner_identification   # confusion matrix, identif
 - **Label noise in the calibration label** (`exp38` panel D). A clean slot's single
   detection is a false alarm with probability eps = 0.008 / 0.07 / 0.35 (strong /
   typical / contested). Plain observed-label ACI must then cover random false alarms
-  too, so on the contested sensor its set holds **9.7 tones on an LFSR** the predictor
+  too, so on the contested sensor its set holds **10.0 tones on an LFSR** the predictor
   pins down (true coverage 1.00). The opt-in sensor-aware debiased update
   (`ConformalChannelPredictor(label_noise="auto")`, `docs/theory.md` Remark 1) cuts that
-  to **3.2 tones** at the same true coverage (lagged-Fib 11.9 -> 10.1 at 0.95; typical
-  LFSR 1.39 -> 1.22; Markov and CSPRNG unchanged). It trusts `P_d`/`P_fa`, so the
+  to **3.9 tones** at the same true coverage (lagged-Fib 10.7 -> 6.0 at 0.97; typical
+  LFSR 1.43 -> 1.25; Markov and CSPRNG unchanged). It trusts `P_d`/`P_fa`, so the
   distribution-free plain update stays the default.
 
 ```bash
@@ -790,8 +805,8 @@ Figure and method details: `docs/methodology_and_results.md` §5.21.
   calibrated rule lands near target (ACI 0.91, DtACI 0.92, SAOCP-style 0.89; split CP
   0.95) with ~10 channels per set, and the uncalibrated plug-in set over-covers (0.96)
   with ~13. Across a hard LFSR → CSPRNG → LFSR switch, **split conformal collapses**
-  (worst 50-slot coverage 0.04: it froze an LFSR-sized threshold), plain ACI dips to
-  0.66, and the strongly adaptive rules hold **0.80 (DtACI) / 0.83 (SAOCP-style)** at
+  (worst 50-slot coverage 0.06: it froze an LFSR-sized threshold), plain ACI dips to
+  0.68, and the strongly adaptive rules hold **0.80 (DtACI) / 0.83 (SAOCP-style)** at
   the same mean set size. Selectable in the jammer via
   `OTSJammer(plan="conformal", set_calibrator="dtaci"|"saocp")`.
 - **Online CDT vs batch CRC on `λ` (target `α = 0.5`).** Batch conformal risk control
@@ -807,7 +822,7 @@ Figure and method details: `docs/methodology_and_results.md` §5.21.
   0.08, and it doubles its spend (2.1 tones vs 1.0 unblanked); calibrating only on
   silent look-through slots (1 in 5) is unbiased (believed 0.10) and spends 1.2.
   Telling the predictor which channels were blanked (`Observation.blanked`) matters
-  too: a blanking-unaware predictor spends 2.7. On a Markov hopper the budget binds
+  too: a blanking-unaware predictor spends 2.8. On a Markov hopper the budget binds
   either way, but the naive belief is still badly biased (0.87 vs a true 0.57).
 
 ```bash
@@ -894,6 +909,417 @@ pip install torch
 python -m experiments.exp43_propose_verify_mix          # ~10 min CPU; --quick for a smoke run
 ```
 
+## Real data (`exp44`-`exp54`)
+
+Five sessions tested OTS on recorded hopping links, each on its own branch; they are
+merged here and renumbered so that every experiment has its own number. The consolidated
+write-up is `docs/reports/OTS_real_data_results.docx`, with every number in
+`docs/reports/OTS_real_data_results.xlsx`.
+
+| Exp | Dataset | What is tested | Module | Data in the repo | Was |
+| --- | --- | --- | --- | --- | --- |
+| `exp44` | RFUAV (Hugging Face `kitofrank/RFUAV`), 16 drone controllers | IQ front end, next-hop vs baselines, identification, switch tracking, conformal, six literature predictors | `exp44_rfuav` | `data/rfuav_hops/` | `exp44`, `inspiring-feynman-bsrjoy` |
+| `exp45` | RFUAV, DJI Mavic 3 Pro | next hop and 25 ms occupancy on 1,973 hops | `exp45_real_mavic3pro` | `data/rfuav_mavic3pro_hops.csv` | `exp44`, `busy-gates-o4uzw2` |
+| `exp46` | DroneRFa, DJI Phantom 3 | the same, inferred hop rule | `exp46_real_phantom3` | `data/dronerfa_phantom3_hops.csv` | `exp45`, `busy-gates-o4uzw2` |
+| `exp47` | Tampere (Zenodo 4264467), ten drones, 12 hopping links | next hop, conformal, bank, loss sweep | `exp47_tampere_recordings` | `data/tampere/hops/` | `exp44`, `elegant-volta-hzu7b2` |
+| `exp48` | simulated hoppers of the recorded kinds | lock and claims with the sweep / cycle experts | `exp48_recorded_like_hoppers` | none | `exp45`, `elegant-volta-hzu7b2` |
+| `exp49` | Tampere | the six literature predictors | `exp49_tampere_literature` | `data/tampere/hops/` | `exp46`, `elegant-volta-hzu7b2` |
+| `exp50` | InSecTT BLE channel sniff (Zenodo), 18 connections | rebuilt CSA#1 / CSA#2 hop sequences | `exp50_ble_insectt` | archive needed (`--data`) | `exp28`, `vibrant-dirac-22pndv-qnhnkp` |
+| `exp51` | LOG-a-TEC 6TiSCH traces (Zenodo 7468518) | real TSCH hopping, network and per node, literature panel | `exp51_tsch_logatec` | archive needed (`--data`) | `exp29`, `vibrant-dirac-22pndv-qnhnkp` |
+| `exp52` | LOG-a-TEC | Fixed-Share share rate between switch recovery and silence | `exp52_share_rate` | archive needed (`--data`) | `exp30`, `vibrant-dirac-22pndv-qnhnkp` |
+| `exp53` | LoED, LoRaWAN at the Edge (Zenodo 4121430), 40 devices | real uplink channel choice with real misses; LoRaMac-node rule recovery; literature panel | `exp53_lorawan_loed` | archive needed (`--data`) | new, `clever-volta-3wv11t` |
+| `exp54` | Rusins wearable Bluetooth (Data 2024), 113 piconets | classic-Bluetooth hops, every hop observed; hop-kernel check; literature panel | `exp54_bluetooth_rusins` | decoded bursts needed (`--data`); addresses in `data/rusins_devices.json` | new, `clever-volta-3wv11t` |
+
+The Word reports those sessions wrote (`docs/OTS_full_results.docx`,
+`docs/OTS_drone_results.docx`, `docs/Tampere_drone_dataset.docx`,
+`docs/reports/FHBP_results_report.docx`) use the old numbers in the last column.
+Their numbers, and those in the per-experiment sections below, were measured on each branch's
+own code. The consolidated report re-ran every experiment on the merged code, which has the
+Tampere branch's sweep and cycle experts and the DroneRFa branch's expert configuration. On
+RFUAV the merged code raised OTS's mean from-cold top-1 from 0.90 to 0.92 as captured and from
+0.77 to 0.81 very noisy (which change accounts for this was not separated).
+
+Rebuild the consolidated report and workbook from `results/*.json` (Node with the `docx`
+package for the `.docx`):
+
+```bash
+python -m scripts.real_data_report
+```
+
+## Real LoRaWAN and classic Bluetooth: LoED (`exp53`) and Rusins (`exp54`)
+
+Both use hops a receiver actually logged, and both check the hop rule against the standard.
+
+| Data | Streams | OTS | Best training-free | Best trained network | Known rule | Chance |
+| --- | --- | --- | --- | --- | --- | --- |
+| LoED LoRaWAN, all devices (exp53) | 40 | 0.40 | 0.38 (PPM-C) | 0.42 (CNN-LSTM, literature panel) | 1.00 on the 15 LoRaMac-node devices | 0.17 |
+| LoED LoRaWAN, 8 channels | 32 | 0.41 | 0.39 (PPM-C) | 0.45 (CNN-LSTM) | 1.00 | 0.125 |
+| LoED LoRaWAN, 3 channels | 8 | 0.36 | 0.36 (PPM-C) | 0.34 (TCN-GRU) | 1.00 (one device) | 0.33 |
+| Rusins classic Bluetooth (exp54) | 100 | 0.24 | 0.13 (PPM-C) | 0.09 (TCN, literature panel) | 0.93 | 0.016 |
+
+Top-1 over the second half of each window (400 frame counters for LoED, 800 slots for Rusins).
+The trained networks are from each experiment's literature panel (12 LoED devices, 9 Bluetooth
+segments; trained on the first half, scored on the second), so they are not on exactly the same
+hops. "Known rule" re-implements the standard: LoRaMac-node's `rand1() % n` with its 32-bit state
+found by exhaustive search from 40 heard uplinks; the BR/EDR hop kernel with the master's address
+and its 27-bit clock found by search. The bank wrongly names a family in 5.5% of LoED windows and in
+291 of 292 Bluetooth windows (see `docs/CHANGELOG.md`).
+
+```bash
+pip install .[realdata]                                     # pandas, numba
+python -m experiments.exp53_lorawan_loed --data LoED_LoRaWAN_at_edge_dataset.zip --literature
+python -m experiments.exp54_bluetooth_rusins --data _decoded_data --literature
+```
+
+## Improving the results, honestly (`exp55`, and the abstention fix)
+
+The low prediction scores on exp53/exp54 are a property of the emitters, not of OTS: these are
+keyed pseudo-random hoppers, and without the key most hops are unpredictable. Three follow-ups
+(see `docs/CHANGELOG.md` for the numbers):
+
+1. **The bank no longer over-declares.** The identification bank used to name a generator family
+   on 291/292 Bluetooth windows and 156/200 LoRaWAN windows -- for hoppers it has no expert for.
+   The flexible `chaos` and `markov` experts were fitting incidental low-order structure (a PRNG's
+   short-period low bits, Bluetooth AFH's same-channel repeats) and being crowned by the posterior.
+   They are now treated as part of the none-of-the-above floor, not as declarable answers
+   (`floor_families`), so the bank declares a family only when an exact-recovery expert genuinely
+   matches: exp54 now abstains on 290/292 windows, exp53 on 189/200. Prediction is unchanged, and
+   every simulated-identification result is unchanged (the gate defaults off).
+
+2. **Protocol experts, proven not to be leakage (`exp55`).** A protocol expert gets a published
+   standard's hop *algorithm* and recovers its hidden state by search -- never the answer. The
+   leave-one-protocol-out test runs the predictor with and without it: with the expert, LoRaWAN
+   reaches 1.00 and Bluetooth up to 1.00 where the rule is recovered; without it, prediction falls
+   back to the rule-blind number (0.44 / 0.26) and the protocol-free bank abstains (15/15, 20/20).
+   The protocol score is therefore an oracle, reported separately, never OTS's own number.
+
+   ```bash
+   python -m experiments.exp55_leave_one_protocol_out --rusins-dir <decoded folder>
+   ```
+
+3. **The universal predictor is already near its ceiling.** Sharpening the context expert does not
+   help (second-half top-1 stays ~0.40 on the LoRaMac-node devices across orders 4-8); the gap to
+   the n-gram ceiling (0.55) is training data, not the model -- a 400-uplink cold-start window
+   cannot fill an order-2 context. Longer windows recover part of it (0.46 -> 0.50), a data effect.
+
+## Real radios: OTS on the RFUAV recordings (`exp44`)
+
+Every other experiment draws its hop sequence from `fhew.generators`. `exp44` runs OTS on
+over-the-air recordings instead: the raw IQ of RFUAV ([Shi et al., arXiv:2503.09033](https://arxiv.org/abs/2503.09033);
+[data](https://huggingface.co/datasets/kitofrank/RFUAV), Apache-2.0), 100 MS/s from a
+USRP X310 at close range.
+
+**From IQ to observations** (`fhew/iq.py`). Averaged STFT, then bursts above a per-bin
+noise floor, then the hopping emitter's bursts (many look-alikes moving in frequency on a
+regular clock, which leaves out video links and Wi-Fi and keeps both antennas of a
+two-antenna radio), then the channel raster, then the hop clock (a short timing frame of
+1-3 hops, so a missed hop leaves an empty slot), then a per-slot, per-channel energy
+detector on the raw samples at `P_fa = 0.01`. On the recording as captured this gives the
+**reference** hop sequence; white noise added to the samples before the detector gives the
+**observations** at lower SNR. OTS sees only observations, with sensor rates it estimates
+from the detection counts (`fhew.iq.calibrate_sensor`; the reference plays no part). The
+front end is checked on synthetic IQ with a known sequence (`tests/test_iq.py`).
+
+**Data.** The Hugging Face repository has raw packs for 18 of the 37 models in the paper's
+Table 4 (69 GB). The first 800 MB of each is used (1-4 s, 134-1,642 hops per radio). The
+hop records derived from them are committed in `data/rfuav_hops/` (70 kB, provenance in
+`source.json`), so `exp44` reruns without the IQ. Two radios are excluded: no hopper on a
+regular clock was found in the DAUTEL EVO NANO capture, and the Herelink HX4's control
+bursts stay on one frequency.
+
+**What the radios do**, read from the reference alone (`structure()` in `exp44`):
+
+| Radios | Channels | Hop rule |
+| --- | --- | --- |
+| FrSky X14, X20R, X9D+ 2019 | 47, 1.5 MHz apart | `x -> x + c (mod 47)`, an arithmetic progression (c = 31, 4, 45) |
+| Futaba T14SG, T16IZ, T18SZ | 22 of 23, 3.07 MHz apart | `x -> 5x + c (mod 23)`; the one unused channel is the map's fixed point |
+| Futaba T10J | 31, 2 MHz apart | `x -> 3x + 28 (mod 31)` on 30 channels, with the fixed point (17) inserted between 7 and 18 once per cycle |
+| FlySky FS-i6X, NV14 / EL18 | 16 / 32 | a fixed permutation table, period 16 / 32 (the EL18 alternates two antennas) |
+| DJI Avata 2, FPV, Mavic 3 Pro, Mini 3, Mini 4 Pro | 4-10 | a short table (period 8-12; Avata 2: 40) that changes every few dozen to few hundred hops |
+| Devention Devo | 3 | each channel four times, period 12 |
+
+**Results** (`docs/figures/exp44_rfuav.png`). Next-hop top-1 over up to six disjoint
+120-slot engagements per radio, under three sensor conditions: as captured, and with
+noise added until the weakest fifth of a radio's hops sit at the detector's textbook
+`P_d` = 0.9 and 0.3 (measured `P_d` over all hops 0.82-1.00 and 0.46-0.82). Baselines:
+repeat-the-best-lag (up to 64), PPM-C, Markov-1, stay on the last channel, most-used
+channel.
+
+- **Algebraic hoppers (FrSky, Futaba; 7 radios).** OTS **0.95** mean (0.83-0.98) as
+  captured and **0.89** (0.77-0.96) very noisy; the best baseline per radio 0.65 and
+  0.43. Rule search locks onto the affine rule within a few hops, while a table-based
+  predictor needs one full period (22-47 hops) first and then loses it to missed hops.
+- **Table hoppers (FlySky, DJI, Devo; 9 radios).** OTS ties repeat-the-best-lag as
+  captured (0.85 vs 0.87 mean, -0.04 to +0.01 per radio) and trails it under heavy noise
+  (0.67 vs 0.71; worst on the DJI Mavic 3 Pro, 0.46 vs 0.59). On these radios OTS adds
+  nothing over repeating what came one period ago.
+- **Identification.** 21 algebraic claims over all engagements and sensors; 18 hold (the
+  bank's forecast after declaring is right on 90%+ of later hops): every `lcg_full` on
+  FrSky and Futaba, which is literally true, since an affine map mod `M` is a full-state
+  LCG. Three fail: `lcg_full` twice on the T10J (0.56 and 0.47 right after declaring;
+  the inserted fixed point is not an LCG step) and `lfsr` once on the FS-i6X very noisy
+  (0.49). Every other declaration is `markov` (graceful) or, once, `chaos`.
+- **Switch tracking** (`SwitchTracker`, as captured, first 400 slots). All 13 table changes
+  of the five DJI radios are found, each dated within one slot of the reference and raised
+  at most 4 hops after it, with no false alarm on any DJI radio. Elsewhere it raises 7
+  false alarms: 6 on the T10J, one per cycle at the inserted fixed point, and 1 on the
+  FlySky EL18.
+- **Conformal sets** (`alpha = 0.1`). Coverage 0.86-1.00, under target only on two DJI
+  radios very noisy (0.86, 0.89); one channel on the algebraic hoppers as captured, up
+  to 15 of 47 very noisy.
+- Sensor rates estimated from the detection counts against the detector's design point
+  change top-1 by at most 0.035.
+
+**Against the literature's predictors** (`docs/figures/exp44_rfuav_literature.png`,
+`experiments/rfuav_baselines.py`). No published hop predictor has been run on RFUAV. Six
+are re-implemented from their abstracts (the full texts are paywalled), all on the numpy
+autograd, all scored on next-hop top-1 over the channel raster:
+
+| Method | After | Input here | Trained |
+| --- | --- | --- | --- |
+| TCN | Li et al., ISAES 2026 | detection map per slot | on the radio |
+| TCN-GRU | Zhong et al., IEICE Trans. Fund. 2024 | detection map per slot | on the radio; 4 configurations searched on held-out data in place of the paper's Bayesian optimisation |
+| CNN-LSTM | Basak et al., IEEE TCCN 2023 | detection map per slot | pretrained on simulated hoppers (14 library families), then fine-tuned on the radio (the paper's transfer learning) |
+| CNN + attention | Li et al., CNIOT 2026 | 32-slot detection map + last 16 hop indices | on the radio |
+| Transformer | Cao et al., 2025 | phase-space delay vectors of the hop values (m = 4, tau = 1) | on the radio |
+| BLE recovery | Karoliny et al., ICC 2023 | clean hops | no training: recovers `h`, `N` of `u -> (u + h) mod N` by listening |
+
+The papers' protocol is train-then-predict on the same emitter, so each recording is
+split in time. The networks train on the first half (inputs: the detection maps of all
+three sensor conditions; labels: the reference channels; three seeds, early stopping on
+the last 15% of the half) and predict the second half. OTS, BLE recovery and repeat run
+online over the whole stream without labels. All are scored on the same second-half
+hops. Mean top-1:
+
+| Radios | Condition | OTS | TCN | TCN-GRU | CNN-LSTM | CNN + attn | Transformer | BLE | repeat |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| FrSky + Futaba (7) | as captured | 0.98 | 0.99 | **1.00** | 0.96 | 0.89 | 0.85 | 0.45 | 0.94 |
+| | very noisy | **0.90** | 0.88 | 0.88 | 0.73 | 0.55 | 0.24 | 0.36 | 0.63 |
+| FlySky, DJI, Devo (9) | as captured | **0.95** | 0.57 | 0.62 | 0.58 | 0.59 | 0.61 | 0.21 | **0.95** |
+| | very noisy | **0.85** | 0.57 | 0.60 | 0.54 | 0.52 | 0.53 | 0.18 | 0.81 |
+
+- **TCN-GRU is the strongest trained model.** On the algebraic hoppers it reaches 1.00 as
+  captured and ties the TCN under heavy noise (0.88 against OTS's 0.90). Both beat OTS on
+  the Futaba T10J (0.98 and 0.97 against 0.89), whose 31-hop cycle they learn whole,
+  inserted fixed point included. They need half the recording labelled; OTS needs
+  neither.
+- **Every trained network collapses on the DJI radios** (0.01-0.74 as captured; best the
+  TCN-GRU's 0.40 on the Mavic 3 Pro): the hop table changes after the training half (the
+  Mini 3 uses a channel in its second half that never occurs in its first), and a
+  network trained on the old table keeps predicting it. CNN-LSTM's pretraining on
+  simulated hoppers does not rescue it. OTS and repeat follow the change online.
+- **The phase-space Transformer breaks under noise** (0.85 on the algebraic hoppers as
+  captured, 0.24 very noisy; FrSky 0.05-0.17). Its input is built from clean hop values,
+  and missed and false detections corrupt the delay vectors. Training three times longer
+  did not change this (FrSky X9D held-out accuracy 0.37-0.41).
+- **BLE recovery** fits only FrSky (1.00 as captured, 0.69-0.87 very noisy), whose hop rule
+  is exactly channel selection #1 with `h = 4, 31, 45` mod 47. On the Devo it learns
+  `h = 0` (0.75, the share of repeated hops); elsewhere it stays at or near chance.
+- On the fixed tables (FlySky, Devo) every trained or repeating method is at 0.94-1.00
+  as captured.
+- In this protocol OTS has seen the first half before it is scored, which is why its
+  numbers are higher than in the 120-slot engagements above.
+
+**Limits.** The reference is the front end's reading of a high-SNR capture, not a
+transmitter log, and the detector is given the reference's slot timing (as the simulator
+assumes it). The lower SNRs are white noise added to real recordings: the interference
+and multipath are real, the noise is not. Each radio contributes 1-4 s of its first
+pack, so the FrSky, Futaba and DJI FPV numbers rest on one or two engagements (119-238
+predictions each). The LFSR, weak-seed and chaos experts never met a real target: no
+radio here hops that way, as far as its channel sequence shows.
+
+```bash
+python -m experiments.exp44_rfuav               # ~30 min on 4 cores, from data/rfuav_hops/
+python -m experiments.exp44_rfuav --plot-only   # re-draw from results/exp44_rfuav.json
+# a new record from IQ: the first 800 MB of a pack, unpacked (RAR5, e.g. bsdtar -xf)
+curl -L -r 0-799999999 -o pack.rar "https://huggingface.co/datasets/kitofrank/RFUAV/resolve/main/FRSKY%20X20R.rar"
+python -m experiments.exp44_rfuav --extract "FRSKY X20R/" --model "FRSKY X20R"
+```
+
+## OTS on recorded drone control links (`exp47`)
+
+Everything above draws hop sequences from a simulator. `exp47` reads them from IQ
+recordings of ten real drones, the Tampere dataset
+([Zenodo 4264467](https://zenodo.org/records/4264467), CC BY 4.0). `fhew/recordings.py`
+finds the bursts, the channel grid (`M`) and the slot clock, and hands `Observation` objects
+to the predictor, the conformal sets and the bank.
+
+```bash
+python -m experiments.exp47_tampere_recordings    # needs only data/tampere/hops
+
+# to extract the sequences again, with the .bin files in data/tampere/:
+python -m scripts.extract_hops --inspect          # length, level, byte order
+python -m scripts.extract_hops --overwrite
+python -m scripts.extract_hops --selftest         # no data needed: render, extract, compare
+```
+
+The results of `exp47`, `exp48` and `exp49`, with graphs, are also in one Word file:
+[`docs/OTS_drone_results.docx`](docs/OTS_drone_results.docx).
+
+Everything in one place, the dataset, every result table and every graph, is in
+[`docs/OTS_full_results.docx`](docs/OTS_full_results.docx).
+The dataset itself (files, signals, format, limits) is described in
+[`docs/Tampere_drone_dataset.docx`](docs/Tampere_drone_dataset.docx).
+
+**What the drones do.** Eight of the ten hop, over twelve links, and every hop was recovered.
+
+| Link | M | Hop interval | Hop rule |
+|---|---|---|---|
+| Inspire 2, Matrice 210 (2.4 GHz) | 45 | 14 ms | `c + 2` |
+| Phantom 4 Pro Plus (2.4 GHz) | 45 | 14 ms | `c + 4` |
+| Matrice 100 (2.4 GHz) | 39 | 14 ms | `c + 14` |
+| Phantom 4 (2.4 GHz) | 34 | 14 ms | `c + 3` |
+| Inspire 2, Matrice 210 (5.8 GHz) | 42 | 14 ms | `c + 5` |
+| Phantom 4 Pro Plus (5.8 GHz) | 42 | 14 ms | `c + 11` |
+| Mavic Pro (2.4 GHz) | 32 | 6 and 4 ms in turn | sweep reflected at the band edges, 3 channels per hop, then 5 from hop 128 on |
+| Parrot Mambo control | 40 | 7.5 ms | Bluetooth LE: +11 over 37 data channels, unused ones remapped; repeats every 37 hops |
+| Yuneec Typhoon H, two interleaved links | 15 | about 20.3 ms | irregular table, repeats every 64 hops |
+
+The Mavic Mini, the Parrot Disco, the Mambo's video link and the Yuneec's 5.7 GHz link do not
+hop, and the front end refuses them.
+
+**How OTS does** (next-channel top-1; the figure has every link). The first run on these
+recordings exposed four weaknesses, which are now fixed (next section). "First run" is the
+code before the fixes, commit `702ae36`.
+
+| | OTS, first run | OTS now | same step again | PPM |
+|---|---|---|---|---|
+| 8 constant-step DJI links, as recorded | 1.00 | 1.00 | 1.00 | 0.12 to 0.56 |
+| ... light simulated loss (`P_d` 0.95) | 1.00 | 1.00 | 0.80 to 0.82 | 0.05 to 0.31 |
+| ... contested simulated loss (`P_d` 0.6) | 0.56 to 0.80 | **0.94 to 0.97** | 0.10 to 0.16 | 0.01 to 0.02 |
+| Mavic Pro, as recorded | 0.57 | **0.98** | 0.76 | 0.36 |
+| Mambo, as recorded | 0.61 | **0.91** | 0.10 | 0.65 |
+| Mambo, once a full cycle was heard | 0.61 | **0.99** | 0.10 | 0.86 |
+| Yuneec strong / weak, as recorded | 0.20 / 0.21 | 0.21 / 0.21 | 0.09 / 0.09 | 0.24 / 0.21 |
+
+![exp47](docs/figures/exp47_tampere_recordings.png)
+
+- **As recorded, the constant-step links prove little**, since a one-line predictor also scores
+  1.00. Under loss it does not, and OTS does.
+- **On the Mavic Pro three hops are missed**, all of them just after the step changes from 3 to 5.
+  The bank no longer names a family there.
+- **An irregular table can only be learned by hearing it.** The Yuneec's files hold 64 hops plus a
+  repeat of 12, so there is little to score, and OTS is no better than PPM. With the cycle
+  replayed five times, OTS reaches 0.99 in the second half under light loss and 0.76 under
+  contested loss (first run: 0.98 and 0.46).
+- **Controls.** With the hops in random order OTS falls to 0.17 at most, below its score on every
+  link. Conformal coverage is 0.93 to 1.00 as recorded and at least 0.91 under loss, for a
+  target of 0.90. Both lossy conditions use the recorded sequence behind a *simulated*
+  sensor, since the recordings were made in an anechoic chamber and have no misses of
+  their own.
+- **This is no longer a blind test of OTS.** The fixes were designed after looking at these links,
+  so the gains above are a check. `exp48` is the test.
+
+**Where the plan met reality**
+
+- The bank does not run unchanged: `lfsr` and `filtered_lfsr` need a power-of-two `M`, and only the
+  Mavic Pro has one. They are left out elsewhere.
+- "The strongest channel in each slot is the true hop" fails twice. DJI video downlinks (10 to
+  20 MHz wide, about 70 % duty) share the band and are excluded by width. Beside the Mambo a
+  Bluetooth advertiser is sometimes the stronger signal. `configs/tampere.yaml` names its
+  channels, which is outside knowledge that the signal alone does not give.
+- Slots are not always even. The Mavic Pro's hops are 6 and 4 ms apart, so the raster keeps only
+  the positions that are ever used.
+- DJI and Mambo hop starts are within 10 us rms of the grid, the limit of the method. The Yuneec's
+  stray by about 0.8 ms.
+- `M`, the slot clock and the noise floor come from the whole recording. They stand in for the
+  reconnaissance prior.
+
+## Finding a hop rule, keeping it, and not over-claiming (`exp48`)
+
+What the recordings showed was wrong, and what was done about it. All of it is on by default.
+
+| Weakness | Cause | Fix |
+|---|---|---|
+| The right rule was discarded | The rule search dropped any rule 18 nats behind the best, including one still waiting for its first turn | A rule goes only once its *own* misses have cost it 12 nats |
+| A known rule was lost under heavy loss | Two clean disagreements in a row overwrote a rule's history, and a third of clean slots can be ghosts | Each rule carries the log-odds that its history is right; ghosts and real jumps are weighed by their probabilities |
+| No model of a sweep that turns at the band edges | — | `SweepHypothesis`: exact filter over every (step, position), wrapped or reflected, with step changes |
+| Repeating tables needed clean slots | One ghost could spoil a table entry for good | `CycleHypothesis`: exact posterior over every table entry, for all periods up to 128 |
+| The bank declared `lcg_full` on a reflected sweep | Six hops of a straight run fit an LCG with multiplier 1 | The claim waits until a clean hop has confirmed a wrap-around |
+| A refuted claim stayed on record as if true | The posterior only ranks families *in* the bank | `bank.claim_stands` turns false when later hops break an exact claim more often than ghosts explain (anytime-valid, 1 % error). `declared` and `tau_stop` still record the first declaration |
+
+`exp48` tests this on simulated hoppers of the recorded kinds with every parameter drawn afresh:
+`M` from 20 to 59, step, phase, period, table, channel map. 30 episodes per cell, 240 slots,
+top-1 over the second half. "Before" is commit `702ae36` on the same episodes.
+
+| Contested sensor | OTS before | without the two filters | OTS now | same step | PPM |
+|---|---|---|---|---|---|
+| constant step | 0.76 | 0.98 | **1.00** | 0.15 | 0.14 |
+| reflected sweep | 0.41 | 0.46 | **1.00** | 0.09 | 0.07 |
+| ... step changes half way | 0.17 | 0.26 | **0.92** | 0.08 | 0.05 |
+| random table, period 20 to 64 | 0.46 | 0.46 | **0.80** | 0.02 | 0.10 |
+| Bluetooth LE | 0.49 | 0.70 | **0.93** | 0.08 | 0.18 |
+| random hops (control) | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 |
+
+![exp48](docs/figures/exp48_recorded_like_hoppers.png)
+
+- **False identifications fall from 66 to 17** in 720 episodes, and one still stands at the end.
+  Twelve of the 17 are `lcg_full` on Bluetooth LE hopping, which follows that rule except on
+  remapped channels.
+- **Everything else was re-measured.** No conclusion of the simulated experiments changes.
+  Over the 27 older generator families (8 paired seeds, light and contested sensor) top-1
+  falls by at most 0.004 on any family, and rises by more than 0.1 on twelve of them
+  under the contested sensor.
+- **Two results got slightly worse.** Conformal sets on an LFSR under the contested sensor grow from
+  9.7 to 10.0 channels (3.2 to 3.9 with label-noise debiasing), since two more experts share the
+  mixture. In `exp18` the tracker misses one of 30 switches under the contested sensor, where it
+  had missed none, and finds the others sooner (median 9 hops, not 12).
+
+```bash
+python -m experiments.exp48_recorded_like_hoppers    # ~20 min on 4 cores
+```
+
+## Published hop predictors on the recorded drones (`exp49`)
+
+Six methods from recent papers, re-implemented from their abstracts in `experiments/rfuav_baselines.py`, on the twelve links
+of `exp47`. All are scored on the second half of each recording. "First half" is the papers' protocol, training on the start of the same
+recording; "simulated" is training on random hoppers of the `exp48` kinds; "both" is one after the other.
+
+| Mean top-1, 12 links | recorded: first half | recorded: simulated | recorded: both | contested: first half | contested: simulated | contested: both |
+|---|---|---|---|---|---|---|
+| **OTS** (no training) | | 0.88 | | | 0.82 | |
+| BLE recovery (no training) | | 0.69 | | | 0.07 | |
+| same step again (no training) | | 0.75 | | | 0.12 | |
+| PPM (no training) | | 0.57 | | | 0.03 | |
+| TCN | 0.55 | 0.74 | 0.86 | 0.36 | 0.40 | 0.51 |
+| TCN-GRU | 0.56 | 0.73 | 0.79 | 0.37 | 0.30 | 0.38 |
+| CNN-LSTM | 0.29 | 0.73 | 0.81 | 0.11 | 0.27 | 0.41 |
+| CNN + attention | 0.22 | 0.75 | 0.81 | 0.09 | 0.34 | 0.37 |
+| Transformer (phase space) | 0.08 | 0.40 | 0.25 | 0.04 | 0.05 | 0.07 |
+
+Methods without training have one value per condition, shown in the middle column.
+
+![exp49](docs/figures/exp49_tampere_literature.png)
+
+- **As recorded, the best published method nearly ties OTS**: 0.86 for the TCN trained on both sources, 0.88
+  for OTS, which needs neither training nor labels.
+- **Under contested loss OTS leads by 0.82 to 0.51**, and on 9 of the 12 links it beats every method.
+- **OTS is beaten** on the Mambo under contested loss (TCN trained on its own first half 0.82, a
+  follower that knows the Bluetooth standard 0.74, OTS 0.68), and on the two Yuneec links, where nobody does
+  well (as recorded PPM 0.36, OTS 0.29; contested TCN-GRU 0.20, OTS 0.09; chance 0.07).
+- **The papers' own protocol cannot work on recordings this short.** On six links a quarter to three quarters of the test hops
+  go to channels absent from the training half.
+
+On 40 new simulated hoppers per cell (`M` = 32 and 45, second half, networks trained on simulated hoppers):
+
+| Contested sensor | OTS | TCN | TCN-GRU | CNN-LSTM | CNN + attention | Transformer | PPM |
+|---|---|---|---|---|---|---|---|
+| constant step | **0.998** | 0.49 | 0.50 | 0.37 | 0.54 | 0.15 | 0.14 |
+| reflected sweep | **0.996** | 0.46 | 0.44 | 0.40 | 0.43 | 0.13 | 0.12 |
+| ... step changes half way | **0.93** | 0.40 | 0.34 | 0.33 | 0.34 | 0.08 | 0.06 |
+| random table, period 20 to 64 | **0.80** | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.10 |
+| Bluetooth LE | **0.94** | 0.31 | 0.37 | 0.25 | 0.41 | 0.14 | 0.19 |
+
+**Limits.** The networks follow the papers' abstracts, not their code or settings, and see a window of 32
+slots, shorter than most of the repeating tables. Each was trained once per channel count; a second run of the TCN moved
+its means by at most 0.02. Two runs of the attention CNN failed on simulated data and were restarted (`SIM_RESTART`). The
+Transformer is undertrained: three times the steps took it from 0.34 to 0.48 on simulated constant steps. OTS is told the
+true sensor rates of the simulated loss; the networks were trained at those rates. OTS's fixes came after looking at these links.
+
+```bash
+python -m experiments.exp49_tampere_literature --cache results/models/exp49   # ~55 min on 4 cores; the cache lets it resume
+```
+
 ## Package layout
 
 Each concern is a single flat module in `fhew/` (the former subpackages were
@@ -951,6 +1377,11 @@ fhew/
                      classical MHT deinterleaver, Ward and DBSCAN clustering — §3.2
   theory.py          computable bounds of the seven theoretical results (docs/theory.md)
   grounding.py       RFUAV-calibrated parameter ranges (data/rfuav_table4.csv)
+  iq.py              raw IQ -> observations: spectrogram, bursts, hop track, channel
+                     raster, hop clock, energy detector, sensor-rate estimate — exp44
+  realdata.py        real hop slots: Mavic 3 Pro (data/rfuav_mavic3pro_hops.csv), added-noise
+                     detections, overlap score — exp45; Phantom 3
+                     (data/dronerfa_phantom3_hops.csv, CC BY-NC-SA 4.0) — exp46
   stats.py           paired bootstrap / Wilcoxon tests, Holm correction, Wilson CIs
   learners.py        learner-rule hypotheses (EXP3/Exp3-IX/Q-learning/Hedge/follower-avoid)
                      replayed from the jam log, in the same bank — thesis headline
@@ -960,20 +1391,28 @@ fhew/
   pvm/               Propose→Verify→Mix: program DSL, the exact-likelihood checker,
                      the Fixed-Share ProgramHypothesis, and the torch Transformer
                      proposer (supervised + REINFORCE) — exp43
+  recordings.py      IQ recording -> bursts, channel grid, slot clock -> Observation stream,
+                     hop-cycle analysis, synthetic IQ for the tests — exp47
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
-configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp43 + shared style/harness
+configs/             conference.yaml, quick.yaml, tampere.yaml (recording formats)
+experiments/         exp1..exp54 + shared style/harness; rfuav_baselines.py (the
+                     re-implemented literature predictors used by exp44, exp49, exp51)
 scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42, exp43, the torch
-                     baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
+                     baseline exp23, the runtime benchmark exp25 and the real-data tests
+                     exp44-exp49 are opt-in via --only; exp50-exp54 run standalone with --data)
+scripts/extract_hops.py     IQ recordings -> small .hops.json files (Tampere, exp47)
+scripts/extract_rfuav_hops.py, extract_dronerfa_hops.py  hop slots for exp45 / exp46
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
+scripts/extract_rfuav_hops.py  raw RFUAV IQ -> data/rfuav_mavic3pro_hops.csv
+scripts/extract_dronerfa_hops.py  raw DroneRFa .mat -> data/dronerfa_phantom3_hops.csv (needs h5py)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,
                      control.py (the Control room session + CLI),
                      paper.py (the paper's saved results for the Proof / How pages)
 tests/test_fhew.py                81 tests incl. the information-parity audit
 tests/test_mixture_allocation.py  39 tests for the mixture / regime / allocator (incl. the CDT knob)
 tests/test_tracker.py             27 tests for the switch tracker, recurrence learner, control room
-tests/test_sequences.py           23 tests for the structured-sequence experts
+tests/test_sequences.py           24 tests for the structured-sequence experts
 tests/test_conformal.py           13 tests for the conformal sets (+ label-noise debiasing) + identification converse
 tests/test_evasion.py             13 tests for the reactive evasion transmitter
 tests/test_deception.py            9 tests for decoy injection + the counter-ID boundary
@@ -981,6 +1420,7 @@ tests/test_private_learners.py    16 tests for the DP hoppers, accounting, exact
 tests/test_pvm.py                 12 tests for Propose→Verify→Mix (1 torch test skips if absent)
 tests/test_extended_generators.py 35 tests for the 16 extended FH families (coding-theory, hard keyed, new schemes)
 tests/test_extended_experts.py   13 tests for the pary_bm / without_replacement / subband experts
+tests/test_realdata.py            11 tests for the real hop tables, the noise model and exp45/45 scoring
 tests/test_duel.py                 9 tests for the closed-loop engagement (fair-game checks)
 tests/test_rl.py                  22 tests for the RL env, agents, learned hopper/jammer, PSRO (LP meta, no tape replay, random-barrage floor)
 tests/test_dashboard_paper.py      5 tests for the dashboard's paper block and --reuse refresh
@@ -992,11 +1432,16 @@ tests/test_dqn.py                  6 tests for the DQN / reactive-refit hoppers 
 tests/test_sorter.py              11 tests for scenes, Kalman tracks, the GAT sorter, the MHT and DBSCAN
 tests/test_theory.py              20 numerical checks of the theoretical results (incl. Proposition 7, Remark 1)
 tests/test_grounding.py            4 tests for the RFUAV grounding
+tests/test_iq.py                  15 tests for the IQ front end on synthetic recordings
+tests/test_exp44_rfuav.py          6 tests for the RFUAV hop records and exp44's pieces
+tests/test_rfuav_baselines.py     17 tests for the six literature baselines (TCN, TCN-GRU, CNN-LSTM, CNN + attention, Transformer, BLE recovery)
 tests/test_stats.py                4 tests for the statistics helpers and the evidence gate
 tests/test_learners.py            11 tests for learner replay, rule identification, identifiability
 tests/test_inverse_game.py         7 tests for utility recovery (MLE, monotone IVI, Rademacher)
 tests/test_online_conformal.py    15 tests for DtACI / SAOCP / split CP / batch CRC and look-through
 tests/test_paper_additions.py      4 tests for the conference-paper baselines and response set
+tests/test_lock_and_claims.py     23 tests for the exact filters, the rule search's re-sync, and tested / refuted claims
+tests/test_recordings.py          26 tests for the IQ front end (known sequences back exactly) and exp47
 ```
 
 ## Scope: what the architecture spec names that is *not* implemented
@@ -1070,5 +1515,5 @@ and simulation-only, and clear publication with your supervisor and institution.
 ## Tests
 
 ```bash
-python -m pytest        # 442 tests (1 skips without torch)
+python -m pytest        # 491 tests (1 skips without torch)
 ```

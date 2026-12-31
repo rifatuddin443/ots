@@ -691,17 +691,20 @@ algorithms the *identification* bank has no family for (`lagged_fib`,
 | lfsr | **1.00** | 0.62 | 1.00 | 0.07 | 1.00 / 0.24 / 1.00 |
 | weak-seed | **1.00** | 0.07 | 1.00 | 0.06 | |
 | lcg | **1.00** | 0.07 | 1.00 | 0.07 | |
-| logistic | 0.56 | 0.52 | 0.56 | 0.05 | |
-| markov | 0.35 | 0.35 | 0.35 | 0.10 | 0.21 / 0.19 / 0.19 |
-| **`lagged_fib`** (new) | **1.00** | 0.84 | 0.35 | 0.20 | **0.90** / 0.34 / 0.37 |
+| logistic | 0.57 | 0.52 | 0.56 | 0.05 | |
+| markov | 0.34 | 0.35 | 0.35 | 0.10 | 0.22 / 0.19 / 0.19 |
+| **`lagged_fib`** (new) | **1.00** | 0.84 | 0.35 | 0.20 | **1.00** / 0.34 / 0.37 |
 | **`quadratic_cg`** (new) | **1.00** | 0.94 | 1.00 | 0.02 | **1.00** / 0.54 / 0.53 |
-| **`sine_map`** (new) | 0.44 | 0.47 | 0.44 | 0.05 | 0.36 / 0.27 / 0.36 |
-| **`quadratic_cg_trunc`** (new, hidden state) | 0.08 | 0.06 | 0.07 | 0.07 | 0.07 / 0.05 / 0.06 |
-| csprng | 0.07 | 0.07 | 0.07 | 0.07 | 0.05 / 0.05 / 0.04 |
+| **`sine_map`** (new) | 0.43 | 0.47 | 0.44 | 0.05 | 0.36 / 0.27 / 0.36 |
+| **`quadratic_cg_trunc`** (new, hidden state) | 0.06 | 0.06 | 0.06 | 0.07 | 0.08 / 0.05 / 0.07 |
+| csprng | 0.06 | 0.07 | 0.07 | 0.07 | 0.06 / 0.05 / 0.04 |
+
+(2026-12-29 rerun with the rule-search fixes and the two exact filters of Section 5.25. The
+one change beyond 0.02 is `lagged_fib` under the typical sensor, 0.90 before.)
 
 **What the result is — and is not.** On `lagged_fib` the proposed predictor reaches
 **1.00** top-1 where the identification-only bank manages **0.35**, and it holds
-0.90 vs 0.37 under the typical sensor. The attribution arm says where that comes
+1.00 vs 0.37 under the typical sensor. The attribution arm says where that comes
 from: the universal experts alone reach 0.84 under the near-perfect sensor but only
 0.34 under the typical one, so under realistic loss the gain is the prediction
 bank's **rule-search** expert, whose affine-recurrence family (order ≤ 3) contains
@@ -816,25 +819,26 @@ experiments measure.
 
 ![exp19_sequence_coverage.png](figures/exp19_sequence_coverage.png)
 
-*8 seeds, `T = 120`, `M = 16`, steady-state top-1 over the final 40 slots; "lock"
+*30 seeds, `T = 120`, `M = 16`, steady-state top-1 over the final 40 slots; "lock"
 = median observed slots after which the next five predictions are all right.
 "Before" is `prediction_expert_specs(structured=False)`, "after" adds
-`rule_search`, `seed_beam_weak`, `seed_beam_lcg` and `bm_wide`.*
+`rule_search`, `seed_beam_weak`, `seed_beam_lcg`, `bm_wide`, `sweep` and `cycle`
+(2026-12-29 rerun; the last two are described in Section 5.25).*
 
 | type | top-1 before → after (`P_d .95, P_fa 0`) | lock after | top-1 before → after (`P_d .85, P_fa .02`) | lock after |
 | --- | --- | --- | --- | --- |
-| arithmetic | 0.98 → **1.00** | 4 | 0.86 → **0.99** | 6 |
-| polynomial (deg 2) | 0.93 → **1.00** | 5 | 0.62 → **1.00** | 9 |
-| linear recurrence (order 3) | 0.72 → **1.00** | 7.5 | 0.42 → **0.98** | 14 |
-| nonlinear recurrence (bilinear) | 0.86 → **1.00** | 6.5 | 0.66 → **0.99** | 11 |
-| lookup table (period 8–32) | 0.86 → **1.00** | 22.5 | 0.40 → **0.95** | 36.5 |
-| hybrid: table + drift | 0.37 → **1.00** | 28.5 | 0.10 → **0.92** | 38 |
-| hybrid: rule switch every 40 | 0.50 → **0.84** | 7 | 0.27 → **0.71** | 12.5 |
-| noisy rule (10 % random jumps) | 0.84 → **0.87** | 14.5 | 0.62 → **0.72** | 13.5 |
+| arithmetic | 0.98 → **1.00** | 3 | 0.84 → **1.00** | 4 |
+| polynomial (deg 2) | 0.93 → **1.00** | 5 | 0.53 → **1.00** | 8.5 |
+| linear recurrence (order 3) | 0.78 → **1.00** | 8 | 0.38 → **0.98** | 15 |
+| nonlinear recurrence (bilinear) | 0.90 → **1.00** | 6.5 | 0.55 → **0.99** | 12.5 |
+| lookup table (period 8–32) | 0.82 → **1.00** | 21 | 0.41 → **0.99** | 28.5 |
+| hybrid: table + drift | 0.35 → **1.00** | 24.5 | 0.15 → **0.92** | 38.5 |
+| hybrid: rule switch every 40 | 0.52 → **0.86** | 6 | 0.24 → **0.81** | 10 |
+| noisy rule (10 % random jumps) | 0.86 → **0.88** | 5 | 0.64 → **0.79** | 7 |
 | weak seed, keyspace 2^18 | 0.07 → **1.00** | 5 | 0.07 → **1.00** | 7 |
-| LCG, any seed | 0.20 → **1.00** | 4 | 0.18 → **1.00** | 6 |
-| LFSR, length 16 | 0.06 → **1.00** | 15.5 | 0.04 → 0.12 | 61 |
-| keyed CSPRNG (control) | 0.06 → 0.07 | never | 0.06 → 0.07 | never |
+| LCG, any seed | 0.10 → **1.00** | 4 | 0.09 → **1.00** | 6 |
+| LFSR, length 16 | 0.05 → **1.00** | 11.5 | 0.07 → 0.18 | 73.5 |
+| keyed CSPRNG (control) | 0.07 → 0.06 | never | 0.07 → 0.08 | never |
 
 **Every structured type is now predicted at or near its ceiling.** The rule search
 is a Bayesian program search over ~140k vectorised rules with an Occam
@@ -847,17 +851,17 @@ logic: after a rule switch the old survivors are carried at half mass next to a
 re-opened library seeded only with post-switch channels (old channels would
 refute the new table rule before its period came round), and it re-locks in a
 handful of hops. The noisy rule is bounded by its own entropy (≈ 0.9 at
-`P_d = 0.95`); under false alarms a lone mismatch could be a ghost, so a rule
-re-syncs only after two disagreeing clean hops in a row.
+`P_d = 0.95`); under false alarms a mismatch could be a ghost, so a rule re-syncs
+only once a wrong history has become the likelier explanation (Section 5.25).
 
 **Secrets outside the recce range.** The seed beam keeps 2^18 weak-seed
 candidates (or all 2^16 LCG seeds) as arrays and prunes those > 25 nats behind,
 so a clean hop removes ~15/16 of them: lock in 5–7 hops where the narrow
 enumeration expert never locks. **Limits, reported:** the 16-bit LFSR needs
 ~11 *consecutive* clean hops for Berlekamp-Massey, which a lossy sensor rarely
-delivers (0.12 at `P_d = 0.85`); a keyed CSPRNG stays at chance, as it must. The
+delivers (0.18 at `P_d = 0.85`); a keyed CSPRNG stays at chance, as it must. The
 "before" lock numbers for `lcg_any_seed` and harsh `linear_rec` are lucky
-five-hit runs, not real locks (their top-1 is 0.2–0.4).
+five-hit runs, not real locks (their top-1 is 0.1–0.4).
 
 ### 5.19 Conformal next-channel prediction sets — `exp20_conformal_sets.png`
 
@@ -910,7 +914,7 @@ contested sensor (`P_d = 0.6`, `P_fa = 0.05`) `ε ≈ 0.35 > α`, so plain obser
 ACI must cover random false alarms as well and an LFSR's set holds ≈ 10 tones although
 the predictor pins the hop (true coverage 1.00). The opt-in sensor-aware update
 `label_noise="auto"` calibrates on the unbiased estimate of the *true* miss bit
-(`docs/theory.md` Remark 1) and holds 3.2 tones at the same coverage (exp38 panel D).
+(`docs/theory.md` Remark 1) and holds 3.9 tones at the same coverage (exp38 panel D).
 It trusts `P_d`/`P_fa`, so the distribution-free plain update stays the default.
 
 **Coverage becomes a jamming guarantee (Panel C, the action coupling).** The set
@@ -992,7 +996,7 @@ strictly before it.
 stationary Markov hopper every calibrated rule lands near target (ACI 0.91, DtACI
 0.92, SAOCP-style 0.89, split CP 0.95) and the plug-in set over-covers (0.96).
 Across a hard LFSR → CSPRNG → LFSR switch the **worst 50-slot coverage** separates
-them: split CP 0.04 (it froze an LFSR-sized threshold), ACI 0.66, DtACI 0.80,
+them: split CP 0.06 (it froze an LFSR-sized threshold), ACI 0.68, DtACI 0.80,
 SAOCP-style 0.83, at comparable mean set size.
 
 **Panel B — online CDT vs frozen batch CRC on `λ` (target `α = 0.5`).** Batch
@@ -1010,7 +1014,7 @@ whose true loss is 0.08, and it spends 2.1 tones; calibrating only on silent
 look-through slots (one in five) is unbiased (believed 0.10) and spends 1.2. The
 predictor must also be told which channels were blanked (`Observation.blanked`,
 which makes their emission term uninformative): a blanking-unaware predictor reads
-the gaps as misses and spends 2.7.
+the gaps as misses and spends 2.8.
 
 **Why.** Split CP and batch CRC are exchangeability methods: valid on a stationary
 stream and wrong after a switch, by construction. ACI's single step size trades
@@ -1125,7 +1129,270 @@ implementation is built for and this repo leaves to the user (d'Ascoli et al. 20
 clean-integer-sequence precedent; the lossy sensor and the behavioural reward are what is
 new).
 
+### 5.24 A real drone: DJI Mavic 3 Pro hops from RFUAV — `exp45_real_mavic3pro.png`
+
+![exp45_real_mavic3pro.png](figures/exp45_real_mavic3pro.png)
+
+*Measured signals, not simulation. Two public RFUAV captures of one DJI Mavic 3 Pro
+(100 MS/s IQ at 5.8 GHz), 2,436 hop slots of which 1,973 hold a hop inside the recorded band.
+Default predictor, `M = 32`, the "typical" sensor of `exp23`, nothing tuned.*
+
+**From IQ to hops** (`scripts/extract_rfuav_hops.py` → `data/rfuav_mavic3pro_hops.csv`).
+The control link sends two 0.5 ms bursts per 10 ms frame on a 3 MHz raster. A slot's label is its
+strongest channel; there is no hop log to check against, but the native SNR is typically
+35–50 dB and the dominant cycle found, 12 slots or 60 ms, equals the pattern period RFUAV
+publishes for this model. Both recordings lose samples part-way (burst timing starts to jump at
+random), so only the first 3.78 s and 8.39 s are used. About one slot in six is empty because
+the hop fell outside the 100 MHz recorded; such slots are observed as empty and never scored.
+
+**What the link does.** It repeats a short up-and-down sweep over about six channels (period
+12, 10 or 5 slots) and redraws the channels or the order after 0.1–1 s: 25 stretches in 12 s.
+
+| Next hop (chance 0.03) | top-1 [95 % CI] | top-3 | IoU, next 25 ms |
+|---|---|---|---|
+| **OTS, default** | **0.843** [0.804, 0.879] | 0.920 | 0.549 |
+| **OTS + out-of-band symbol** | **0.858** [0.820, 0.893] | 0.920 | 0.744 |
+| PPM-C + out-of-band symbol | 0.867 [0.833, 0.900] | 0.916 | 0.748 |
+| PPM-C | 0.687 [0.654, 0.718] | 0.813 | – |
+| repeat 12 slots ago (told the period) | 0.764 [0.707, 0.819] | 0.823 | 0.655 |
+| TCN, trained on the other capture | 0.487 [0.449, 0.525] | 0.707 | – |
+| CNN / CNN + attention + hop prior, trained | – | – | 0.401 / 0.438 |
+| Markov-1 | 0.223 [0.200, 0.245] | 0.620 | – |
+| perfect forecast | 1 | 1 | 0.892 |
+
+**Reading.**
+
+- *OTS transfers to a real link without training.* Once a pattern has lasted 24 slots
+  (120 ms) it is right on 91–100 % of hops. Nearly all its errors are in the first 24 slots
+  after a pattern change.
+- *On clean data it is not better than PPM-C.* Told which slots were empty, PPM-C ties it
+  (difference −0.009 [−0.029, +0.010]) and re-locks faster (0.87 against 0.63 in slots 12–23).
+  This repeats the simulated result of `exp37`.
+- *Its advantage is noise.* With white noise added until 72 % of hops are detected, OTS keeps
+  0.58 where PPM-C keeps 0.33–0.35; at 49 %, 0.37 (0.40 with the sensor matched) against
+  0.20–0.23. The margin over the repeater that is told the period is smaller, and from about 40 %
+  detection downwards the default sensor setting no longer beats it.
+- *The out-of-band symbol matters for forecasting ahead.* Without it OTS predicts a hop in slots
+  where none will be visible, which costs 0.2 of IoU.
+
+**What this does not show.** One drone model, two short recordings, one link. The networks are
+re-implementations of the *approach* of Thiele et al. (2023) and Y. Li et al. (2026) from their
+abstracts, trained on 4–8 s of signal, and their 50 ms window is shorter than the 60 ms cycle;
+they are not those authors' systems. Published scores (about 0.9 and 0.903) use other
+recordings and a score whose definition is not in the abstracts, so they must not be
+set beside the IoU here.
+
+### 5.25 A second real drone: DJI Phantom 3 from DroneRFa — `exp46_real_phantom3.png`
+
+![exp46_real_phantom3.png](figures/exp46_real_phantom3.png)
+
+*The dataset and drone of Y. Li et al. (2026). Twelve recordings, the same four segment numbers
+at each of three distances (20–150 m), fixed before any was downloaded; a thirteenth served to
+read off slot timing, raster and channel count and is not scored. 173 stretches, 2,375 hops.
+Same predictor and sensor setting as §5.24, `M = 37`.*
+
+**The link.** One 1.8 ms burst every 7.0 ms on a 2.048 MHz raster. The next channel is the
+current one plus 15, modulo 37, with one value skipped; 96 % of observed steps are +15 and
+nearly all others are the skip. The rule is the same in all thirteen recordings.
+
+**The catch in the data.** DroneRFa was recorded capture-store-capture-store: only 0.1 s at a time
+is continuous (13–15 hops), with gaps of unknown length. The hop cycle is 36 hops, so inside a
+stretch no channel repeats and copying the past scores zero. `cold` restarts the predictor in every
+stretch; `carry` keeps its state, with the gap shown as one empty slot. The first hop after a gap
+is never scored.
+
+| Next hop (chance 0.03) | cold | carry | IoU, next 25 ms (cold / carry) |
+|---|---|---|---|
+| **OTS, default** | **0.740** [0.719, 0.760] | **0.923** [0.899, 0.944] | 0.855 / 0.890 |
+| same step again, mod 37 | 0.812 [0.787, 0.835] | 0.882 [0.855, 0.905] | 0.837 / 0.837 |
+| PPM-C | 0.000 | 0.741 [0.688, 0.793] | 0.000 / 0.697 |
+| Markov-1 | 0.000 | 0.740 [0.687, 0.792] | – |
+| TCN, trained on this link | – | 0.982 [0.973, 0.988] | – |
+| CNN / CNN + attention + hop prior, trained on this link | – | – | 0.947 / 0.919 |
+| OTS told 40 channels | 0.561 | 0.908 | – |
+| OTS told 36 channels | 0.325 | 0.605 | – |
+
+**Reading.**
+
+- *Rule inference works on a real link.* From nothing, OTS is right on 83 % of hops once it has seen
+  four (28 ms) and on 92–95 % from nine on. PPM-C and Markov-1 cannot start until they have
+  seen a full 252 ms cycle.
+- *A one-line extrapolator that knows the kind of rule is nearly as good*: it locks after two hops
+  and beats OTS cold, and loses to it by 0.04 once state is carried. What OTS adds is not having to
+  be told the kind of rule: the same settings handle the Mavic's sweeps, where a fixed step
+  means nothing.
+- *Networks trained on this link are better* (0.98 against 0.92; IoU 0.95 against 0.89). They
+  saw the identical rule in training. On the Mavic, whose patterns differ between captures, the same
+  networks did much worse than OTS.
+- *The channel count matters.* 36 channels are ever used; the modulus is 37. Told 36, OTS drops to
+  0.33 / 0.61. We read 37 off the setup recording by eye. A fielded system would have to search the
+  modulus, which the rule-search expert does not do.
+
+**A defect this exposed.** `ChannelPredictor` could not be built for 37 channels at all: two LFSR
+experts exist only for powers of two. `prediction_expert_specs` now leaves them out in that case, as
+the switch tracker already did. Power-of-two results are unaffected.
+
+**What this does not show.** 13 of 48 Phantom 3 recordings of one drone and one rule, short
+stretches, labels measured from the signal. Y. Li et al. report a "label-prediction score" of 0.903
+(0.835 without attention) on this dataset; its definition and their train/test split are not in
+the abstract, so neither 0.923 nor 0.890 may be read as beating or matching it.
+
 ---
+
+### 5.24 Recorded drone control links — `exp47_tampere_recordings.png`
+
+![exp47_tampere_recordings.png](figures/exp47_tampere_recordings.png)
+
+**Input.** All 19 IQ recordings of the Tampere dataset (Zenodo 4264467, CC BY 4.0): ten drones in an
+anechoic chamber, 1.0 s per file at 2.4 GHz and 0.5 s at 5.7 or 5.8 GHz. The extracted
+sequences are in `data/tampere/hops`.
+
+**Front end (`fhew/recordings.py`).** Averaged spectrogram (117 kHz by 34 us cells at 2.4 GHz). The
+noise floor of each bin is its 10th percentile in time, rescaled to a median, because a video
+downlink holds its band for about 70 % of the time. Bursts are connected cells 12 dB above the
+floor and within 20 dB of the strongest cell at that instant; bursts wider than 6 MHz, or 30 dB
+below the file's typical burst, are left out. A burst is timed by its full-power part. The channel
+spacing and the hop period are each the largest period that fits a regular comb, of burst
+frequencies and of channel-change times. Slots are fixed, so a missed hop is an empty slot;
+raster positions that an uneven schedule never uses are dropped. The reference is the strongest
+remaining channel. Split recordings are joined only where at least 12 overlapping slots agree
+to 95 % (they agree to 100 % in all five joins). Two choices are made by hand in
+`configs/tampere.yaml`: the Bluetooth advertising channels beside the Mambo are not hops, and
+the Yuneec's two interleaved links are followed separately.
+
+**Extracted.** Twelve hopping links on eight drones, with no hop missing. Eight DJI links use a
+constant step modulo `M` (`M` = 34 to 45). The Mavic Pro sweeps `x + 3 (mod 64)`, reflected
+into 32 channels, and changes to `x + 5` after 127 hops; the rule matches 200 of 200 hops. The
+Mambo follows Bluetooth LE channel selection with period 37 (96 of 96 comparable slots). Each
+Yuneec link has an irregular table of period 64, closed by overlaps at both ends of the two files.
+Four links do not hop and are refused or flagged.
+
+**Results.** The README section on `exp47` has the table. The first run (commit `702ae36`) exposed the
+weaknesses that Section 5.25 fixes. With the fixes, OTS top-1 is 1.00 on the constant-step
+links as recorded and under light simulated loss, and 0.94 to 0.97 under contested loss (first
+run: 0.56 to 0.80; repeating the last step: 0.10 to 0.16). On the Mavic Pro it is 0.98 (first run
+0.57, last step 0.76), with three misses just after the step changes. On the Mambo it is 0.91
+(first run 0.61, PPM 0.65). On the Yuneec links it is 0.21 and 0.21 against 0.24 and 0.21 for PPM,
+with only 12 repeated hops to learn from. Conformal coverage is 0.93 to 1.00 at a target of 0.90.
+
+**What it does not show.** One recording per link, in an anechoic chamber, with simulated loss. The
+intervals cover sensor noise only. The fixes were made after looking at these links, so for them
+this is a check and not a test. `M`, the slot clock and the noise floor are estimated from the
+whole recording, and `lfsr` / `filtered_lfsr` are left out wherever `M` is not a power of two,
+which is everywhere but the Mavic Pro.
+
+### 5.25 Finding a hop rule, keeping it, and not over-claiming — `exp48_recorded_like_hoppers.png`
+
+![exp48_recorded_like_hoppers.png](figures/exp48_recorded_like_hoppers.png)
+
+*30 episodes per cell, 240 slots, `M` from 20 to 59 and every other parameter drawn per episode.
+Sensors: clean (0.995, 0.03 phantoms per slot), light (0.95, 0.16), typical (0.8, 0.32), contested
+(0.6, 0.8). Top-1 over the second half.*
+
+**The rule search (`RuleSearchHypothesis`).** Two changes.
+
+- *Dropping rules.* A rule used to go once it was 18 nats behind the best. A rule that reads a
+  channel 37 hops back predicts uniformly until then and so cannot keep up with a rule that is
+  right four times in ten. Now it goes only if, in addition, its own predictions have cost it
+  12 nats against guessing.
+- *Re-syncing.* When a clean detection contradicts a rule, either it is a ghost, with probability `ε`
+  (read off the two values of the emission vector), or the rule's stored history is wrong. Each
+  rule keeps the log-odds that its history is right: `+log((1 − ε) M)` for a hit, `+log ε` for a
+  miss, capped at `−log(jump)` with `jump = 0.003`, and the history is overwritten when they turn
+  negative. The old rule, two misses in a row, erased a good lock every twenty slots or so
+  at `ε ≈ 0.35`. Between 0.001 and 0.1 the jump rate moves no family by more than about 0.05.
+
+**Two exact filters.** `SweepHypothesis` keeps the posterior over all `3 M²` pairs of step and position,
+on a loop of `M` channels (a wrapped step) and one of `2 M` positions folded onto the band (a
+reflected sweep), and redraws the pair with probability 0.002 per slot. `CycleHypothesis` keeps, for
+every period up to 128, the posterior over the channel in each table entry. Both use the full
+emission of every slot, so they do not depend on clean slots.
+
+**Claims.** `lcg_full` with multiplier 1 is a constant step, and until it crosses a band edge a reflected
+sweep fits as well. `claim_tested` keeps the bank from declaring it before a clean hop has
+confirmed a wrap-around. After a declaration the bank tests an exact claim against its own
+promise: on a clean slot it can be wrong only through a ghost, with probability `ε`. The average
+likelihood ratio against "right except for a share `ρ` of hops", `ρ ∈ {0.03, 0.1, 0.25, 0.5}`, is a
+non-negative martingale with mean 1 if the claim is true, so by Ville's inequality a true claim is
+ever refuted with probability at most 0.01 (if `P_d` and `P_fa` are right). `claim_stands` reports
+the result; `declared` and `tau_stop` still record the first declaration, which the stopping-rule
+results are about.
+
+| contested sensor | before | rule-search fixes only | with the filters | same step | PPM |
+| --- | --- | --- | --- | --- | --- |
+| constant step | 0.757 | 0.984 | **0.995** | 0.148 | 0.140 |
+| reflected sweep | 0.409 | 0.462 | **0.997** | 0.089 | 0.071 |
+| reflected sweep, step changes | 0.168 | 0.257 | **0.924** | 0.082 | 0.046 |
+| random table, period 20–64 | 0.460 | 0.464 | **0.800** | 0.020 | 0.103 |
+| Bluetooth LE | 0.489 | 0.700 | **0.931** | 0.077 | 0.184 |
+| random (control) | 0.028 | 0.027 | 0.027 | 0.028 | 0.025 |
+
+"Before" is commit `702ae36` on the same episodes. The rule-search fixes hold a known rule; the filters
+supply the missing models and use the slots that are not clean. False declarations of a
+deterministic family fall from 66 to 17 of 720 episodes, 12 of them `lcg_full` on Bluetooth LE,
+which follows that rule on all but its remapped channels; one is still standing at the end.
+
+**Cost elsewhere.** On the 27 older generator families (8 paired seeds, `M = 16`, light and contested
+sensors) top-1 falls by at most 0.004 on any family and rises by more than 0.1 on twelve under the
+contested sensor. Rerunning exp14, 18, 19, 20, 24, 36, 37, 38 and 41 changes no conclusion; the
+tables above carry the new numbers. Two results are slightly worse: the contested-sensor LFSR
+set in exp38 panel D grows from 9.7 to 10.0 channels (3.2 to 3.9 debiased), and in exp18 one of 30
+switches goes undetected at the contested sensor, where none had.
+
+### 5.26 Published hop predictors on the recorded links — `exp49_tampere_literature.png`
+
+![exp49_tampere_literature.png](figures/exp49_tampere_literature.png)
+
+*Top-1 over the second half of each recording; contested and light values average 10 noise draws.*
+
+**Methods.** `experiments/rfuav_baselines.py` holds a TCN (after Li et al., ISAES 2026), a TCN-GRU (Zhong et al., IEICE Trans.
+Fundamentals 2024), a CNN-LSTM (Basak et al., IEEE TCCN 2023), a CNN with attention over the recent hops (Li et al., CNIOT 2026), a
+Transformer over delay vectors (Cao et al., ICSPS 2025) and Bluetooth LE parameter recovery (Karoliny et al., ICC 2023). `BLEFollower`
+adds what a receiver that knows the Bluetooth standard would do: 37 data channels, increments 5 to 16, and the remapping rule.
+
+**Training.** A recording gives 23 to 99 labelled hops in its first half, so the networks are trained in three ways: on that half alone, on
+simulated hoppers of the `exp48` kinds at the link's `M`, and on both. Nothing is held out of the half for early stopping, as that would be
+3 to 15 hops; with it, the TCN kept a network from step 25 and scored 0.64 instead of 0.72 on the Inspire 2.
+
+| Mean top-1, 12 links | recorded: first half | recorded: simulated | recorded: both | contested: first half | contested: simulated | contested: both |
+|---|---|---|---|---|---|---|
+| **OTS** (no training) | | 0.88 | | | 0.82 | |
+| BLE recovery (no training) | | 0.69 | | | 0.07 | |
+| same step again (no training) | | 0.75 | | | 0.12 | |
+| PPM (no training) | | 0.57 | | | 0.03 | |
+| TCN | 0.55 | 0.74 | 0.86 | 0.36 | 0.40 | 0.51 |
+| TCN-GRU | 0.56 | 0.73 | 0.79 | 0.37 | 0.30 | 0.38 |
+| CNN-LSTM | 0.29 | 0.73 | 0.81 | 0.11 | 0.27 | 0.41 |
+| CNN + attention | 0.22 | 0.75 | 0.81 | 0.09 | 0.34 | 0.37 |
+| Transformer (phase space) | 0.08 | 0.40 | 0.25 | 0.04 | 0.05 | 0.07 |
+
+Methods without training have one value per condition, shown in the middle column.
+
+- **As recorded, the best published method nearly ties OTS**: 0.86 for the TCN trained on both sources, 0.88
+  for OTS, which needs neither training nor labels.
+- **Under contested loss OTS leads by 0.82 to 0.51**, and on 9 of the 12 links it beats every method.
+- **OTS is beaten** on the Mambo under contested loss (TCN trained on its own first half 0.82, a
+  follower that knows the Bluetooth standard 0.74, OTS 0.68), and on the two Yuneec links, where nobody does
+  well (as recorded PPM 0.36, OTS 0.29; contested TCN-GRU 0.20, OTS 0.09; chance 0.07).
+- **The papers' own protocol cannot work on recordings this short.** On six links a quarter to three quarters of the test hops
+  go to channels absent from the training half.
+
+**Simulated hoppers.** The same 40 episodes per cell for every method (`M` = 32 and 45, 240 slots, second half), networks trained on
+simulated hoppers:
+
+| Contested sensor | OTS | TCN | TCN-GRU | CNN-LSTM | CNN + attention | Transformer | PPM |
+|---|---|---|---|---|---|---|---|
+| constant step | **0.998** | 0.49 | 0.50 | 0.37 | 0.54 | 0.15 | 0.14 |
+| reflected sweep | **0.996** | 0.46 | 0.44 | 0.40 | 0.43 | 0.13 | 0.12 |
+| ... step changes half way | **0.93** | 0.40 | 0.34 | 0.33 | 0.34 | 0.08 | 0.06 |
+| random table, period 20 to 64 | **0.80** | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.10 |
+| Bluetooth LE | **0.94** | 0.31 | 0.37 | 0.25 | 0.41 | 0.14 | 0.19 |
+
+**Limits.** The networks follow the papers' abstracts, not their code or settings, and see a window of 32
+slots, shorter than most of the repeating tables. Each was trained once per channel count; a second run of the TCN moved
+its means by at most 0.02. Two runs of the attention CNN failed on simulated data and were restarted (`SIM_RESTART`). The
+Transformer is undertrained: three times the steps took it from 0.34 to 0.48 on simulated constant steps. OTS is told the
+true sensor rates of the simulated loss; the networks were trained at those rates. OTS's fixes came after looking at these links.
 
 ## 6. Discussion of observed behaviour
 
@@ -1182,7 +1449,7 @@ algebraic cryptanalysis because its short period makes it trivially Markov; a
 larger `M` would separate the two experts. (2) Calibration ECE (0.154) is pulled
 up by confident mid-range errors on boundary sources under a short window. (3)
 The e-process bound is proven only for in-bank truths; out-of-bank protection is
-empirical, via `H_0`. (4) Results are simulation-only, with parameter ranges
+empirical, via `H_0`. (4) Results are simulation-only except `exp45` and `exp46` (two real drones), with parameter ranges
 calibrated-or-assumed as labelled. These are reported as first-class results
 rather than smoothed over, consistent with the methodology's emphasis on
 measured shortfalls over unfounded guarantees.
@@ -1276,7 +1543,7 @@ pipeline's load-bearing weakness under decoys. **Limitations.** The adversary's
 feedback and the jam effect model are detection-level, matching the rest of the
 codebase; the OTS defences evaluated here are those already built (knapsack /
 conformal / reactive allocation and `H_0`), not the emitter-ID sorting that would
-blunt coherent decoys; and, as everywhere, results are simulation-only.
+blunt coherent decoys; and, as everywhere but the real-data tests (`exp44`-`exp52`), results are simulation-only.
 
 The same two-sided engagement is playable by hand in the dashboard's **Control room**.
 Evasion and deception are levers of the running engagement there, not of the session:

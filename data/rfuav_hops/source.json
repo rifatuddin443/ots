@@ -1,0 +1,16 @@
+{
+  "dataset": "RFUAV",
+  "citation": "R. Shi, X. Yu, S. Wang, Y. Zhang, L. Xu, P. Pan, C. Ma, \"RFUAV: A Benchmark Dataset for Unmanned Aerial Vehicle Detection and Identification\", arXiv:2503.09033",
+  "data_url": "https://huggingface.co/datasets/kitofrank/RFUAV",
+  "dataset_commit": "d91868143eb148bb5d87aa078e15ed3f8e1e7ed3",
+  "licence": "Apache-2.0 (dataset card)",
+  "retrieved": "2026-12-29",
+  "what": "Hop records derived from the raw IQ packs (<MODEL>.rar: interleaved float32 I/Q, 100 MS/s, USRP X310) by fhew.iq through experiments.exp44_rfuav.extract. Each file holds the reference hop sequence (true channel per slot, -1 = no hop seen), slot start times, channel raster and, per sensor condition, the energy detector's detections per slot. The raw IQ is not redistributed.",
+  "portion_used": "The first 800 MB of each RAR archive (1.1 GB for DEVENTION DEVO), i.e. the first 1-4 s of the first recording of every model, as unpacked by bsdtar; the one-second piece the prefix cuts short is discarded, so 1-4 contiguous seconds remain (field 'seconds').",
+  "regenerate": "curl -L -r 0-799999999 -o PACK.rar 'https://huggingface.co/datasets/kitofrank/RFUAV/resolve/main/<MODEL>.rar'; bsdtar -xf PACK.rar; python -m experiments.exp44_rfuav --extract '<MODEL>/' --model '<MODEL>'",
+  "excluded": {
+    "DAUTEL EVO NANO": "no burst family on a regular clock in the 2 s captured (the 5.8 GHz control link was not found)",
+    "Herelink Hx4": "its control bursts stay on one frequency in the captured span"
+  },
+  "not_included": "The other 19 models of RFUAV Table 4 have no raw pack in the Hugging Face repository at this commit."
+}

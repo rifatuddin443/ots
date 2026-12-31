@@ -19,6 +19,9 @@ dependencies = [
 [project.optional-dependencies]
 plot = ["matplotlib>=3.6", "pandas>=1.5"]
 torch = ["torch>=2.0"]
+# exp53 / exp54 (real LoRaWAN and Bluetooth): CSV parsing, and the compiled 2^32 / 2^27
+# key searches of the known-rule references (they fall back to numpy without numba)
+realdata = ["pandas>=1.5", "numba>=0.58"]
 dev = ["pytest>=7.0"]
 
 [project.scripts]

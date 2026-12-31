@@ -51,6 +51,14 @@ CORRELATION_FILTER_TAPS = (0, 1, 2, 3, 4, 5, 6)
 CORRELATION_LFSR_LENGTH = 9
 
 
+#: expert families whose trajectories need a power-of-two channel count
+POWER_OF_TWO_FAMILIES = frozenset({"lfsr", "filtered_lfsr"})
+
+
+def is_power_of_two(n: int) -> bool:
+    return n > 0 and (n & (n - 1)) == 0
+
+
 def identification_bank_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
                               weak_keyspace=256, lcg_seed_max=1024) -> list[HypothesisSpec]:
     """One best expert per generator family -- the full identifiable bank.
@@ -107,7 +115,7 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
                             weak_keyspace=256, lcg_seed_max=1024,
                             max_order: int = 4, structured: bool = True,
                             beam_keyspace: int = 2 ** 18,
-                            max_lag: int = 64, extended: bool = True,
+                            max_lag: int = 64, max_period: int = 128, extended: bool = True,
                             subband_n_bands: int = 4,
                             neural: str | None = None,
                             neural_pretrain: dict | None = None) -> list[HypothesisSpec]:
@@ -122,12 +130,15 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     carries unseen chaotic dynamics, and `barrage` is the uniform floor for the
     genuinely unpredictable (keyed CSPRNG).
 
-    With ``structured=True`` (the default) three experts widen coverage to the
+    With ``structured=True`` (the default) five experts widen coverage to the
     structured sequence types: `rule_search` (arithmetic, polynomial, linear /
     nonlinear recurrences, lookup tables up to period ``max_lag`` and their
     hybrids), `seed_beam_*` (weak-seed and truncated-LCG secrets anywhere in a
     ``beam_keyspace`` / full-modulus keyspace) and `bm_wide` (LFSRs and other
-    GF(2)-linear generators up to length 32).
+    GF(2)-linear generators up to length 32). Two exact filters cover what recorded
+    drones turned out to do (exp47) and hold their lock when a third of the clean slots
+    are ghosts: `sweep` (a constant step, wrapped or reflected at the band edges) and
+    `cycle` (any table that repeats within ``max_period`` hops).
 
     With ``extended=True`` (the default) three more structural experts cover the
     extended survey families with no identification expert: `pary_bm` (GF(p)
@@ -135,7 +146,9 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     `without_replacement` (per-frame permutation hoppers, which leak the frame's
     last hop), and `subband` (two-level band prediction). Each degrades to the
     uniform floor on a source it does not match, so Fixed-Share simply downweights
-    it there; they never lower accuracy on the existing families.
+    it there.
+
+    The LFSR experts exist only for a power-of-two channel count and are left out otherwise.
 
     ``neural`` (``"gru"``, ``"transformer"`` or ``"mamba2"``) adds the pretrained
     neural next-hop expert (:class:`~fhew.experts.NeuralPredictorHypothesis`) as one
@@ -146,6 +159,8 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     specs = identification_bank_specs(
         n_channels, lfsr_lengths=lfsr_lengths, weak_keyspace=weak_keyspace,
         lcg_seed_max=lcg_seed_max)
+    if not is_power_of_two(n_channels):         # register experts read log2 M bits per hop
+        specs = [x for x in specs if x.family not in POWER_OF_TWO_FAMILIES]
     specs += [
         HypothesisSpec("context_mixing", "markov", "context_mixing",
                        options={"max_order": max_order}),
@@ -158,8 +173,10 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
             HypothesisSpec("seed_beam_weak", "weak_seed", "seed_beam",
                            options={"family": "weak_seed", "keyspace": beam_keyspace}),
             HypothesisSpec("seed_beam_lcg", "lcg", "seed_beam", options={"family": "lcg"}),
+            HypothesisSpec("sweep", "structured", "sweep"),
+            HypothesisSpec("cycle", "structured", "cycle", options={"max_period": max_period}),
         ]
-        if n_channels & (n_channels - 1) == 0:      # BM reads channel bits
+        if is_power_of_two(n_channels):             # BM reads channel bits
             specs.append(HypothesisSpec("bm_wide", "lfsr", "bm_adaptive",
                                         options={"max_length": 32}))
     if extended:
@@ -190,6 +207,7 @@ EXPERT_TARGET_FAMILY = {
     "rule_search": "structured", "seed_beam_weak": "weak_seed",
     "seed_beam_lcg": "lcg", "bm_wide": "lfsr", "neural": "markov",
     "pary_bm": "unknown", "without_replacement": "unknown", "subband": "unknown",
+    "sweep": "structured", "cycle": "structured",
     "barrage": "unknown", "H0": "unknown",
 }
 
@@ -265,6 +283,8 @@ def build_bank(
     prior: np.ndarray | None = None,
     h0_prior_floor: float = 0.15,
     min_clean: int = 0,
+    null_margin: float = 0.0,
+    floor_families: frozenset[str] | set[str] | None = None,
 ) -> HypothesisBank:
     """Assemble a bank from specs + runtime settings.
 
@@ -282,7 +302,8 @@ def build_bank(
     h0 = H0Hypothesis(channels, mode=h0_mode, floor=h0_floor_kind)
     hyps = [build_hypothesis(s, channels, horizon) for s in specs]
     return HypothesisBank(channels, h0, hyps, emission=emit, stopping=stop,
-                          prior=prior, h0_floor=h0_prior_floor, min_clean=min_clean)
+                          prior=prior, h0_floor=h0_prior_floor, min_clean=min_clean,
+                          null_margin=null_margin, floor_families=floor_families)
 
 
 def in_bank_labels(specs: list[HypothesisSpec]) -> set[str]:

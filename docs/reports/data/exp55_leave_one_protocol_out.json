@@ -1,0 +1,379 @@
+{
+  "meta": {
+    "window": 600,
+    "null_margin": 0.5,
+    "metric": "next-channel top-1, second half of the window",
+    "runtime_s": 863.5357961654663,
+    "note": "with = Fixed-Share predictor including the published-protocol expert (oracle); without = the same predictor without it (OTS's own rule-blind score); bank = the protocol-free identification bank with the exp54 gate."
+  },
+  "streams": [
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "2601179d",
+      "M": 3,
+      "with": 1.0,
+      "without": 0.30333333333333334,
+      "weight": 0.9729533033020673,
+      "bank_declared": false,
+      "bank_label": "unknown"
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "00759afb",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.4975369458128079,
+      "weight": 0.9759232146665942,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "0065d74a",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.41784037558685444,
+      "weight": 0.9658464833201748,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "01c84095",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.38223938223938225,
+      "weight": 0.9775631345265221,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "0074832a",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.435,
+      "weight": 0.9490679829747325,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "000fe58e",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.4755244755244755,
+      "weight": 0.9576468323122629,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "01d3fd42",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.5106382978723404,
+      "weight": 0.9544595874970597,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "01a020c1",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.5282051282051282,
+      "weight": 0.9758074813383513,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "0056c2ec",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.4024390243902439,
+      "weight": 0.9719595171718827,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "003e8d20",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.4323308270676692,
+      "weight": 0.9742321090607401,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "010e226b",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.520618556701031,
+      "weight": 0.9677219999216082,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "01162330",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.477124183006536,
+      "weight": 0.9738416950590618,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "01094240",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.44285714285714284,
+      "weight": 0.9479891434718016,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "01a41f61",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.49065420560747663,
+      "weight": 0.9751359222952183,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "LoED LoRaWAN",
+      "stream": "01807a6d",
+      "M": 8,
+      "with": 1.0,
+      "without": 0.3431952662721893,
+      "weight": 0.9714995552496384,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Bose_QuietComfort_Earbuds_II-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 0.9507389162561576,
+      "without": 0.4876847290640394,
+      "weight": 0.9801630907242553,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Redmi_Buds_3-4-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 0.8771929824561403,
+      "without": 0.21052631578947367,
+      "weight": 0.3057463857544723,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Redmi_Buds_3-2-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 1.0,
+      "without": 0.1,
+      "weight": 0.008293105232403081,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Redmi_Buds_3-5-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 0.14285714285714285,
+      "without": 0.14285714285714285,
+      "weight": 0.055577581890407846,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Bose_QuietComfort_Earbuds_II-recording_2-unpaired/37DC48",
+      "M": 79,
+      "with": 0.43646408839779005,
+      "without": 0.43646408839779005,
+      "weight": 0.002375586174604608,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Samsung_Galaxy_Buds2_Pro-recording_2-unpaired/37DC48",
+      "M": 79,
+      "with": 0.13432835820895522,
+      "without": 0.13432835820895522,
+      "weight": 0.10066291570282736,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Samsung_Galaxy_Buds2_Pro-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 0.1232876712328767,
+      "without": 0.1232876712328767,
+      "weight": 0.09202770326435722,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "I7-TWS-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 0.3116883116883117,
+      "without": 0.2987012987012987,
+      "weight": 0.020763858885444016,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Apple_AirPods_(3nd_generation)-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 0.9130434782608695,
+      "without": 0.20652173913043478,
+      "weight": 0.9328980335024126,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Sony_WH-1000XM5-recording_2-unpaired/37DC48",
+      "M": 79,
+      "with": 0.847457627118644,
+      "without": 0.1016949152542373,
+      "weight": 0.5564677830130115,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Apple_AirPods_Pro_(2nd_generation)-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 0.4393063583815029,
+      "without": 0.4393063583815029,
+      "weight": 0.05711022571190014,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Samsung_Galaxy_Buds2_Pro-recording_1-paired/37DC48",
+      "M": 79,
+      "with": 0.8987341772151899,
+      "without": 0.0759493670886076,
+      "weight": 0.9808563338113896,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "JBL_TUNE510BT-recording_1-paired/74E4B1",
+      "M": 79,
+      "with": 0.20967741935483872,
+      "without": 0.20967741935483872,
+      "weight": 0.002865678624219973,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Sony_WH-1000XM5-recording_1-unpaired/37DC48",
+      "M": 79,
+      "with": 0.2077922077922078,
+      "without": 0.2077922077922078,
+      "weight": 0.05813260020690574,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Samsung_Galaxy_Buds2_Pro-recording_2-paired/37DC48",
+      "M": 79,
+      "with": 0.8533333333333334,
+      "without": 0.28,
+      "weight": 0.008567608735099421,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "JBL_TUNE510BT-recording_2-paired/74E4B1",
+      "M": 79,
+      "with": 0.9074074074074074,
+      "without": 0.3148148148148148,
+      "weight": 0.8606339019522139,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Apple_AirPods_Pro_(2nd_generation)-recording_2-unpaired/37DC48",
+      "M": 79,
+      "with": 0.40441176470588236,
+      "without": 0.40441176470588236,
+      "weight": 0.0029939499315108477,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "I7-TWS-recording_2-paired/37DC48",
+      "M": 79,
+      "with": 0.9078947368421053,
+      "without": 0.17105263157894737,
+      "weight": 0.9253674447877815,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Beats_Solo3_Wireless-recording_2-unpaired/37DC48",
+      "M": 79,
+      "with": 0.375,
+      "without": 0.375,
+      "weight": 0.008155813343874439,
+      "bank_declared": false,
+      "bank_label": null
+    },
+    {
+      "dataset": "Rusins Bluetooth",
+      "stream": "Bose_QuietComfort_Earbuds_II-recording_1-paired/37DC48",
+      "M": 79,
+      "with": 0.4933920704845815,
+      "without": 0.4933920704845815,
+      "weight": 0.00308430976601756,
+      "bank_declared": false,
+      "bank_label": null
+    }
+  ],
+  "summary": {
+    "LoED LoRaWAN": {
+      "n": 15,
+      "with_mean": 1.0,
+      "without_mean": 0.44396914296510737,
+      "lift": 0.5560308570348926,
+      "weight_mean": 0.9674431974778475,
+      "bank_abstained": 15
+    },
+    "Rusins Bluetooth": {
+      "n": 20,
+      "with_mean": 0.5717004025996969,
+      "without_mean": 0.2606731446418816,
+      "lift": 0.3110272579578153,
+      "weight_mean": 0.29813719555075546,
+      "bank_abstained": 20
+    }
+  }
+}

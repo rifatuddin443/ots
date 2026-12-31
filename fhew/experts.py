@@ -106,6 +106,16 @@ class Hypothesis(abc.ABC):
     def n_particles(self) -> int:  # pragma: no cover - overridden
         return 0
 
+    @property
+    def claim_tested(self) -> bool:
+        """Has the evidence tested what sets this hypothesis apart?
+
+        A hypothesis can fit every hop so far on ground that rivals outside the bank
+        share. While this is false the bank does not declare it, however high its
+        posterior (which only compares hypotheses *in* the bank).
+        """
+        return True
+
 
 class DeterministicHypothesis(Hypothesis):
     """Marginalises over a bank of candidate deterministic trajectories."""
@@ -1195,6 +1205,11 @@ class LCGCryptanalysisHypothesis(Hypothesis):
     algebraically (modulus = M known), then predicts the future deterministically
     from the last known state -- robust to gaps once recovered. Distinct from the
     seed-search LCG hypothesis, which attacks the high-bit-truncated generator.
+
+    A constant step (multiplier 1) needs care. Until it has crossed a band edge it is a
+    straight run, which a sweep that turns round at the edge fits just as well, so
+    :attr:`claim_tested` holds the claim back until a clean hop has confirmed the
+    wrap-around. A DJI Mavic Pro hops in exactly such a reflected sweep (exp47).
     """
 
     def __init__(self, label: str, channels: ChannelSet, min_run: int = 6):
@@ -1215,7 +1230,14 @@ class LCGCryptanalysisHypothesis(Hypothesis):
         self._c = None
         self._last_known_slot = None
         self._last_known_state = None
+        self._stride = None                # the run's step as a plain integer (a = 1)
+        self._wrapped = False              # a clean hop has confirmed a wrap-around
+        self._contradicted = False         # a clean hop has disagreed since the last anchor
         self._last_predict = self.channels.uniform()
+
+    @property
+    def claim_tested(self) -> bool:
+        return self._a != 1 or self._wrapped
 
     def step(self, log_emission: np.ndarray) -> StepResult:
         if self._recovered and self._last_known_slot is not None:
@@ -1253,6 +1275,9 @@ class LCGCryptanalysisHypothesis(Hypothesis):
                     if res is not None:
                         self._a, self._c = res
                         self._recovered = True
+                        steps = np.diff(run[1][k:])
+                        self._stride = int(steps[0])
+                        self._wrapped = bool(np.any(steps != steps[0]))
                         break
         elif self._last_known_slot is not None:
             # Already recovered: only re-anchor when the clean channel agrees with
@@ -1262,8 +1287,15 @@ class LCGCryptanalysisHypothesis(Hypothesis):
             for _ in range(slot - self._last_known_slot):
                 predicted = (self._a * predicted + self._c) % self.M
             if int(channel) == predicted:
+                straight = self._last_known_state + self._stride * (slot - self._last_known_slot)
+                # agreement regained after a contradiction may be another path crossing
+                # this one, so it confirms nothing about how it got here
+                self._wrapped |= straight != int(channel) and not self._contradicted
+                self._contradicted = False
                 self._last_known_slot = slot
                 self._last_known_state = int(channel)
+            else:
+                self._contradicted = True
 
     def predict_next(self) -> np.ndarray:
         return self._last_predict
@@ -1391,6 +1423,23 @@ def _f_rotxor1(get, p, M):
     return np.where(c1 >= 0, rot ^ p["k"], -1)
 
 
+def _ghost_probability(log_emission: np.ndarray) -> float:
+    """``P(the single detection of a clean slot is a false alarm)``, from its emission.
+
+    A reduced emission holds two values, ``P_d / P_fa`` on the detected channel and
+    ``(1 - P_d) / (1 - P_fa)`` elsewhere, and those two give back ``P_d`` and ``P_fa``. An
+    emission of another form (no false alarms possible) counts as certain.
+    """
+    hit, miss = np.exp(float(np.max(log_emission))), np.exp(float(np.min(log_emission)))
+    p_fa = (1.0 - miss) / (hit - miss) if hit > miss else 1.0
+    p_d = hit * p_fa
+    if not (0.0 < p_fa < 1.0 and 0.0 < p_d <= 1.0):
+        return 1e-9
+    n = log_emission.size - 1
+    good, ghost = p_d * (1.0 - p_fa), (1.0 - p_d) * n * p_fa
+    return float(np.clip(ghost / (good + ghost), 1e-9, 0.5))
+
+
 _POLY_MAX_DEG = 5
 
 
@@ -1455,31 +1504,39 @@ class RuleSearchHypothesis(Hypothesis):
     ``d + 3`` for a degree-``d`` polynomial, ``P + 1`` for a period-``P``
     table.
 
-    **Re-sync.** When a clean channel is certain (no false alarms possible) a
-    rule that predicted something else re-syncs its history to it, so after a
-    random jump it predicts the next hop from where the emitter actually is.
-    When false alarms are possible a lone detection may be a ghost, so a rule
-    keeps its own prediction and lets the likelihood judge it, re-syncing only
-    when two clean hops in a row disagree with it.
+    **Re-sync.** When a rule and a clean channel disagree, either the detection is
+    a ghost (probability ``eps``, read off the emission) or the rule's history is
+    wrong. Each rule carries the log-odds that its history is right: a hit adds
+    ``log((1 - eps) M)``, a miss adds ``log eps``, capped at ``-log jump`` because an
+    emitter can always jump. The history is overwritten only when the odds turn
+    against it. So one certain detection is enough to follow a jump, a clean
+    sensor needs two, and under heavy loss, where a third of clean slots are
+    ghosts, a rule that has been hitting keeps its state through four or five.
 
-    **Pruning and restart.** A rule more than ``prune`` nats behind the best is
-    dropped, so after a few clean hops only the handful of consistent rules is
-    still evaluated. When the emitter changes rule (a hybrid or re-keyed hopper)
-    the survivors stop predicting the clean channels; ``restart_after``
-    surprises with no confident hit in between, after the search had locked,
-    re-open the whole library seeded from the channels since the first
-    surprise, so the new rule is found in a few hops. A lone surprise (a random
-    jump, a ghost) followed by a hit does not.
+    **Pruning and restart.** A rule is dropped when it is more than ``prune`` nats
+    behind the best *and* its own predictions have cost it ``refute`` nats against
+    guessing. Being behind is not enough: a rule that is still waiting for the
+    channels it reads has made no mistake, and a nearly right rule can be far
+    ahead before a lag-37 rule gets its first turn. After a few clean hops only
+    the consistent rules are still evaluated. When the emitter changes rule (a
+    hybrid or re-keyed hopper) the survivors stop predicting the clean channels;
+    ``restart_after`` surprises with no confident hit in between (more when ghosts
+    are common), after the search had locked, re-open the whole library seeded
+    from the channels since the first surprise, so the new rule is found in a few
+    hops. A lone surprise (a random jump, a ghost) followed by a hit does not.
     """
 
     def __init__(self, label: str, channels: ChannelSet, max_lag: int = 64,
                  prune: float = 18.0, families: list[RuleFamily] | None = None,
                  heavy: bool = True,
-                 restart_after: int = 2, surprise_p: float = 1e-3):
+                 restart_after: int = 2, surprise_p: float = 1e-3,
+                 refute: float = 12.0, jump: float = 3e-3):
         self.label = label
         self.channels = channels
         self.M = channels.size
         self.prune = float(prune)
+        self.refute = float(refute)
+        self._odds_cap = float(-np.log(jump))
         self.restart_after = int(restart_after)
         self.surprise_p = float(surprise_p)
         self.families = (families if families is not None
@@ -1497,7 +1554,7 @@ class RuleSearchHypothesis(Hypothesis):
         self._streak = 0                   # surprises since the last confident hit
         self._streak_start = 0             # slot of the first surprise in that run
         self._hits = 0                     # confident hits since the last restart
-        self._certain = False
+        self._eps = 1e-9                   # P(a clean detection is a ghost)
         self.restarts = 0
         self._restart()
 
@@ -1517,8 +1574,8 @@ class RuleSearchHypothesis(Hypothesis):
         lock simply carries on, and if the emitter really switched the data
         refutes it within a hop or two.
         """
-        old = (self._params, self._hist, self._lw, self._miss) if carry else None
-        self._params, self._hist, self._lw, self._miss = [], [], [], []
+        old = (self._params, self._hist, self._lw, self._odds, self._own) if carry else None
+        self._params, self._hist, self._lw, self._odds, self._own = [], [], [], [], []
         recent = self._obs[since:][-self._width:]
         for f, lp in zip(self.families, self._log_prior):
             h = np.full((f.K, f.width), -1, dtype=np.int32)
@@ -1527,21 +1584,27 @@ class RuleSearchHypothesis(Hypothesis):
             self._params.append(dict(f.params))
             self._hist.append(h)
             self._lw.append(np.full(f.K, lp))
-            self._miss.append(np.zeros(f.K, dtype=bool))
+            self._odds.append(np.full(f.K, self._fresh_odds(), dtype=np.float32))
+            self._own.append(np.zeros(f.K, dtype=np.float32))
         if old is not None:
             self._normalise()
             z_old = float(logsumexp([logsumexp(lw) for lw in old[2] if lw.size]))
-            for i, (p, h, lw, miss) in enumerate(zip(*old)):
+            for i, (p, h, lw, odds, own) in enumerate(zip(*old)):
                 self._lw[i] += np.log(0.5)
                 if not lw.size:
                     continue
                 self._params[i] = {k: np.concatenate([v, p[k]]) for k, v in self._params[i].items()}
                 self._hist[i] = np.concatenate([self._hist[i], h])
-                self._miss[i] = np.concatenate([self._miss[i], miss])
+                self._odds[i] = np.concatenate([self._odds[i], odds])
+                self._own[i] = np.concatenate([self._own[i], own])
                 self._lw[i] = np.concatenate([self._lw[i], lw - z_old + np.log(0.5)])
         self._normalise()
         self._cur = self._predict_all()
         self._last_predict = self._mix()
+
+    def _fresh_odds(self) -> float:
+        """Log-odds that a history just read off one clean detection is right."""
+        return min(float(np.log1p(-self._eps) - np.log(self._eps)), self._odds_cap)
 
     def _normalise(self) -> float:
         z = float(logsumexp([logsumexp(lw) for lw in self._lw if lw.size]))
@@ -1582,20 +1645,20 @@ class RuleSearchHypothesis(Hypothesis):
         # still waiting), so index a short table: -1 (unknown) picks the tail.
         unknown_ll = float(logsumexp(log_emission) - np.log(self.M))
         ll_ext = np.append(log_emission, unknown_ll)
-        # a lone detection is certain when no other channel could explain it
-        # (P_fa = 0 puts every other channel ~20 nats down; P_fa > 0 only ~6)
-        top2 = np.partition(log_emission, -2)[-2:]
-        self._certain = bool(top2[1] - top2[0] > 12.0)
-        for cur, lw in zip(self._cur, self._lw):
-            lw += ll_ext[cur]
+        self._eps = _ghost_probability(log_emission)
+        for cur, lw, own in zip(self._cur, self._lw, self._own):
+            ll = ll_ext[cur]
+            lw += ll
+            own += ll - unknown_ll
         loglik = self._normalise()
         best = max(float(lw.max()) for lw in self._lw if lw.size)
         for i, lw in enumerate(self._lw):
-            keep = lw >= best - self.prune
+            keep = (lw >= best - self.prune) | (self._own[i] > -self.refute)
             if not keep.all():
                 self._params[i] = {k: v[keep] for k, v in self._params[i].items()}
                 self._hist[i] = self._hist[i][keep]
-                self._miss[i] = self._miss[i][keep]
+                self._odds[i] = self._odds[i][keep]
+                self._own[i] = self._own[i][keep]
                 self._lw[i] = lw[keep]
                 self._cur[i] = self._cur[i][keep]
         return StepResult(loglik=loglik, predict_next=self._last_predict)
@@ -1611,22 +1674,26 @@ class RuleSearchHypothesis(Hypothesis):
             elif p >= 0.5:
                 self._streak = 0
                 self._hits += 1
-        for i, (f, h, cur) in enumerate(zip(self.families, self._hist, self._cur)):
+        log_eps = float(np.log(self._eps))
+        for f, h, cur, odds in zip(self.families, self._hist, self._cur, self._odds):
             if channel is None:
                 h[:, self.t % f.width] = cur
-            elif self._certain:
-                h[:, self.t % f.width] = channel
-            else:
-                # one disagreement may be a ghost: keep the rule's own channel;
-                # a second in a row means the emitter really jumped: re-sync
-                miss = (cur >= 0) & (cur != channel)
-                h[:, self.t % f.width] = np.where((cur < 0) | (miss & self._miss[i]), channel, cur)
-                self._miss[i] = miss
+                continue
+            waiting = cur < 0
+            hit = cur == channel
+            odds += np.where(hit, np.log1p(-self._eps) + np.log(self.M), log_eps)
+            sync = waiting | (~hit & (odds < 0.0))
+            odds[sync] = self._fresh_odds()
+            np.minimum(odds, self._odds_cap, out=odds)
+            h[:, self.t % f.width] = np.where(sync, channel, cur)
         self.t += 1
         # Restart only once the search had locked (a run of surprises while it
         # is still learning just means it has not found the rule yet), with a
-        # long surprise run as the fallback so it can never stay stuck.
-        if self._streak >= self.restart_after and (self._hits >= 2 or self._streak >= 4):
+        # long surprise run as the fallback so it can never stay stuck. Ghosts
+        # surprise too: ask for as many in a row as it takes to rule them out.
+        ghosts = int(np.ceil(self._odds_cap / -log_eps))
+        if self._streak >= max(self.restart_after, ghosts) and (
+                self._hits >= 2 or self._streak >= max(4, ghosts)):
             self._streak = self._hits = 0
             self.restarts += 1
             self._restart(since=self._streak_start, carry=True)
@@ -1651,6 +1718,138 @@ class RuleSearchHypothesis(Hypothesis):
                 key=lambda k: float(self._lw[k].max()))
         j = int(np.argmax(self._lw[i]))
         return self.families[i].name, {n: int(v[j]) for n, v in self._params[i].items()}
+
+
+class SweepHypothesis(Hypothesis):
+    """Exact filter for an emitter that moves a constant step every hop.
+
+    The step may wrap around the band (``c + s mod M``) or be reflected at its edges
+    (up, then down again), as real hopping links do. The hidden state is the pair
+    (step, position); a reflected sweep is a wrapped one on a loop of ``2 M`` positions
+    folded onto the band. There are only ``3 M^2`` states, so the posterior over all of
+    them is computed exactly. That has three consequences a search over rules lacks:
+
+    * every slot counts through its emission, including empty slots and slots with
+      several detections, so the lock needs no clean slots;
+    * a ghost cannot corrupt the state, because no single state is ever committed to;
+    * with probability ``hazard`` per slot the step and position are redrawn, so a new
+      step is picked up within a few hops.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, hazard: float = 2e-3):
+        self.label = label
+        self.channels = channels
+        self.M = M = channels.size
+        self.hazard = float(hazard)
+        self._loops = []
+        for size, steps in ((M, np.arange(M)), (2 * M, np.arange(1, M))):
+            x = np.arange(size)
+            source = (x[None, :] - steps[:, None]) % size       # where each state came from
+            channel = np.minimum(x, 2 * M - 1 - x)              # identity on the plain loop
+            self._loops.append((source, channel))
+        self.reset()
+
+    def reset(self) -> None:
+        # both kinds of loop equally likely, uniform within each
+        self._prior = [np.full(src.shape, 0.5 / src.size) for src, _ in self._loops]
+        self._pred = [p.copy() for p in self._prior]            # P(state now | past)
+        self._last_predict = self._mix()
+
+    def forget(self, retain: float = 0.0) -> None:
+        self._pred = [retain * p + (1.0 - retain) * q for p, q in zip(self._pred, self._prior)]
+        self._last_predict = self._mix()
+
+    def _mix(self) -> np.ndarray:
+        p = np.zeros(self.M)
+        for (_, channel), pred in zip(self._loops, self._pred):
+            p += np.bincount(channel, weights=pred.sum(axis=0), minlength=self.M)
+        return p / p.sum()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        top = float(np.max(log_emission))
+        e = np.exp(log_emission - top)
+        joint = [pred * e[channel] for (_, channel), pred in zip(self._loops, self._pred)]
+        total = max(sum(float(j.sum()) for j in joint), 1e-300)
+        h = self.hazard
+        self._pred = [(1.0 - h) * np.take_along_axis(j, src, axis=1) / total + h * q
+                      for (src, _), j, q in zip(self._loops, joint, self._prior)]
+        self._last_predict = self._mix()
+        return StepResult(loglik=top + float(np.log(total)), predict_next=self._last_predict)
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    @property
+    def n_particles(self) -> int:
+        return int(sum(p.size for p in self._pred))
+
+
+class CycleHypothesis(Hypothesis):
+    """Exact filter for a hop table of unknown contents that repeats with unknown period.
+
+    For every period up to ``max_period`` and every position in it, this keeps the full
+    posterior over the channel in that table entry. A slot updates the entry it falls on
+    through its emission, so misses, ghosts and several detections all count for what they
+    are worth, and an entry that a ghost filled in wrongly is outvoted a cycle later. Each
+    entry is redrawn with probability ``hazard`` per visit, which lets a changed table be
+    relearned. Periods are weighted by how well they have predicted; one that has not come
+    round yet predicts uniformly and so loses nothing while it waits.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, max_period: int = 128,
+                 hazard: float = 0.02):
+        self.label = label
+        self.channels = channels
+        self.M = channels.size
+        self.max_period = int(max_period)
+        self.hazard = float(hazard)
+        self._period = np.arange(1, self.max_period + 1)
+        self._row = np.arange(self.max_period)
+        self.reset()
+
+    def reset(self) -> None:
+        self.t = 0
+        self._table = np.full((self.max_period, self.max_period, self.M), 1.0 / self.M,
+                              dtype=np.float32)                 # [period, position, channel]
+        self._logw = np.full(self.max_period, -np.log(self.max_period))
+        self._last_predict = self.channels.uniform()
+
+    def forget(self, retain: float = 0.0) -> None:
+        if retain < 1.0:
+            self._table = retain * self._table + (1.0 - retain) / self.M
+            self._logw = np.full(self.max_period, -np.log(self.max_period))
+            self._last_predict = self._mix()
+
+    def _mix(self) -> np.ndarray:
+        p = np.exp(self._logw) @ self._table[self._row, self.t % self._period]
+        return p / p.sum()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        top = float(np.max(log_emission))
+        e = np.exp(log_emission - top)
+        at = self.t % self._period
+        q = self._table[self._row, at]
+        joint = q * e
+        lik = np.maximum(joint.sum(axis=1), 1e-300)
+        self._table[self._row, at] = ((1.0 - self.hazard) * joint / lik[:, None]
+                                      + self.hazard / self.M)
+        logw = self._logw + np.log(lik)
+        loglik = float(logsumexp(logw))
+        self._logw = logw - loglik
+        self.t += 1
+        self._last_predict = self._mix()
+        return StepResult(loglik=top + loglik, predict_next=self._last_predict)
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    def period(self) -> int:
+        """The most probable period."""
+        return int(self._period[np.argmax(self._logw)])
+
+    @property
+    def n_particles(self) -> int:
+        return self.max_period
 
 
 def _splitmix64_vec(x: np.ndarray) -> np.ndarray:
@@ -1942,7 +2141,14 @@ def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
         return RuleSearchHypothesis(spec.label, channels,
                                     max_lag=spec.options.get("max_lag", 64),
                                     prune=spec.options.get("prune", 18.0),
-                                    heavy=spec.options.get("heavy", True))
+                                    heavy=spec.options.get("heavy", True),
+                                    jump=spec.options.get("jump", 3e-3))
+    if spec.kind == "sweep":
+        return SweepHypothesis(spec.label, channels, hazard=spec.options.get("hazard", 2e-3))
+    if spec.kind == "cycle":
+        return CycleHypothesis(spec.label, channels,
+                               max_period=spec.options.get("max_period", 128),
+                               hazard=spec.options.get("hazard", 0.02))
     if spec.kind == "seed_beam":
         return SeedBeamHypothesis(spec.label, channels,
                                   family=spec.options.get("family", "weak_seed"),
@@ -2116,6 +2322,7 @@ class BankOutput:
     declared_label: str | None     # 'unknown' when H_0 wins
     tau_stop: int | None           # slot of declaration
     stop_score: float              # the stopping statistic this slot
+    refuted_at: int | None = None  # slot at which later hops refuted the declaration
 
     @property
     def top_index(self) -> int:
@@ -2143,6 +2350,8 @@ class HypothesisBank(Expert):
         prior: np.ndarray | None = None,
         h0_floor: float = 0.1,
         min_clean: int = 0,
+        null_margin: float = 0.0,
+        floor_families: frozenset[str] | set[str] | None = None,
     ):
         if emission is None:
             if sensor is None:
@@ -2151,6 +2360,28 @@ class HypothesisBank(Expert):
         self.channels = channels
         self.emission = emission
         self.stopping = stopping or MSPRT(delta=0.05)
+        # Abstention gate against overfitting (none-of-the-above, paper Section 4.5).
+        # The MSPRT posterior only *ranks* the hypotheses in the bank, so on a keyed
+        # hopper the bank has no expert for, the least-bad flexible family (chaos,
+        # Markov) still crosses 1 - delta although it beats the H_0 floor only by the
+        # slim margin a continuous-parameter model gets by overfitting a finite random
+        # sample (~0.08 nats per clean hop on real Bluetooth, vs ~1.3 for a genuine
+        # chaotic source). ``null_margin`` is the minimum average per-clean-hop
+        # log-likelihood ratio a *soft* (non-exact) winner must hold over H_0 before it
+        # may be declared; an exact deterministic claim is governed by refutation
+        # (:meth:`_check_claim`) instead and is never gated here. 0 disables the gate,
+        # which is the default so simulated-identification results are unchanged.
+        self.null_margin = float(null_margin)
+        # Families that are part of the none-of-the-above floor, not declarable answers.
+        # The flexible universal predictors (``markov``, ``chaos``) fit the incidental
+        # low-order structure a real keyed hopper leaves (a PRNG's short-period low bits,
+        # Bluetooth AFH's same-channel repeats) and would be named as the generator,
+        # although that structure is not their generative signature. Listing them here
+        # keeps them in the posterior -- so they still out-rank a specific family on data
+        # they explain -- but bars them from being *declared*: the bank then names a family
+        # only when an exact-recovery expert genuinely matches, and abstains otherwise.
+        # Empty by default, so simulated-identification results are unchanged.
+        self.floor_families = frozenset(floor_families or ())
         # Minimum-evidence gate: never declare before this many clean detections. A
         # deterministic family with K candidates matches n clean hops of a foreign
         # emitter by chance with probability ~K / M^n, and at large M a single chance
@@ -2190,6 +2421,8 @@ class HypothesisBank(Expert):
         self.declared = False
         self.declared_index: int | None = None
         self.tau_stop: int | None = None
+        self.refuted_at: int | None = None
+        self._broken = np.zeros(len(self._EXCEPTION_RATES))
         self._stop_score = float("nan")
         self._n_clean = 0
         self._next_hops = np.tile(self.channels.uniform(), (self.n, 1))
@@ -2212,6 +2445,8 @@ class HypothesisBank(Expert):
         log_e = self.emission.log_emission(obs)
         prev_logpost = self.log_prior + self.cum_loglik  # unnormalised log-posterior
         clean = self._clean_channel(obs)
+        if self.declared and self.refuted_at is None and clean is not None:
+            self._check_claim(clean, log_e)
         for k, h in enumerate(self._hyps):
             res = h.step(log_e)
             self.cum_loglik[k] += res.loglik
@@ -2233,11 +2468,71 @@ class HypothesisBank(Expert):
         if not self.declared and self._n_clean >= self.min_clean:
             decision = self.stopping.decide(self.log_prior, self.cum_loglik)
             self._stop_score = decision.score
-            if decision.stop:
+            if decision.stop and self._hyps[decision.k_star].claim_tested \
+                    and self._passes_null_margin(decision.k_star) \
+                    and self.labels[decision.k_star] not in self.floor_families:
                 self.declared = True
                 self.declared_index = decision.k_star
                 self.tau_stop = self.t
+        elif self.declared and self.refuted_at is None:
+            exception_rate_evidence = logsumexp(self._broken) - np.log(self._broken.size)
+            if (self.posterior()[self.declared_index] < 0.5
+                    or exception_rate_evidence > -np.log(self._REFUTE_ERROR)):
+                self.refuted_at = self.t
         return bank_loglik
+
+    def _passes_null_margin(self, k_star: int) -> bool:
+        """Does a *soft* winner beat the H_0 floor by the required per-hop margin?
+
+        H_0 itself and an exact deterministic claim (its forecast names one channel)
+        are never gated: the former is the abstention target, the latter is governed
+        by :meth:`_check_claim`. For any other winner the average per-clean-hop
+        log-likelihood ratio over H_0 must reach :attr:`null_margin`.
+        """
+        if self.null_margin <= 0.0 or k_star == H0_INDEX:
+            return True
+        if float(self._next_hops[k_star].max()) >= 0.99:          # exact claim
+            return True
+        edge = float(self.cum_loglik[k_star] - self.cum_loglik[H0_INDEX])
+        return edge / max(self._n_clean, 1) >= self.null_margin
+
+    #: a true exact claim is refuted with at most this probability, however long we listen
+    _REFUTE_ERROR = 0.01
+    #: alternatives to "exact": a rule that holds except for this share of hops
+    _EXCEPTION_RATES = np.array([0.03, 0.1, 0.25, 0.5])
+
+    def _check_claim(self, clean: int, log_e: np.ndarray) -> None:
+        """Hold an exact claim to its own promise, whatever the rest of the bank says.
+
+        The posterior only ranks the hypotheses in the bank, so a rule that is wrong one
+        hop in ten still wins if nothing else comes closer. But a deterministic family
+        names the next channel outright, and then a clean slot disagrees only if it is a
+        ghost. ``_broken`` holds, for each exception rate, the log-likelihood ratio of "the
+        rule has exceptions at this rate" to "the rule is exact". Their average is a
+        non-negative martingale with mean 1 if the claim is true, so by Ville's inequality
+        it ever exceeds ``1 / _REFUTE_ERROR`` with probability at most ``_REFUTE_ERROR``.
+        """
+        forecast = self._next_hops[self.declared_index]
+        if forecast.max() < 0.99:                       # not an exact claim (Markov, chaos)
+            return
+        exact = 1.0 - _ghost_probability(log_e)
+        loose = (1.0 - self._EXCEPTION_RATES) * exact
+        if clean == int(np.argmax(forecast)):
+            self._broken += np.log(loose / exact)
+        else:
+            self._broken += np.log((1.0 - loose) / (1.0 - exact))
+
+    @property
+    def claim_stands(self) -> bool:
+        """A family is declared and the hops since have not refuted it.
+
+        ``declared`` and ``tau_stop`` record the *first* declaration and never change, as
+        the stopping-rule guarantees are about that moment. A system that keeps listening
+        should act on this instead. It turns false when the declared family is no longer
+        more likely than the rest of the bank together, or, for a family that names the
+        next channel outright, when it breaks that promise more often than ghosts explain.
+        """
+        return self.declared and self.refuted_at is None
 
     def predict(self) -> np.ndarray:
         """Posterior-weighted next-hop distribution (paper Section 8)."""
@@ -2283,6 +2578,7 @@ class HypothesisBank(Expert):
             declared_label=declared_label,
             tau_stop=self.tau_stop,
             stop_score=self._stop_score,
+            refuted_at=self.refuted_at,
         )
 
     def declared_identity(self) -> str | None:
@@ -2323,6 +2619,13 @@ class FixedShareMixture(Expert):
     The per-slot additive constant that the reduced emission drops is identical
     across experts, so it cancels in the weight normalisation; the mixture is
     therefore invariant to it.
+
+    With ``share_on_silence=False`` the share step is applied only on slots that
+    carry a detection. A slot with nothing detected says little about which
+    expert is right when ``P_d`` is low, yet the share step still bleeds a
+    fraction ``alpha`` of a locked expert's weight to the others; over a long
+    silence that flattens the weights (exp52). The default keeps the original
+    every-slot share.
     """
 
     label = "mixture"
@@ -2337,6 +2640,7 @@ class FixedShareMixture(Expert):
         eta: float = 1.0,
         alpha: float = 0.02,
         labels: list[str] | None = None,
+        share_on_silence: bool = True,
     ):
         if not experts:
             raise ValueError("FixedShareMixture needs at least one expert")
@@ -2355,6 +2659,7 @@ class FixedShareMixture(Expert):
         self.n = len(self.experts)
         self.eta = float(eta)
         self.alpha = float(alpha)
+        self.share_on_silence = bool(share_on_silence)
         self.labels = list(labels) if labels is not None else [
             getattr(h, "label", f"expert{i}") for i, h in enumerate(self.experts)
         ]
@@ -2394,8 +2699,10 @@ class FixedShareMixture(Expert):
         a = self.log_w + self.eta * lls
         a -= logsumexp(a)
         w = np.exp(a)
-        w = (1.0 - self.alpha) * w + self.alpha / self.n
-        self.log_w = np.log(w)
+        if self.share_on_silence or obs.detections:
+            w = (1.0 - self.alpha) * w + self.alpha / self.n
+        with np.errstate(divide="ignore"):       # alpha = 0 can leave an expert at exactly 0
+            self.log_w = np.log(w)
         self.t += 1
         self._last_predict = self._mix_next_hop()
         return mix_loglik
@@ -2445,7 +2752,10 @@ class FixedShareMixture(Expert):
         retain = float(np.clip(retain, 0.0, 1.0))
         for h in self.experts:
             h.forget(retain)
-        self.log_w = retain * self.log_w + (1.0 - retain) * np.full(self.n, -np.log(self.n))
+        uniform = np.full(self.n, -np.log(self.n))
+        # an expert at exactly zero weight (alpha = 0) must not turn 0 * -inf into nan
+        kept = np.where(np.isfinite(self.log_w), self.log_w, -1e300)
+        self.log_w = uniform if retain == 0.0 else retain * kept + (1.0 - retain) * uniform
         self.log_w -= logsumexp(self.log_w)
         self._next_hops = np.tile(self.channels.uniform(), (self.n, 1))
         self._last_predict = self.channels.uniform()

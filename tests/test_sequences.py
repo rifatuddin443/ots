@@ -27,6 +27,7 @@ from fhew.experts import (
 from fhew.generators import make_generator, registered_names
 from fhew.likelihood import SensorAwareEmission
 from fhew.predict import ChannelPredictor, predict_over_episode
+from fhew.sensor import Detection, Observation
 from fhew.sim import make_episode
 
 M = 16
@@ -207,3 +208,19 @@ def test_prediction_specs_carry_the_structured_experts():
     for s in prediction_expert_specs(M):
         if s.kind in ("rule_search", "seed_beam", "bm_adaptive"):
             assert build_hypothesis(s, CH, 64) is not None
+
+
+def test_default_predictor_runs_on_any_channel_count():
+    """Real links rarely have 2^k channels: the LFSR experts drop out, the rest must work."""
+    M = 37                                       # DJI Phantom 3: +15 channels per hop, mod 37
+    pred = ChannelPredictor(ChannelSet.of_size(M), SensorModel(0.8, 0.02))
+    assert not {"lfsr", "filtered_lfsr", "bm_wide"} & set(pred.mixture.labels)
+    seq = (5 + 15 * np.arange(12)) % M
+    calls = []
+    for t, c in enumerate(seq):
+        calls.append(pred.predict_top1())
+        pred.observe(Observation(slot=t, n_channels=M,
+                                 detections=(Detection(slot=t, channel=int(c)),)))
+    assert calls[4:] == seq[4:].tolist()         # the rule is pinned down within four hops
+    labels = set(ChannelPredictor(ChannelSet.of_size(32), SensorModel(0.8, 0.02)).mixture.labels)
+    assert {"lfsr", "filtered_lfsr", "bm_wide"} <= labels

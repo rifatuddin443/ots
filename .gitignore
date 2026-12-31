@@ -12,10 +12,19 @@ dist/
 results/
 data/*.json
 
+# Drone recordings (Zenodo 4264467, 8.6 GB). The hop sequences extracted from them are kept.
+data/tampere/*
+!data/tampere/README.md
+!data/tampere/hops/
+
 # Keep the data/ directory itself
 !data/.gitkeep
 # Vendored dataset provenance (RFUAV Table 4) is source, not generated output
 !data/rfuav_table4.source.json
+!data/rfuav_mavic3pro_hops.source.json
+!data/dronerfa_phantom3_hops.source.json
+# Rusins wearable recordings: device addresses and timelines (exp54)
+!data/rusins_devices.json
 
 # venv / tooling
 .venv/

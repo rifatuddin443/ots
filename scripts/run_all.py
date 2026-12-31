@@ -60,6 +60,12 @@ from experiments import (
     exp41_online_conformal,
     exp42_private_hopper,
     exp43_propose_verify_mix,
+    exp44_rfuav,
+    exp47_tampere_recordings,
+    exp48_recorded_like_hoppers,
+    exp49_tampere_literature,
+    exp45_real_mavic3pro,
+    exp46_real_phantom3,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -110,14 +116,25 @@ EXPERIMENTS = {
     "exp41": exp41_online_conformal,
     "exp42": exp42_private_hopper,
     "exp43": exp43_propose_verify_mix,
+    "exp44": exp44_rfuav,
+    "exp47": exp47_tampere_recordings,
+    "exp48": exp48_recorded_like_hoppers,
+    "exp49": exp49_tampere_literature,
+    "exp45": exp45_real_mavic3pro,
+    "exp46": exp46_real_phantom3,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
 # slow, so the default sweep skips them. Run with ``--only exp28 ... exp34`` (or
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
+#: opt-in (--only): the RL / deep-learning runs, and the real-data tests exp44-exp49,
+#: which read recorded datasets and take minutes to hours. exp50-exp55 (InSecTT BLE,
+#: LOG-a-TEC 6TiSCH, LoED LoRaWAN, Rusins wearable Bluetooth, and the leave-one-protocol
+#: -out test) need the dataset and run standalone with --data.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
-                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43"}
+                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
+                   *(f"exp{i}" for i in range(44, 50))}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -310,6 +327,24 @@ def _headline(name: str, r: dict) -> dict:
                     "mix_lift": {k: {"base": v["base_top1"]["mean"],
                                      "oracle": v["oracle_top1"]["mean"]}
                                  for k, v in r["C"].items()}}
+        if name == "exp44":
+            return {m: {s: round(v["ots"]["top1"], 3) for s, v in d["sensors"].items()}
+                    for m, d in r["models"].items() if "sensors" in d}
+        if name == "exp47":
+            return {rec["name"]: {"M": rec["M"], "top1": rec["measured"]["ots"]["top1"],
+                                  "contested_top1": rec["lossy"]["contested"]["ots"]["top1"]["mean"],
+                                  "bank": rec["identification"]["declared"]}
+                    for rec in r["recordings"]} or {"note": r["meta"].get("error", "none usable")}
+        if name == "exp48":
+            return {k: {a: round(c[a]["top1_late"]["mean"], 3)
+                        for a in ("ots", "ots_no_filters", "same_step", "ppm")}
+                    | {"false_claims": c["false_claims"]} for k, c in r["cells"].items()}
+        if name == "exp49":
+            return {c: {m: round(v["mean"], 3) for m, v in row.items()}
+                    for c, row in r["summary"].items()}
+        if name in ("exp45", "exp46"):
+            return {"next_hop_top1": {m: round(d["top1"], 3) for m, d in r["next_hop"].items()},
+                    "iou_25ms": {m: round(d["iou"], 3) for m, d in r["ahead"].items()}}
         if name == "exp41":
             A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
             return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)

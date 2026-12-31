@@ -112,9 +112,9 @@ prior passive-FH method scores a bank of competing generator families through
 one detection-level likelihood. Without the $H_0$ (“unknown”) option, $24\%$ of unfamiliar emitters are misidentified as algebraic generators; with it, false identifications stay at or below $5\%$ on every sensor.
 
 \item \textbf{A training-free predictor that generalises beyond the bank.}
-A Fixed-Share mixture of the bank's experts and an always-on, training-free
-universal expert keeps predicting hops even for generators the bank does
-not contain (Sec.~\ref{sec:predict}). On a held-out generator it reaches
+A Fixed-Share mixture of the bank's experts and always-on, training-free
+rule-search and universal experts keeps predicting hops even for generators
+the bank does not contain (Sec.~\ref{sec:predict}). On a held-out generator it reaches
 $1.00$ steady-state top-1 accuracy, versus $0.38$ for identification alone
 and $0.09$ for an LSTM trained on the bank's families; on a keyed
 cryptographic generator it correctly falls to chance.
@@ -272,10 +272,11 @@ w_{t+1}\leftarrow(1-\alpha)w_{t+1}+\alpha/N,
 \end{equation}
 and mixes their forecasts, $\hat p_t(c)=\sum_i w_t(i)\,p_i(c)$. The share floor
 $\alpha$ lets a dormant expert recover after a change. The mixture always
-carries a \emph{training-free universal} expert, a gap-robust variable-order
-context-mixing model. When no identification expert fits a new generator, the
-universal expert gains weight and carries the forecast, so the mixture does
-not collapse to the uniform floor. The system also reports the predictability
+carries \emph{training-free} experts that need no bank entry, among them a
+Bayesian rule search over arithmetic, polynomial, recurrence and table hop rules
+and a \emph{universal} expert, a gap-robust variable-order context-mixing model.
+When no identification expert fits a new generator, these experts gain weight
+and carry the forecast, so the mixture does not collapse to the uniform floor. The system also reports the predictability
 score $\kappa_t=1-H(\hat p_t)/\log M$.
 
 \subsection{Switch tracking}
@@ -508,8 +509,8 @@ mismatch band.}
 Fig.~\ref{fig:results} collects the headline prediction results. Panel~(b)
 carries the central claim. On the held-out lagged-Fibonacci generator the
 proposed predictor reaches $1.00$ steady-state top-1, while an
-identification-only bank manages $0.38$. The universal context-mixing expert
-recovers the order-2 rule, which no bank expert can represent. On a keyed
+identification-only bank manages $0.38$. The rule-search expert recovers the
+order-2 rule, which no bank expert can represent. On a keyed
 CSPRNG both correctly fall to chance. Table~\ref{tab:predict} gives the numbers
 at each operating point; the advantage holds on the typical and contested
 sensors.
@@ -739,9 +740,9 @@ almost the same with or without $H_0$, so the reason to include an explicit
 generative $H_0$ is this gap in safety.
 
 Any bank is finite, and an adversary can pick a generator outside it. Because
-the Fixed-Share mixture weights experts by recent skill, the training-free
-universal expert takes over within a few slots. The lagged-Fibonacci result
-($1.00$ vs $0.38$) is the clearest case. Where a source has only statistical
+the Fixed-Share mixture weights experts by recent skill, a training-free
+expert that fits takes over within a few slots. The lagged-Fibonacci result
+($1.00$ vs $0.38$), carried by the rule search, is the clearest case. Where a source has only statistical
 structure (sine map, Markov), the mixture does no better than its best
 statistical learner, and we do not expect any predictor to.
 

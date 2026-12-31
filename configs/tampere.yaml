@@ -1,0 +1,44 @@
+# Which Tampere drone recordings (Zenodo 4264467) to read, and how.
+# Used by: python -m scripts.extract_hops --data-dir data/tampere
+#
+# The format is the one in the dataset's own load_bin.m / example.m. Unlisted files are read
+# with these defaults, and "_1of2" / "_2of2" parts are taken together, so this file only
+# needs the exceptions. File patterns are shell-style globs, matched on the file name.
+
+format:
+  sample_rate: 120000000
+  center_hz: 2440000000
+  byte_order: little          # little | big
+  swap_iq: false
+  offset_bytes: 0
+
+# Format overrides by file name, from the dataset description. Both bands can hold the video
+# downlink *and* a hopping control link, so the 5.8 GHz files are extracted too.
+bands:
+  "*_5G*": {sample_rate: 200000000, center_hz: 5800000000}
+  "Yuneec_typhoon_h_5G*": {center_hz: 5700000000}
+
+# File patterns to leave out.
+skip: []
+
+# One entry per recording that needs more than the defaults. Available settings:
+#   name, files          one hop sequence, possibly over several files
+#   hop_period_ms        fix the slot length instead of estimating it
+#   format               override any format field
+#   other_emitter_mhz    channels of a second transmitter: observed, never the true hop
+#   pair                 two interleaved transmitters that start gap_ms apart: follow the
+#                        "first" or the "second"
+recordings:
+  # Bluetooth LE. An advertiser is on the air too, on the three channels that the standard
+  # reserves for advertising, and in some slots it is stronger than the hop.
+  - name: Parrot_mambo_control_2G
+    files: ["Parrot_mambo_control_2G.bin"]
+    other_emitter_mhz: [2402, 2426, 2480]
+
+  # Every 20 ms frame holds a weak burst and, 5.02 ms later, a strong one on another channel.
+  - name: Yuneec_typhoon_h_2G_strong
+    files: ["Yuneec_typhoon_h_2G_*"]
+    pair: {gap_ms: 5.02, take: second}
+  - name: Yuneec_typhoon_h_2G_weak
+    files: ["Yuneec_typhoon_h_2G_*"]
+    pair: {gap_ms: 5.02, take: first}
