@@ -45,7 +45,7 @@ from fhew.metrics import nexthop_summary, summarize
 from fhew.sensor import SensorModel
 from fhew.sim import JitterModel, run_bank
 
-NAME = "exp44_jitter"
+NAME = "exp60_jitter"
 
 ARMS = ("sync", "aligned", "aligned_generic")
 ARM_STYLE = {   # (colour key, line style / marker)

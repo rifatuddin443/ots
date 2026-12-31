@@ -36,7 +36,7 @@ the enumeration experts line up the wrong hops.
   per slot, so next-channel scoring is unchanged. The default path is draw-for-draw the
   old one.
 
-**Measured (`exp44`, 30 seeds x {lfsr, weak_seed, lcg}, M = 16, window 100, P_d 0.9,
+**Measured (`exp60`, 30 seeds x {lfsr, weak_seed, lcg}, M = 16, window 100, P_d 0.9,
 P_fa 0.02, band 6).** Identification accuracy / next-channel top-1:
 
 | sigma | sync | aligned | aligned, strength unknown |
