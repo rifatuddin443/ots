@@ -20,7 +20,8 @@ Panel A (binary self-blanking, conformal plan fully funded): **CaM nominal** (tr
 ``(0.80, 0.02)``), the two robust designs, and **look-through 1/5** (sensor-free
 calibration on silent slots), with the true sensor swept over the box's interior,
 corners and one point *outside* it. Panel B: the price of sensor uncertainty -- tones
-and coverage of the corner design as the ``P_d`` half-width of the box grows.
+and coverage of the corner design when the sensor is in fact nominal, as the box
+widens in ``P_d`` alone or in ``P_fa`` alone.
 """
 
 from __future__ import annotations
@@ -58,6 +59,27 @@ ARMS = {"CaM nominal": {"si": {"kind": "binary"}, "calibrate_on": "cam"},
         "look-through 1/5": {"look_through": 5, "calibrate_on": "look_through"}}
 
 
+def price_sweep(n_seeds: int, window: int) -> dict:
+    """Tones and coverage of the corner design when the sensor is in fact *nominal*,
+    as the box widens in ``P_d`` alone or in ``P_fa`` alone (the price of robustness)."""
+    price = {"p_d": {}, "p_fa": {}}
+    for gk in ("lfsr", "csprng"):
+        gen, params = GENS[gk]
+        price["p_d"][gk], price["p_fa"][gk] = {}, {}
+        sweeps = ([("p_d", h, ((NOMINAL[0] - h, NOMINAL[0] + h), (NOMINAL[1],) * 2))
+                   for h in PD_WIDTHS]
+                  + [("p_fa", h, ((NOMINAL[0],) * 2, (NOMINAL[1] - h, NOMINAL[1] + h)))
+                     for h in PFA_WIDTHS])
+        for which, h, box in sweeps:
+            jobs = [dict(gen=gen, params=params, seed=s, M=M, alpha=ALPHA, gamma=0.03,
+                         window=window, true_sensor=NOMINAL, believed_sensor=NOMINAL,
+                         si={"kind": "binary"}, calibrate_on="cam", robust_box=box,
+                         cam_robust=True, robust_design="corner")
+                    for s in C.seeds(n_seeds, base=46_500)]
+            price[which][gk][str(h)] = mean_rows(run_jobs(jobs))
+    return price
+
+
 def compute(*, n_seeds=10, quick=False, **_) -> dict:
     window = 400
     if quick:
@@ -72,23 +94,7 @@ def compute(*, n_seeds=10, quick=False, **_) -> dict:
                              window=window, true_sensor=truth, believed_sensor=NOMINAL, **kw)
                         for s in C.seeds(n_seeds, base=46_000)]
                 out[tname][gk][arm] = mean_rows(run_jobs(jobs))
-    price = {"p_d": {}, "p_fa": {}}
-    for gk in ("lfsr", "csprng"):
-        gen, params = GENS[gk]
-        price["p_d"][gk], price["p_fa"][gk] = {}, {}
-        sweeps = ([("p_d", h, ((NOMINAL[0] - h, NOMINAL[0] + h), (NOMINAL[1],) * 2))
-                   for h in PD_WIDTHS]
-                  + [("p_fa", h, ((NOMINAL[0],) * 2, (NOMINAL[1] - h, NOMINAL[1] + h)))
-                     for h in PFA_WIDTHS])
-        for which, h, box in sweeps:
-            # the truth sits at the box corner that is worst for the nominal estimator
-            truth = (box[0][0], box[1][0])
-            jobs = [dict(gen=gen, params=params, seed=s, M=M, alpha=ALPHA, gamma=0.03,
-                         window=window, true_sensor=truth, believed_sensor=NOMINAL,
-                         si={"kind": "binary"}, calibrate_on="cam", robust_box=box,
-                         cam_robust=True, robust_design="corner")
-                    for s in C.seeds(n_seeds, base=46_500)]
-            price[which][gk][str(h)] = mean_rows(run_jobs(jobs))
+    price = price_sweep(n_seeds, window)
     return {"meta": {"M": M, "alpha": ALPHA, "nominal": NOMINAL, "box": BOX,
                      "n_seeds": n_seeds, "window": window, "delta": 0.05,
                      "pd_widths": list(PD_WIDTHS), "pfa_widths": list(PFA_WIDTHS)},
@@ -147,12 +153,19 @@ def main(argv=None):
     p.add_argument("--n-seeds", type=int, default=10)
     p.add_argument("--quick", action="store_true")
     p.add_argument("--plot-only", action="store_true")
+    p.add_argument("--price-only", action="store_true",
+                   help="recompute only panel B into the existing JSON")
     args = p.parse_args(argv)
     jpath = C.RESULTS_DIR / f"{NAME}.json"
-    results = load_json(jpath) if args.plot_only else compute(n_seeds=args.n_seeds,
-                                                              quick=args.quick)
-    if not args.plot_only:
+    if args.price_only:
+        results = load_json(jpath)
+        results["price"] = price_sweep(results["meta"]["n_seeds"], results["meta"]["window"])
         save_json(results, jpath)
+    else:
+        results = load_json(jpath) if args.plot_only else compute(n_seeds=args.n_seeds,
+                                                                  quick=args.quick)
+        if not args.plot_only:
+            save_json(results, jpath)
     fig = plot(results, C.FIG_DIR / f"{NAME}.png")
     print(f"[{NAME}] wrote {jpath} and {fig}")
     for t, G in results["results"].items():

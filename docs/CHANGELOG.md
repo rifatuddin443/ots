@@ -11,6 +11,35 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-31 — CaM: calibration that survives self-blanking, with floors and a converse
+
+Proposition 1 only covered the clean sub-stream, because under self-blanking the label
+is censored exactly when the jam lands. This entry adds:
+
+- **CaM** (`fhew/cam.py`, Theorem 11): an unbiased per-slot measurement of the miss
+  bit from the sensor model, fed to ACI, with a deterministic full-stream bound and an
+  anytime-valid Bennett-mixture confidence sequence.
+- **Observability** (Proposition 10) and the **HCR floor** (Theorem 12): CaM is optimal
+  on hit slots and within 2x worst case.
+- A **self-interference sensor** (`fhew/selfint.py`) and per-channel emission
+  likelihoods (`fhew/sensor.py`).
+- The **minimax tone-spend converse** (Theorem 13, `fhew/theory.py`).
+- **Robust risk control** over a sensor box (Proposition 14).
+
+`OTSJammer` gains `cam=`, `cam_robust=` and `horizon=`. The deterministic experts
+precomputed only 256 slots, which silently broke blanked engagements longer than
+that. Experiments `exp44`-`exp46` are registered opt-in in `scripts.run_all`; tests
+are in `tests/test_cam.py`. Results are in the README section. Caveats:
+
+- The predictor itself is blinded inside the set; CaM fixes calibration, not
+  prediction.
+- The certificate is loose: the bound is 0.15-0.32 against a true miss of about 0.10.
+- At high isolation, CSPRNG coverage with partial evidence is 0.885-0.89, slightly
+  under target.
+- Unmodelled receiver memory breaks the guarantee.
+
+---
+
 ## 2026-12-08 — PSRO certificate: random-barrage jammer closes the oracle gap
 
 The exp28 certificate reported a meta-Nash denial of **0.074** with exploitability
