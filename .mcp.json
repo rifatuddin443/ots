@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "google-scholar": {
+      "command": "python",
+      "args": ["/home/user/Google-Scholar-MCP-Server/google_scholar_server.py"]
+    }
+  }
+}
