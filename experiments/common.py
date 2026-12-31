@@ -112,12 +112,12 @@ def draw_episode_params(gen_name: str, rng: np.random.Generator, *,
 def episode_for(gen_name: str, channels: ChannelSet, sensor: SensorModel, window: int,
                 seed: int, *, gen_params: dict | None = None,
                 target_labels: set[str] | None = None,
-                lcg_keyspace: int = LCG_KEYSPACE) -> Episode:
+                lcg_keyspace: int = LCG_KEYSPACE, jitter=None) -> Episode:
     rng = np.random.default_rng(seed)
     if gen_params is None:
         gen_params = draw_episode_params(gen_name, rng, lcg_keyspace=lcg_keyspace)
     ep = make_episode(gen_name, channels, sensor, window, rng,
-                      gen_params=gen_params, seed=seed)
+                      gen_params=gen_params, seed=seed, jitter=jitter)
     if target_labels is not None:
         ep.set_target(target_labels)
     return ep

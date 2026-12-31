@@ -11,6 +11,61 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-31 — Timing-jitter tolerance: alignment-marginalised likelihood
+
+The pipeline was slot-synchronous: it assumed hop `k` is seen in slot `k`. An emitter
+with dwell jitter or an unknown start phase breaks that. A long dwell is seen twice
+(an insertion), a short one is never seen (a deletion, shifting every later hop), and
+the enumeration experts line up the wrong hops.
+
+**Change.**
+- `fhew/align.py` (new). `AlignmentModel` is the transition law of an alignment lattice
+  (match / insertion / deletion, a drift band `|d| <= W`, an unknown-phase prior).
+  `AlignedTrajectoryFilter` is the banded pair-HMM forward pass over `(candidate, drift)`
+  cells. Each cell scores a slot with `SensorModel.emission_loglikelihood`, so the M-ary
+  `(P_d, P_fa)` channel is reused unchanged. It works in log space and returns the same
+  reduced one-step log-likelihood as `DeterministicTrajectoryFilter`; with no insertions,
+  deletions or phase it equals that filter exactly. Cost is `O(K T W^2)`.
+- `fhew/experts.py`: `AlignedDeterministicHypothesis` and the `aligned_deterministic`
+  spec kind. The bank, MSPRT / e-process stopping and `FixedShareMixture` are untouched.
+  `fhew/config.py`: `aligned_specs(specs, model)` swaps only the hop-indexed enumeration
+  experts; H_0 and Markov read no hop index and are unchanged.
+- `fhew/sim.py`: `JitterModel(sigma, phase_max)`. Dwells are Gamma with mean 1 slot and
+  std `sigma`, sampled at integer slot times. `make_episode(..., jitter=...)` or
+  `hop_index=...` (an explicit pattern). With jitter, `true_channels` is what is on air
+  per slot, so next-channel scoring is unchanged. The default path is draw-for-draw the
+  old one.
+
+**Measured (`exp60`, 30 seeds x {lfsr, weak_seed, lcg}, M = 16, window 100, P_d 0.9,
+P_fa 0.02, band 6).** Identification accuracy / next-channel top-1:
+
+| sigma | sync | aligned | aligned, strength unknown |
+|---|---|---|---|
+| 0.00 | 1.00 / 0.59 | 1.00 / 0.59 | 1.00 / 0.59 |
+| 0.10 | 0.91 / 0.54 | 1.00 / 0.58 | 1.00 / 0.58 |
+| 0.20 | 0.83 / 0.48 | 0.99 / 0.53 | 0.99 / 0.53 |
+| 0.30 | 0.67 / 0.39 | 1.00 / 0.46 | 1.00 / 0.49 |
+| 0.40 | 0.46 / 0.28 | 0.99 / 0.41 | 0.97 / 0.42 |
+| 0.00, start phase <= 3 | 0.53 / 0.37 | 1.00 / 0.58 | 1.00 / 0.57 |
+
+**Reading.** The synchronous bank degrades steadily, not abruptly: it is 0.91 at
+sigma 0.1 and falls off past 0.3, where its false-identification rate reaches 0.26 at
+0.4 (aligned: 0.01). Almost all of the loss is on the non-cyclic generators (`weak_seed`,
+`lcg`); LFSR is partly protected because state enumeration absorbs a one-hop shift and
+MSPRT often stops before the first slip. An unknown start phase alone drops the
+synchronous bank to 0.30 on `weak_seed` / `lcg`. The aligned bank stays at 0.97 or
+better everywhere, including with a fixed generic jitter prior (5% / 5%) that is not told
+the strength. The aligned bank is run mismatched on purpose: the generator has memory,
+the lattice assumes a first-order drift.
+
+Aligned top-1 still falls with sigma. Part of that is probably irreducible (the next
+slot may repeat or skip a hop), but the ceiling was not measured here. Top-1 is the
+bank's posterior-weighted prediction averaged over the whole window, including the slots
+before identification. Only the identification bank was swept; the Fixed-Share
+predictor with aligned experts is tested (`tests/test_align.py`) but not swept.
+
+---
+
 ## 2026-12-30 — Search for the channel count, opt-in (`exp56`)
 
 `prediction_expert_specs(M, any_modulus=True)` adds the `step_mod` family to rule search: constant
