@@ -1,0 +1,141 @@
+{
+  "meta": {
+    "M": 16,
+    "window": 140,
+    "n_seeds": 30,
+    "p_d": 0.95,
+    "p_fa": 0.01,
+    "alpha": 0.1,
+    "target_coverage": 0.9,
+    "gamma": 0.03,
+    "chance": 0.0625,
+    "pool": [
+      "lfsr",
+      "lcg",
+      "markov",
+      "lagged_fib",
+      "csprng"
+    ],
+    "metric": "conformal next-channel coverage + set size (tones)"
+  },
+  "calibration": {
+    "target": [
+      0.6,
+      0.7,
+      0.8,
+      0.9,
+      0.95
+    ],
+    "conformal": [
+      0.8517910447761193,
+      0.8909452736318407,
+      0.9285074626865671,
+      0.9658706467661692,
+      0.9846268656716419
+    ],
+    "top1": 0.6622388059701493,
+    "top3": 0.7340796019900496
+  },
+  "operating_point": {
+    "lfsr": {
+      "coverage": 0.9997512437810945,
+      "mean_set_size": 1.0552238805970149,
+      "kappa": 0.9448125345637646,
+      "jam_hit_rate": 0.9997512437810945,
+      "top3_coverage": 1.0,
+      "conf_tones_coverage": 1.0,
+      "conf_tones_mean": 2.0970149253731343,
+      "group": "in_bank"
+    },
+    "weak_seed": {
+      "coverage": 0.9997512437810946,
+      "mean_set_size": 1.0549751243781096,
+      "kappa": 0.94411516650625,
+      "jam_hit_rate": 0.9997512437810946,
+      "top3_coverage": 1.0,
+      "conf_tones_coverage": 1.0,
+      "conf_tones_mean": 2.096019900497512,
+      "group": "in_bank"
+    },
+    "lcg": {
+      "coverage": 0.9997512437810945,
+      "mean_set_size": 1.048009950248756,
+      "kappa": 0.9445505947292857,
+      "jam_hit_rate": 0.9997512437810945,
+      "top3_coverage": 1.0,
+      "conf_tones_coverage": 1.0,
+      "conf_tones_mean": 2.0890547263681594,
+      "group": "in_bank"
+    },
+    "logistic": {
+      "coverage": 0.9477611940298506,
+      "mean_set_size": 2.5400497512437803,
+      "kappa": 0.6085248653388982,
+      "jam_hit_rate": 0.9477611940298506,
+      "top3_coverage": 0.9552238805970148,
+      "conf_tones_coverage": 0.9992537313432837,
+      "conf_tones_mean": 6.870895522388059,
+      "group": "in_bank"
+    },
+    "markov": {
+      "coverage": 0.9228855721393033,
+      "mean_set_size": 13.326119402985073,
+      "kappa": 0.05228870497673091,
+      "jam_hit_rate": 0.9228855721393033,
+      "top3_coverage": 0.48731343283582085,
+      "conf_tones_coverage": 0.9853233830845771,
+      "conf_tones_mean": 15.258706467661689,
+      "group": "in_bank"
+    },
+    "lagged_fib": {
+      "coverage": 0.9995024875621891,
+      "mean_set_size": 1.3054726368159204,
+      "kappa": 0.9248751975384786,
+      "jam_hit_rate": 0.9995024875621891,
+      "top3_coverage": 0.9955223880597015,
+      "conf_tones_coverage": 0.9997512437810946,
+      "conf_tones_mean": 2.336318407960199,
+      "group": "new_algorithm"
+    },
+    "quadratic_cg": {
+      "coverage": 1.0,
+      "mean_set_size": 1.155223880597015,
+      "kappa": 0.9348103869066977,
+      "jam_hit_rate": 1.0,
+      "top3_coverage": 0.9992537313432837,
+      "conf_tones_coverage": 1.0,
+      "conf_tones_mean": 2.182835820895522,
+      "group": "new_algorithm"
+    },
+    "sine_map": {
+      "coverage": 0.8992537313432835,
+      "mean_set_size": 4.495273631840797,
+      "kappa": 0.5188297114259968,
+      "jam_hit_rate": 0.8992537313432835,
+      "top3_coverage": 0.8333333333333333,
+      "conf_tones_coverage": 0.9763681592039803,
+      "conf_tones_mean": 8.222885572139303,
+      "group": "new_algorithm"
+    },
+    "csprng": {
+      "coverage": 0.9074626865671641,
+      "mean_set_size": 14.3636815920398,
+      "kappa": 0.009479433768921188,
+      "jam_hit_rate": 0.9074626865671641,
+      "top3_coverage": 0.18756218905472638,
+      "conf_tones_coverage": 0.9925373134328359,
+      "conf_tones_mean": 15.883582089552242,
+      "group": "control"
+    }
+  },
+  "set_size_floor": {
+    "assumption": "H(X|Y) = log M (maximally unpredictable source)",
+    "alpha": 0.1,
+    "M": 16,
+    "floor_set_size": 11.14939703060823,
+    "floor_log2_size": 3.4788937849007984,
+    "note": "binding only for the keyed-CSPRNG control; predictable sources have smaller H(X|Y) and a lower floor.",
+    "control_mean_set_size": 14.3636815920398,
+    "control_at_or_above_floor": true
+  }
+}

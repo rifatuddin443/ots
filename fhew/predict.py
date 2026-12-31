@@ -3,7 +3,7 @@
 This is the object that answers the headline question — *what channel will the
 emitter hop to next?* — rather than *which generator is it?*. It wraps a
 :class:`~fhew.experts.FixedShareMixture` over a bank of experts that always
-includes a zero-shot universal predictor, so it keeps producing a sharp next-hop
+includes a training-free universal predictor, so it keeps producing a sharp next-hop
 distribution even for a generator no expert was built for (thesis §4.2).
 
 Usage

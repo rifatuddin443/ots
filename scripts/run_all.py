@@ -70,6 +70,13 @@ from experiments import (
     exp57_switch_baselines,
     exp58_noisy_feedback,
     exp59_rule_ablation,
+    exp61_prediction_ablation,
+    exp62_reject_option,
+    exp63_prediction_calibration,
+    exp64_robustness,
+    exp65_channel_scaling,
+    exp66_h0_floor_sweep,
+    exp67_model_converse,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -130,6 +137,13 @@ EXPERIMENTS = {
     "exp57": exp57_switch_baselines,
     "exp58": exp58_noisy_feedback,
     "exp59": exp59_rule_ablation,
+    "exp61": exp61_prediction_ablation,
+    "exp62": exp62_reject_option,
+    "exp63": exp63_prediction_calibration,
+    "exp64": exp64_robustness,
+    "exp65": exp65_channel_scaling,
+    "exp66": exp66_h0_floor_sweep,
+    "exp67": exp67_model_converse,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
