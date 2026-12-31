@@ -70,6 +70,16 @@ LCG_SEED_MAX = 256
 WEAK_KEYSPACE = 256
 NEEDS_POW2 = {"lfsr", "filtered_lfsr"}
 METHODS = ("proposed", "id_only", "markov1", "ppm", "rule")
+#: abstention gate: a soft family must beat the H_0 floor by this many nats per clean hop
+#: before the bank declares it. Calibrated below the per-hop edge of a genuine chaotic
+#: source (>= 0.68) and well above the overfit a flexible family gets on a keyed hopper
+#: (~0.08); keeps the bank from naming a generator for the BR/EDR rule it has no expert for.
+NULL_MARGIN = 0.5
+#: the flexible catch-all predictors are part of the none-of-the-above floor, not
+#: declarable families: a real keyed hopper leaves incidental low-order structure (a
+#: PRNG's short-period low bits, AFH same-channel repeats) that they fit but did not
+#: generate, so the bank would otherwise name one of them instead of abstaining.
+FLOOR_FAMILIES = frozenset({"markov", "chaos"})
 DEFAULT_META = Path(__file__).resolve().parents[1] / "data" / "rusins_devices.json"
 
 
@@ -150,7 +160,8 @@ def _models(p_d: float, p_fa: float, window: int):
             ch, sensor,
             ChannelPredictor(ch, sensor, specs=pred_specs(), horizon=window + 8),
             ChannelPredictor(ch, sensor, specs=id_only_specs(), horizon=window + 8),
-            build_bank(ch, window, sensor, bank_specs(), stopping={"kind": "msprt", "delta": 0.05}),
+            build_bank(ch, window, sensor, bank_specs(), stopping={"kind": "msprt", "delta": 0.05},
+                       null_margin=NULL_MARGIN, floor_families=FLOOR_FAMILIES),
         )
     return _MODELS[key]
 
@@ -235,7 +246,8 @@ def run_task(task: dict) -> dict:
     ep = Episode(true_label="bredr", true_channels=np.maximum(true, 0), observations=obs, window=W,
                  channels=ch, p_d=sensor.p_d, p_fa=sensor.p_fa, seed=0, target_label="unknown")
     r = run_bank(bank, ep, eval_nexthop=False)
-    out["bank"] = {"decision": r.decision_label, "declared": bool(r.declared), "tau": int(r.tau_stop)}
+    out["bank"] = {"decision": r.decision_label if r.declared else "unknown",
+                   "declared": bool(r.declared), "tau": int(r.tau_stop)}
     out["seconds"] = time.perf_counter() - t0
     return out
 

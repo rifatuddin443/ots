@@ -72,6 +72,7 @@ class ChannelPredictor:
         retain: float = 0.0,
         detector_kwargs: dict | None = None,
         share_on_silence: bool = True,
+        extra_experts: list | None = None,
     ):
         self.channels = channels
         self.M = channels.size
@@ -79,9 +80,17 @@ class ChannelPredictor:
         self.specs = specs if specs is not None else prediction_expert_specs(channels.size)
         self.horizon = int(horizon)
         experts = [build_hypothesis(s, channels, self.horizon) for s in self.specs]
+        labels = [s.label for s in self.specs]
+        # Pre-built mixture members (already a Hypothesis), e.g. a published-protocol
+        # expert (experiments.protocol_experts) added for the leave-one-protocol-out
+        # test. They join next to the spec-built experts and are weighted by realised
+        # skill like any other, so adding one is safe and removing it is a clean ablation.
+        for h in extra_experts or []:
+            experts.append(h)
+            labels.append(getattr(h, "label", f"extra{len(labels)}"))
         self.mixture = FixedShareMixture(
             channels, experts, sensor=sensor, eta=eta, alpha=alpha,
-            labels=[s.label for s in self.specs], share_on_silence=share_on_silence,
+            labels=labels, share_on_silence=share_on_silence,
         )
         # Optional regime monitor: watches the mixture's one-step surprise and, on
         # a change-point, flushes the context (resets weights AND forgets the

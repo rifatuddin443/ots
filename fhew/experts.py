@@ -2350,6 +2350,8 @@ class HypothesisBank(Expert):
         prior: np.ndarray | None = None,
         h0_floor: float = 0.1,
         min_clean: int = 0,
+        null_margin: float = 0.0,
+        floor_families: frozenset[str] | set[str] | None = None,
     ):
         if emission is None:
             if sensor is None:
@@ -2358,6 +2360,28 @@ class HypothesisBank(Expert):
         self.channels = channels
         self.emission = emission
         self.stopping = stopping or MSPRT(delta=0.05)
+        # Abstention gate against overfitting (none-of-the-above, paper Section 4.5).
+        # The MSPRT posterior only *ranks* the hypotheses in the bank, so on a keyed
+        # hopper the bank has no expert for, the least-bad flexible family (chaos,
+        # Markov) still crosses 1 - delta although it beats the H_0 floor only by the
+        # slim margin a continuous-parameter model gets by overfitting a finite random
+        # sample (~0.08 nats per clean hop on real Bluetooth, vs ~1.3 for a genuine
+        # chaotic source). ``null_margin`` is the minimum average per-clean-hop
+        # log-likelihood ratio a *soft* (non-exact) winner must hold over H_0 before it
+        # may be declared; an exact deterministic claim is governed by refutation
+        # (:meth:`_check_claim`) instead and is never gated here. 0 disables the gate,
+        # which is the default so simulated-identification results are unchanged.
+        self.null_margin = float(null_margin)
+        # Families that are part of the none-of-the-above floor, not declarable answers.
+        # The flexible universal predictors (``markov``, ``chaos``) fit the incidental
+        # low-order structure a real keyed hopper leaves (a PRNG's short-period low bits,
+        # Bluetooth AFH's same-channel repeats) and would be named as the generator,
+        # although that structure is not their generative signature. Listing them here
+        # keeps them in the posterior -- so they still out-rank a specific family on data
+        # they explain -- but bars them from being *declared*: the bank then names a family
+        # only when an exact-recovery expert genuinely matches, and abstains otherwise.
+        # Empty by default, so simulated-identification results are unchanged.
+        self.floor_families = frozenset(floor_families or ())
         # Minimum-evidence gate: never declare before this many clean detections. A
         # deterministic family with K candidates matches n clean hops of a foreign
         # emitter by chance with probability ~K / M^n, and at large M a single chance
@@ -2444,7 +2468,9 @@ class HypothesisBank(Expert):
         if not self.declared and self._n_clean >= self.min_clean:
             decision = self.stopping.decide(self.log_prior, self.cum_loglik)
             self._stop_score = decision.score
-            if decision.stop and self._hyps[decision.k_star].claim_tested:
+            if decision.stop and self._hyps[decision.k_star].claim_tested \
+                    and self._passes_null_margin(decision.k_star) \
+                    and self.labels[decision.k_star] not in self.floor_families:
                 self.declared = True
                 self.declared_index = decision.k_star
                 self.tau_stop = self.t
@@ -2454,6 +2480,21 @@ class HypothesisBank(Expert):
                     or exception_rate_evidence > -np.log(self._REFUTE_ERROR)):
                 self.refuted_at = self.t
         return bank_loglik
+
+    def _passes_null_margin(self, k_star: int) -> bool:
+        """Does a *soft* winner beat the H_0 floor by the required per-hop margin?
+
+        H_0 itself and an exact deterministic claim (its forecast names one channel)
+        are never gated: the former is the abstention target, the latter is governed
+        by :meth:`_check_claim`. For any other winner the average per-clean-hop
+        log-likelihood ratio over H_0 must reach :attr:`null_margin`.
+        """
+        if self.null_margin <= 0.0 or k_star == H0_INDEX:
+            return True
+        if float(self._next_hops[k_star].max()) >= 0.99:          # exact claim
+            return True
+        edge = float(self.cum_loglik[k_star] - self.cum_loglik[H0_INDEX])
+        return edge / max(self._n_clean, 1) >= self.null_margin
 
     #: a true exact claim is refuted with at most this probability, however long we listen
     _REFUTE_ERROR = 0.01

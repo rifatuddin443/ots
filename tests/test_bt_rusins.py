@@ -110,3 +110,83 @@ def test_exp54_episode_scores_single_detection_slots_and_the_rule():
     # a few clocks fit the first half; the online filter may miss a hop before it settles
     assert r["rule"]["fit"] and r["rule"]["top1_steady"] >= 0.95
     assert r["proposed"]["n_scored"] == r["ppm"]["n_scored"] == int(np.sum(np.delete(k, 10) >= 1))
+
+
+def test_null_margin_mechanism_and_preserves_genuine_sources():
+    """The abstention gate (exp54): a soft winner must beat H_0 by the per-hop
+    margin; H_0 and exact claims are exempt; a genuine chaotic source still clears it."""
+    import numpy as np
+    from fhew.channels import ChannelSet
+    from fhew.sensor import SensorModel
+    from fhew.config import build_bank
+    from fhew.generators import make_generator
+    from experiments import exp54_bluetooth_rusins as E54
+
+    M = 79
+    ch = ChannelSet.of_size(M)
+    sensor = SensorModel(p_d=0.6, p_fa=1e-4)
+    bank = build_bank(ch, 320, sensor, E54.bank_specs(),
+                      stopping={"kind": "msprt", "delta": 0.05}, null_margin=0.5)
+    bank.reset()
+    soft = next(k for k, h in enumerate(bank._hyps) if h.label == "chaos")
+    bank._n_clean = 100
+    bank.cum_loglik[0] = 0.0                       # H_0
+    bank._next_hops[soft] = ch.uniform()          # a soft (non-exact) forecast
+    bank.cum_loglik[soft] = 40.0                   # 0.40 nats / hop: below the gate
+    assert not bank._passes_null_margin(soft)
+    bank.cum_loglik[soft] = 70.0                   # 0.70 nats / hop: above the gate
+    assert bank._passes_null_margin(soft)
+    assert bank._passes_null_margin(0)             # H_0 is never gated
+    exact = next((k for k, h in enumerate(bank._hyps) if h.label in ("lcg_full", "weak_seed")), None)
+    if exact is not None:                          # an exact claim is exempt (refutation governs)
+        bank._next_hops[exact] = np.eye(M)[3]
+        bank.cum_loglik[exact] = 1.0
+        assert bank._passes_null_margin(exact)
+
+    # safety: a genuine chaotic source still declares with the gate on (no false negative).
+    seq = make_generator("logistic", M, rng=np.random.default_rng(2)).sequence(300)
+    obs = sensor.observe(np.asarray(seq), ch, np.random.default_rng(2))
+    b2 = build_bank(ch, 320, sensor, E54.bank_specs(),
+                    stopping={"kind": "msprt", "delta": 0.05}, null_margin=E54.NULL_MARGIN)
+    b2.reset()
+    declared = False
+    for o in obs:
+        b2.update(o)
+        declared = declared or b2.declared
+    assert declared
+
+
+def test_floor_families_bar_declaration_but_keep_posterior():
+    """markov/chaos as the none-of-the-above floor (exp54): a bank with them listed as
+    floor families never *declares* them, while an exact-recovery family still declares."""
+    import numpy as np
+    from fhew.channels import ChannelSet
+    from fhew.sensor import SensorModel
+    from fhew.config import build_bank
+    from fhew.generators import make_generator
+    from experiments import exp54_bluetooth_rusins as E54
+
+    M = 79
+    ch = ChannelSet.of_size(M)
+    sensor = SensorModel(p_d=0.6, p_fa=1e-4)
+
+    def run(seq, floor):
+        rng = np.random.default_rng(0)
+        obs = sensor.observe(np.asarray(seq), ch, rng)
+        bank = build_bank(ch, len(seq) + 8, sensor, E54.bank_specs(),
+                          stopping={"kind": "msprt", "delta": 0.05}, floor_families=floor)
+        bank.reset()
+        for o in obs:
+            bank.update(o)
+            if bank.declared:
+                return bank._hyps[bank.declared_index].label
+        return None
+
+    chaos = make_generator("logistic", M, rng=np.random.default_rng(2)).sequence(300)
+    # with the flexible families declarable, a chaotic stream is named 'chaos';
+    # as floor families, the same stream abstains.
+    assert run(chaos, frozenset()) == "chaos"
+    assert run(chaos, E54.FLOOR_FAMILIES) is None
+    # an exact-recovery family is unaffected by the floor list.
+    lcg = make_generator("lcg_full", M, rng=np.random.default_rng(3)).sequence(300)
+    assert run(lcg, E54.FLOOR_FAMILIES) == "lcg_full"

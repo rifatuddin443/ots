@@ -129,9 +129,9 @@ EXPERIMENTS = {
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 #: opt-in (--only): the RL / deep-learning runs, and the real-data tests exp44-exp49,
-#: which read recorded datasets and take minutes to hours. exp50-exp54 (InSecTT BLE,
-#: LOG-a-TEC 6TiSCH, LoED LoRaWAN, Rusins wearable Bluetooth) need the dataset and run
-#: standalone with --data.
+#: which read recorded datasets and take minutes to hours. exp50-exp55 (InSecTT BLE,
+#: LOG-a-TEC 6TiSCH, LoED LoRaWAN, Rusins wearable Bluetooth, and the leave-one-protocol
+#: -out test) need the dataset and run standalone with --data.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
                    *(f"exp{i}" for i in range(44, 50))}

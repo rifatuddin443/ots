@@ -971,6 +971,37 @@ python -m experiments.exp53_lorawan_loed --data LoED_LoRaWAN_at_edge_dataset.zip
 python -m experiments.exp54_bluetooth_rusins --data _decoded_data --literature
 ```
 
+## Improving the results, honestly (`exp55`, and the abstention fix)
+
+The low prediction scores on exp53/exp54 are a property of the emitters, not of OTS: these are
+keyed pseudo-random hoppers, and without the key most hops are unpredictable. Three follow-ups
+(see `docs/CHANGELOG.md` for the numbers):
+
+1. **The bank no longer over-declares.** The identification bank used to name a generator family
+   on 291/292 Bluetooth windows and 156/200 LoRaWAN windows -- for hoppers it has no expert for.
+   The flexible `chaos` and `markov` experts were fitting incidental low-order structure (a PRNG's
+   short-period low bits, Bluetooth AFH's same-channel repeats) and being crowned by the posterior.
+   They are now treated as part of the none-of-the-above floor, not as declarable answers
+   (`floor_families`), so the bank declares a family only when an exact-recovery expert genuinely
+   matches: exp54 now abstains on 290/292 windows, exp53 on 189/200. Prediction is unchanged, and
+   every simulated-identification result is unchanged (the gate defaults off).
+
+2. **Protocol experts, proven not to be leakage (`exp55`).** A protocol expert gets a published
+   standard's hop *algorithm* and recovers its hidden state by search -- never the answer. The
+   leave-one-protocol-out test runs the predictor with and without it: with the expert, LoRaWAN
+   reaches 1.00 and Bluetooth up to 1.00 where the rule is recovered; without it, prediction falls
+   back to the rule-blind number (0.44 / 0.26) and the protocol-free bank abstains (15/15, 20/20).
+   The protocol score is therefore an oracle, reported separately, never OTS's own number.
+
+   ```bash
+   python -m experiments.exp55_leave_one_protocol_out --rusins-dir <decoded folder>
+   ```
+
+3. **The universal predictor is already near its ceiling.** Sharpening the context expert does not
+   help (second-half top-1 stays ~0.40 on the LoRaMac-node devices across orders 4-8); the gap to
+   the n-gram ceiling (0.55) is training data, not the model -- a 400-uplink cold-start window
+   cannot fill an order-2 context. Longer windows recover part of it (0.46 -> 0.50), a data effect.
+
 ## Real radios: OTS on the RFUAV recordings (`exp44`)
 
 Every other experiment draws its hop sequence from `fhew.generators`. `exp44` runs OTS on

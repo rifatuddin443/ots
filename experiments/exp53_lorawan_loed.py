@@ -70,6 +70,12 @@ DRAWS = (1, 2)          # generator draws per uplink the rule check tries
 CHECK_N = 400           # heard uplinks the rule check must reproduce exactly
 LCG_SEED_MAX = 256      # exp14's enumeration ranges
 WEAK_KEYSPACE = 256
+NULL_MARGIN = 0.5
+#: the flexible catch-all predictors are part of the none-of-the-above floor, not
+#: declarable families: a real keyed hopper leaves incidental low-order structure (a
+#: PRNG's short-period low bits, AFH same-channel repeats) that they fit but did not
+#: generate, so the bank would otherwise name one of them instead of abstaining.
+FLOOR_FAMILIES = frozenset({"markov", "chaos"})       # abstention gate (see exp54): nats/clean-hop a soft family needs over H_0
 NEEDS_POW2 = {"lfsr", "filtered_lfsr"}
 METHODS = ("proposed", "id_only", "markov1", "ppm", "rule")
 
@@ -171,7 +177,8 @@ def _models(M: int, p_d: float, window: int):
             ch, sensor,
             ChannelPredictor(ch, sensor, specs=pred_specs(M), horizon=window + 8),
             ChannelPredictor(ch, sensor, specs=id_only_specs(M), horizon=window + 8),
-            build_bank(ch, window, sensor, bank_specs(M), stopping={"kind": "msprt", "delta": 0.05}),
+            build_bank(ch, window, sensor, bank_specs(M), stopping={"kind": "msprt", "delta": 0.05},
+                       null_margin=NULL_MARGIN, floor_families=FLOOR_FAMILIES),
         )
     return _MODELS[key]
 
@@ -242,7 +249,8 @@ def run_task(task: dict) -> dict:
     ep = Episode(true_label="lorawan", true_channels=np.maximum(true, 0), observations=obs,
                  window=W, channels=ch, p_d=sensor.p_d, p_fa=0.0, seed=0, target_label="unknown")
     r = run_bank(bank, ep, eval_nexthop=False)
-    out["bank"] = {"decision": r.decision_label, "declared": bool(r.declared), "tau": int(r.tau_stop)}
+    out["bank"] = {"decision": r.decision_label if r.declared else "unknown",
+                   "declared": bool(r.declared), "tau": int(r.tau_stop)}
     out["seconds"] = time.perf_counter() - t0
     return out
 

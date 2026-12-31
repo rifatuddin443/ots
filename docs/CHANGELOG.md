@@ -11,6 +11,64 @@ the README; this file is the index to it.
 
 ---
 
+## 2026-12-31 — Honest improvements: abstention fix, protocol experts, and a leave-one-out test
+
+Follow-up to exp53/exp54, in answer to two questions: can the results be improved, and is a
+rule-aware expert cheating? Three changes, all with the measurements behind them.
+
+**The bank's false identifications are fixed (`fhew/experts.py`, exp53/exp54).** exp54's
+identification bank named a generator family in 291 of 292 Bluetooth windows (and exp53's in
+156 of 200 LoRaWAN windows) for keyed hoppers it has no expert for. The cause: the flexible
+catch-all experts `chaos` and `markov` fit the *incidental* low-order structure a real keyed
+hopper leaves -- a PRNG's short-period low bits, Bluetooth AFH's same-channel repeats -- and the
+MSPRT posterior, which only ranks the hypotheses in the bank, then crowns one of them. A per-hop
+likelihood-ratio floor against H_0 (`null_margin`) was not enough on its own, because that
+structure is real and clears any margin a genuine chaotic source does. The fix is conceptual:
+`chaos` and `markov` are **part of the none-of-the-above floor, not declarable answers**
+(`floor_families`). They still compete in the posterior -- so they correctly out-rank a specific
+family on data they explain -- but the bank declares a family only when an *exact-recovery*
+expert genuinely matches, and abstains otherwise. Result: exp54 abstains on 290/292 windows
+(2 `lcg`), exp53 on 189/200 (the 11 residual are exact claims, governed by refutation). Both
+default off, so every simulated-identification result (exp12, exp13, exp21, exp22, ...) is
+unchanged; the suite confirms it. Genuine sources still identify (sim check: LFSR/LCG/weak-seed
+declare 9-10/10 with the floor on). Next-hop prediction is byte-for-byte unchanged -- this is an
+abstention fix, not an accuracy change.
+
+**Protocol experts, and the leave-one-protocol-out test (`experiments/protocol_experts.py`,
+`exp55`).** A protocol expert is given a published standard's hop *algorithm* (Semtech
+LoRaMac-node's channel choice; the Bluetooth BR/EDR hop kernel) and recovers its hidden state
+(the PRNG seed, the master clock) from the observed hops by exhaustive search -- never the
+answer. It joins the Fixed-Share mixture like any other expert (`ChannelPredictor` gains
+`extra_experts`). exp55 runs the predictor with and without it on the same real streams:
+
+| Data | n | with expert | without (rule-blind) | expert weight | bank abstains |
+| --- | --- | --- | --- | --- | --- |
+| LoED LoRaWAN | 15 | 1.000 | 0.444 | 0.97 | 15/15 |
+| Rusins Bluetooth | 20 | 0.572 | 0.261 | 0.30 | 20/20 |
+
+Removing the expert drops prediction to OTS's rule-blind number and the protocol-free bank
+abstains, so the protocol score is entirely attributable to the published rule, not leakage: it
+is an oracle, reported separately, never folded into OTS's zero-shot score. On an emitter the
+protocol does not match, the search finds nothing and the expert stays at the uniform floor
+(a non-matching synthetic stream: with 0.12, without 0.12), so including it is safe. The expert
+list is fixed from the two standards up front, not after seeing the data; there are only a handful
+of public protocols in a band.
+
+**The universal predictor is already near its ceiling (negative result).** Warm-start and a
+sharper/higher-order context expert were measured and do not help: on the LoRaMac-node 8-channel
+devices, sweeping the context expert's order (4-8) and learning rate leaves second-half top-1 at
+0.39-0.40. The gap to the order-2 n-gram ceiling (0.55) is **training data, not the model** -- the
+n-gram was fit on thousands of hops of each device's history, while OTS starts each 400-uplink
+window cold and an order-2 context over 8 channels barely fills before the window ends. Longer
+windows recover part of it (400 -> 4000 slots lifts 0.46 -> 0.50), which is a data effect, not an
+algorithmic one. So the honest improvement here is none: the zero-shot predictor is at the
+information ceiling for the window it is given.
+
+New: `experiments/protocol_experts.py`, `experiments/exp55_leave_one_protocol_out.py`,
+`tests/test_protocol_experts.py`, and abstention-gate tests in `tests/test_bt_rusins.py`.
+Core `fhew` changes (`null_margin`, `floor_families`, `extra_experts`) all default to the old
+behaviour.
+
 ## 2026-12-30 — Two more real datasets: LoRaWAN uplinks (LoED, `exp53`) and classic Bluetooth with every hop observed (Rusins, `exp54`)
 
 Two gaps in the real-data table motivated these. exp50's BLE hops were rebuilt from a sniffer
