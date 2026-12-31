@@ -8,7 +8,7 @@ use, so a YAML config and a Python call produce identical banks.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -283,6 +283,22 @@ def build_bank(
     hyps = [build_hypothesis(s, channels, horizon) for s in specs]
     return HypothesisBank(channels, h0, hyps, emission=emit, stopping=stop,
                           prior=prior, h0_floor=h0_prior_floor, min_clean=min_clean)
+
+
+def aligned_specs(specs: list[HypothesisSpec], model) -> list[HypothesisSpec]:
+    """Swap every enumeration expert for its alignment-marginalised twin.
+
+    ``model`` is an :class:`fhew.align.AlignmentModel`. Per-slot experts (H_0, Markov,
+    the context learners) read no hop index, so they are returned unchanged; only the
+    ``deterministic`` experts, whose trajectories are indexed by hop, are aligned.
+    """
+    out = []
+    for s in specs:
+        if s.kind == "deterministic":
+            s = replace(s, kind="aligned_deterministic",
+                        options={**s.options, "alignment": model.as_dict()})
+        out.append(s)
+    return out
 
 
 def in_bank_labels(specs: list[HypothesisSpec]) -> set[str]:

@@ -58,6 +58,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.special import log_softmax, logsumexp
 
+from fhew.align import AlignedTrajectoryFilter, AlignmentModel
 from fhew.channels import ChannelSet
 from fhew.generators import make_generator
 from fhew.generators import WeakSeedGenerator
@@ -144,6 +145,64 @@ class DeterministicHypothesis(Hypothesis):
     def map_trajectory(self) -> np.ndarray:
         """Channel trajectory of the most probable candidate."""
         return self._filter.traj[self.map_candidate()]
+
+
+class AlignedDeterministicHypothesis(Hypothesis):
+    """:class:`DeterministicHypothesis` that tolerates dwell jitter and unknown phase.
+
+    Marginalises over the candidate trajectory *and* over the alignment between the
+    generator's hop index and the observation slot (banded pair-HMM forward pass,
+    :mod:`fhew.align`) instead of assuming hop ``k`` is seen in slot ``k``. It is a
+    drop-in replacement: it consumes the same per-slot reduced log-emission and
+    returns the same ``StepResult``, so the bank's MSPRT / e-process stopping and the
+    Fixed-Share predictor are untouched. With a synchronous :class:`AlignmentModel`
+    (no insertions/deletions, no phase) it reproduces :class:`DeterministicHypothesis`
+    exactly.
+
+    ``trajectories`` are the generator's own hop sequences and must be at least
+    ``n_slots + model.extra_horizon`` long.
+    """
+
+    def __init__(self, label: str, trajectories: np.ndarray, n_channels: int,
+                 model: AlignmentModel, candidate_labels: list | None = None):
+        self.label = label
+        self.n_channels = n_channels
+        self.model = model
+        self._filter = AlignedTrajectoryFilter(trajectories, n_channels, model)
+        self.candidate_labels = candidate_labels
+        self._last_predict = self._filter.predict_current()
+
+    def step(self, log_emission: np.ndarray) -> StepResult:
+        res = self._filter.step(log_emission)
+        self._last_predict = res.predict_next
+        return res
+
+    def predict_next(self) -> np.ndarray:
+        return self._last_predict
+
+    def reset(self) -> None:
+        self._filter.reset()
+        self._last_predict = self._filter.predict_current()
+
+    @property
+    def n_particles(self) -> int:
+        return self._filter.K * self.model.width
+
+    def map_candidate(self) -> int:
+        return int(np.argmax(self._filter.candidate_log_posterior()))
+
+    def candidate_posterior(self) -> np.ndarray:
+        return np.exp(self._filter.candidate_log_posterior())
+
+    def map_trajectory(self) -> np.ndarray:
+        return self._filter.traj[self.map_candidate()]
+
+    def drift_posterior(self) -> np.ndarray:
+        """``P(d | o_{1:t})`` over the band: where the emitter currently sits."""
+        return self._filter.drift_posterior()
+
+    def map_drift(self) -> int:
+        return self._filter.map_drift()
 
 
 class MarkovHypothesis(Hypothesis):
@@ -1899,6 +1958,19 @@ _TRAJ_BUILDERS = {
 }
 
 
+def _enumerate_trajectories(spec: HypothesisSpec, channels: ChannelSet, horizon: int):
+    """Candidate hop sequences of a deterministic family, as a ``(K, horizon)`` array."""
+    builder = _TRAJ_BUILDERS.get(spec.family)
+    if builder is not None:
+        traj, labels = builder(channels, horizon, spec.grid, spec.max_particles)
+    else:
+        traj, labels = _generic_grid_trajectories(
+            spec.family, channels, horizon, spec.grid, spec.max_particles)
+    if traj.size == 0:
+        raise ValueError(f"hypothesis '{spec.label}' built zero candidates")
+    return traj, labels
+
+
 def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
                      rng: np.random.Generator | None = None) -> Hypothesis:
     """Instantiate a hypothesis from its spec and the recce ranges."""
@@ -1964,15 +2036,17 @@ def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
         return LCGCryptanalysisHypothesis(spec.label, channels,
                                           min_run=spec.options.get("min_run", 6))
     if spec.kind == "deterministic":
-        builder = _TRAJ_BUILDERS.get(spec.family)
-        if builder is not None:
-            traj, labels = builder(channels, horizon, spec.grid, spec.max_particles)
-        else:
-            traj, labels = _generic_grid_trajectories(
-                spec.family, channels, horizon, spec.grid, spec.max_particles)
-        if traj.size == 0:
-            raise ValueError(f"hypothesis '{spec.label}' built zero candidates")
+        traj, labels = _enumerate_trajectories(spec, channels, horizon)
         return DeterministicHypothesis(spec.label, traj, channels.size, labels)
+    if spec.kind == "aligned_deterministic":
+        opts = spec.options
+        model = (AlignmentModel.from_dict(opts["alignment"]) if "alignment" in opts
+                 else AlignmentModel.from_rates(opts.get("p_ins", 0.0), opts.get("p_del", 0.0),
+                                                band=opts.get("band", 6),
+                                                phase_max=opts.get("phase_max", 0)))
+        # the trajectories are indexed by *hop*, so they run model.extra_horizon past the slots
+        traj, labels = _enumerate_trajectories(spec, channels, horizon + model.extra_horizon)
+        return AlignedDeterministicHypothesis(spec.label, traj, channels.size, model, labels)
     raise ValueError(f"unknown hypothesis kind '{spec.kind}'")
 
 # ---- merged from fhew/experts/h0.py ----
