@@ -9,7 +9,7 @@ episode by episode: `experiments/exp35_theory_checks.py` (Propositions 1–3 and
 `experiments/exp40_inverse_game.py` (Proposition 6),
 `experiments/exp42_private_hopper.py` (Proposition 8),
 `experiments/exp43_propose_verify_mix.py` (Proposition 9) and
-`experiments/exp44_switch_baselines.py` (Proposition 10).
+`experiments/exp57_switch_baselines.py` (Proposition 10).
 
 Notation. Channels `C`, `|C| = M`; slots `t = 1..T`; true hop `c_t`; detection set
 `D_t ⊆ C`; detection-level sensor with detection probability `P_d` and independent
@@ -104,7 +104,7 @@ with probability `≥ 1 − δ`,
 guarantee is no longer distribution-free in the sensor: a wrong `ε` biases the
 calibration by `O(|ε̂ − ε|/d)`. The plain update stays the default.
 
-*Check of Remark 1 (exp45; an empirical check of true-hop coverage).* 4 emitters and a
+*Check of Remark 1 (exp58; an empirical check of true-hop coverage).* 4 emitters and a
 hopper that always leaves the set when it can, 3 sensors, 30 episodes of 400 hops each,
 `α = 0.1`, `δ = 0.05`: 0 of 450 episodes exceed the bound. The bound is loose
 (0.18 / 0.21 / 0.33 at the strong / typical / contested sensor, against realised miss
@@ -687,7 +687,7 @@ is not while a model is still learning, nor on a source the experts misfit, and 
 measured ARL can fall below `A`. The bound concerns the first alarm of a regime, not
 detection delay.
 
-*Check (exp44, panel A).* In-control runs of 13 algorithms × 4 seeds × 400 hops per
+*Check (exp57, panel A).* In-control runs of 13 algorithms × 4 seeds × 400 hops per
 sensor. Pooled over algorithms, the restart baseline's measured ARL is at or above the
 stated one at every swept value that alarmed. The tracker's rule holds up to a stated
 ARL of about 1,100 and then falls short (stated 7,800, measured 2,000–2,600). Per

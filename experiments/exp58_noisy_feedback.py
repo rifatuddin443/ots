@@ -33,7 +33,7 @@ from fhew.sensor import SensorModel
 from fhew.stats import mean_ci
 from fhew.theory import aci_debiased_miss_bound, clean_label_noise
 
-NAME = "exp45_noisy_feedback"
+NAME = "exp58_noisy_feedback"
 SENSORS = {"strong": (0.95, 0.01), "typical": (0.8, 0.02), "contested": (0.6, 0.05)}
 EMITTERS = ("lfsr", "markov", "lagged_fib", "csprng", "adversary")
 ALPHA, GAMMA, DELTA = 0.1, 0.03, 0.05

@@ -31,7 +31,7 @@ Detectors (all share ``update(x) -> bool`` + ``reset()``):
 
 :class:`RestartingPredictor` closes the loop the direct way: on an alarm it restarts
 the predictor from the estimated switch slot. It is the switch-tracking baseline
-:class:`~fhew.tracker.SwitchTracker` is compared with in exp44.
+:class:`~fhew.tracker.SwitchTracker` is compared with in exp57.
 """
 
 from __future__ import annotations
@@ -263,7 +263,7 @@ class SREDetector(ChangeDetector):
     If the observations follow ``P_t`` then ``E[e_t | past] = 1``, so ``R_t - t`` is a
     martingale and the mean time to the first false alarm is at least ``arl``, at any
     (data-dependent) stopping time (Shin, Ramdas & Rinaldo, "E-detectors"). When the
-    running model is wrong or still learning the bound does not apply; exp44 measures
+    running model is wrong or still learning the bound does not apply; exp57 measures
     what happens then.
     """
 

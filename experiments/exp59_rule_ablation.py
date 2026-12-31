@@ -36,7 +36,7 @@ from fhew.sensor import SensorModel
 from fhew.stats import mean_ci
 from fhew.tracker import tracker_bank_specs, universal_specs
 
-NAME = "exp46_rule_ablation"
+NAME = "exp59_rule_ablation"
 SENSORS = {"near-perfect": (0.95, 0.0), "typical": (0.8, 0.02)}
 GENERATORS = ("lagged_fib", "quadratic_cg", "linear_rec", "nonlinear_rec", "hybrid_switch",
               "arithmetic", "lcg", "csprng")

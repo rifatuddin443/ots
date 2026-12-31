@@ -706,7 +706,7 @@ from: the universal experts alone reach 0.84 under the near-perfect sensor but o
 0.34 under the typical one, so under realistic loss the gain is the prediction
 bank's **rule-search** expert, whose order-3 affine and bilinear families contain
 the lag-2 Fibonacci rule as special cases. The dedicated order-2 affine and quadratic
-families were removed on 2026-12-28, and this table did not move (exp46 shows why).
+families were removed on 2026-12-28, and this table did not move (exp59 shows why).
 `quadratic_cg`, with coefficients drawn per instance, is a fixed permutation cycle the bank's Markov expert also learns (0.996). `sine_map` sits
 near 0.44 for every method. The hidden-state `quadratic_cg_trunc` stays at chance
 for every method, exactly like the keyed CSPRNG. So "the system still predicts a

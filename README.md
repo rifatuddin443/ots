@@ -184,9 +184,9 @@ the exp6/exp7 protocols with the same seeds.
 | `exp41_online_conformal` | thesis §6 (new) | **Online calibrators**: plug-in / split CP / ACI / DtACI / SAOCP-style sets under shift (coverage, worst-window coverage, size); online CDT vs frozen batch CRC on `λ` across a switch; look-through self-blanking (naive vs look-through-only calibration) |
 | `exp42_private_hopper` | thesis §13 (new) | **Differentially private hopper (negative result)**: input-perturbation DP Hedge vs a Kerckhoffs jammer that tracks its noise; identification vs `eps` (naive vs privacy-aware bank), throughput vs privacy (incl. Hedge's own sampling privacy), the `eta/eps` ridge, the `e^eps` evasion cap and stickiness |
 | `exp43_propose_verify_mix` | thesis §13 (new) | **Propose→Verify→Mix**: a Transformer proposes generator programs (recurrence/LFSR/LCG) from the detection masks, the exact `(P_d,P_fa)` likelihood verifies each, survivors join Fixed-Share as experts; supervised + REINFORCE on the checked reward (needs `torch`) |
-| `exp44_switch_baselines` | review item 12 | **Switch-tracking baselines at matched ARL**: CUSUM, BOCPD, conformal-e and e-SR restarts, the tracker under both rules, and an oracle; stated vs measured ARL (~18 min on 4 cores, opt-in) |
-| `exp45_noisy_feedback` | theory, Remark 1 | **True-hop coverage under false-alarm labels**: plain vs debiased ACI, an adaptive hopper, and a mis-stated sensor (empirical) |
-| `exp46_rule_ablation` | review item 8 | What the removed `affine2` / `quad1` rule families bought, in the default and the tracker's rule library |
+| `exp57_switch_baselines` | review item 12 | **Switch-tracking baselines at matched ARL**: CUSUM, BOCPD, conformal-e and e-SR restarts, the tracker under both rules, and an oracle; stated vs measured ARL (~18 min on 4 cores, opt-in) |
+| `exp58_noisy_feedback` | theory, Remark 1 | **True-hop coverage under false-alarm labels**: plain vs debiased ACI, an adaptive hopper, and a mis-stated sensor (empirical) |
+| `exp59_rule_ablation` | review item 8 | What the removed `affine2` / `quad1` rule families bought, in the default and the tracker's rule library |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 
@@ -212,7 +212,7 @@ the exp6/exp7 protocols with the same seeds.
   Attribution: the training-free universal experts alone give 0.84 / 0.34; the rest
   comes from the prediction bank's rule-search expert, whose order-3 affine and bilinear
   families contain the lag-2 Fibonacci rule as special cases, so this is a lookup and not
-  generalisation (`exp46`). `quadratic_cg` is predicted by every bank
+  generalisation (`exp59`). `quadratic_cg` is predicted by every bank
   (1.00 / 0.996), `sine_map` sits near 0.44 for every method, and the hidden-state
   `quadratic_cg_trunc` stays at chance for all of them — the "new algorithm" result
   holds for new rules inside a searched family, not for hidden-state generators.
@@ -381,7 +381,7 @@ python -m dashboard.control --hops 150 --sensor clear  --plan csprng:0 \
 
 Next-hop top-1 accuracy by hops since the switch (random guessing: 6 %; 2026-12-28
 rerun); in brackets, the same plans while rule search still carried the `affine2` and
-`quad1` families, i.e. the exact rules of two generators counted as new (`exp46`):
+`quad1` families, i.e. the exact rules of two generators counted as new (`exp59`):
 
 | Sensor | hops 1–5 | 6–10 | 11–20 | 21–40 |
 | --- | --- | --- | --- | --- |
@@ -391,7 +391,7 @@ rerun); in brackets, the same plans while rule search still carried the `affine2
 | Contested | 3 % (3) | 22 % (19) | 47 % (48) | 55 % (60) |
 
 - From hop 6 on, the tracker matches an oracle restarted at the exact switch hop
-  (`exp44`); hops 1–5 are the evidence any detector needs to notice the switch. What remains
+  (`exp57`); hops 1–5 are the evidence any detector needs to notice the switch. What remains
   is each algorithm's own learning time — a Markov hopper's sparse transitions
   cannot be predicted before they are seen, and the quantised chaotic maps cap
   near 60 %.
@@ -408,7 +408,7 @@ rerun); in brackets, the same plans while rule search still carried the `affine2
   rule itself, that generator looks unstructured for its first period.
 - Cost: 40–90 ms per hop at `M=16` (more segments are protected under a worse sensor).
 
-### Is the tracker worth its cost? (`exp44`)
+### Is the tracker worth its cost? (`exp57`)
 
 Every detector is compared at the same measured average run length (ARL, hops to a false
 alarm on a hopper that never switches) of at least 500, on 16 random plans per sensor with
@@ -1002,8 +1002,8 @@ fhew/
   inverse_game.py    recover the emitter's latent utility from its play: QRE MLE,
                      monotone inverse VI (SDP/LMI), receding-horizon Tikhonov, Rademacher
 configs/             conference.yaml, quick.yaml
-experiments/         exp1..exp46 + shared style/harness
-scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42-exp44, the torch
+experiments/         exp1..exp59 + shared style/harness
+scripts/run_all.py   run everything (RL/DL exp28-exp34, exp36, exp39, exp40, exp42-exp57, the torch
                      baseline exp23 and the runtime benchmark exp25 are opt-in via --only)
 scripts/grounding_table.py  regenerate the parameter-provenance table (LaTeX + Markdown)
 dashboard/           demo dashboard: recorder, proofs, build, live server, pages,

@@ -1389,7 +1389,7 @@ def default_rule_library(M: int, max_lag: int = 64, heavy: bool = True) -> list[
 
     There is deliberately no order-2 affine and no quadratic order-1 family: those are
     the exact rules of the held-out ``lagged_fib`` and ``quadratic_cg`` generators, so
-    carrying them made "a generator no expert was built for" a lookup (exp46). The
+    carrying them made "a generator no expert was built for" a lookup (exp59). The
     heavy library still contains the order-2 affine rules as the ``a3 = 0`` members of
     ``affine3`` and the ``a = 0`` members of ``bilinear2``; the light one does not.
 

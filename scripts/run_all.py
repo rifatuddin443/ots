@@ -60,9 +60,9 @@ from experiments import (
     exp41_online_conformal,
     exp42_private_hopper,
     exp43_propose_verify_mix,
-    exp44_switch_baselines,
-    exp45_noisy_feedback,
-    exp46_rule_ablation,
+    exp57_switch_baselines,
+    exp58_noisy_feedback,
+    exp59_rule_ablation,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -113,9 +113,9 @@ EXPERIMENTS = {
     "exp41": exp41_online_conformal,
     "exp42": exp42_private_hopper,
     "exp43": exp43_propose_verify_mix,
-    "exp44": exp44_switch_baselines,
-    "exp45": exp45_noisy_feedback,
-    "exp46": exp46_rule_ablation,
+    "exp57": exp57_switch_baselines,
+    "exp58": exp58_noisy_feedback,
+    "exp59": exp59_rule_ablation,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -123,7 +123,7 @@ EXPERIMENTS = {
 # standalone). Pretrained next-hop networks are cached in results/models/. exp23's
 # LSTM arm needs ``torch`` and exp25 is a wall-clock benchmark, so both are opt-in too.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
-                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp44"}
+                   "exp34", "exp36", "exp39", "exp40", "exp42", "exp43", "exp57"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -325,16 +325,16 @@ def _headline(name: str, r: dict) -> dict:
                                         for k, d in B.items()},
                     "look_through_tones": {g: {a: round(v["mean_tones"], 2)
                                                for a, v in d.items()} for g, d in Cc.items()}}
-        if name == "exp44":
+        if name == "exp57":
             return {k: {m: {"top1": round(v["top1"], 3), "detect": round(v["detect_rate"], 3),
                             "false_alarms_per_100": round(v["false_alarms_per_100_hops"], 3)}
                         for m, v in s["B"].items()} for k, s in r["sensors"].items()}
-        if name == "exp45":
+        if name == "exp58":
             return {k: {e: {"plain_miss": round(c["plain"]["true_miss"]["mean"], 3),
                             "debiased_miss": round(c["debiased"]["true_miss"]["mean"], 3),
                             "above_bound": c["debiased"]["above_bound"]}
                         for e, c in s["emitters"].items()} for k, s in r["A"].items()}
-        if name == "exp46":
+        if name == "exp59":
             return {lib: {g: {a: round(v["top1"]["mean"], 3) for a, v in arms.items()}
                           for g, arms in by_s["typical"].items()} for lib, by_s in r["libraries"].items()}
         if name == "exp34":

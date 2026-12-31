@@ -46,7 +46,7 @@ from fhew.regime import RestartingPredictor, make_detector
 from fhew.sensor import SensorModel
 from fhew.tracker import ExpertLibrary, SwitchTracker, tracker_bank_specs, universal_specs
 
-NAME = "exp44_switch_baselines"
+NAME = "exp57_switch_baselines"
 SENSORS = {"strong": (0.95, 0.01), "typical": (0.8, 0.02)}
 NULL_T, SWITCH_AT, POST = 400, 100, 60
 PLAN_T = 400
