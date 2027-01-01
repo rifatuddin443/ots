@@ -28,7 +28,7 @@ is censored exactly when the jam lands. This entry adds:
 
 `OTSJammer` gains `cam=`, `cam_robust=` and `horizon=`. The deterministic experts
 precomputed only 256 slots, which silently broke blanked engagements longer than
-that. Experiments `exp44`-`exp46` are registered opt-in in `scripts.run_all`; tests
+that. Experiments `exp68`-`exp70` are registered opt-in in `scripts.run_all`; tests
 are in `tests/test_cam.py`. Results are in the README section. Caveats:
 
 - The predictor itself is blinded inside the set; CaM fixes calibration, not
