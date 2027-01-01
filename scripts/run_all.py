@@ -78,6 +78,9 @@ from experiments import (
     exp65_channel_scaling,
     exp66_h0_floor_sweep,
     exp67_model_converse,
+    exp68_cam,
+    exp69_tone_spend,
+    exp70_robust_risk,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -146,6 +149,9 @@ EXPERIMENTS = {
     "exp65": exp65_channel_scaling,
     "exp66": exp66_h0_floor_sweep,
     "exp67": exp67_model_converse,
+    "exp68": exp68_cam,
+    "exp69": exp69_tone_spend,
+    "exp70": exp70_robust_risk,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -158,7 +164,8 @@ EXPERIMENTS = {
 #: -out test) need the dataset and run standalone with --data.
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
-                   *(f"exp{i}" for i in range(44, 50)), "exp56", "exp57", "exp60"}
+                   *(f"exp{i}" for i in range(44, 50)), "exp56", "exp57", "exp60",
+                   "exp68", "exp69", "exp70"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -197,7 +204,8 @@ def main(argv=None) -> None:
         seeds = n_seeds if args.quick else max(n_seeds, _SEED_FLOOR.get(name, 0))
         results = mod.compute(n_seeds=seeds)
         save_json(results, C.RESULTS_DIR / f"{mod.NAME}.json")
-        mod.plot(results, C.FIG_DIR / f"{mod.NAME}.png")
+        if hasattr(mod, "plot"):              # exp61 reports numbers only
+            mod.plot(results, C.FIG_DIR / f"{mod.NAME}.png")
         summary[mod.NAME] = _headline(name, results)
         print(f"[{mod.NAME}] done in {time.time() - t0:.1f}s")
 
@@ -372,6 +380,17 @@ def _headline(name: str, r: dict) -> dict:
         if name in ("exp45", "exp46"):
             return {"next_hop_top1": {m: round(d["top1"], 3) for m, d in r["next_hop"].items()},
                     "iou_25ms": {m: round(d["iou"], 3) for m, d in r["ahead"].items()}}
+        if name == "exp68":
+            A = r["panelA"]["results"]["typical"]
+            return {g: {a: {"denied": round(v["denied_frac"], 3),
+                            "tones": round(v["set_size"], 2)} for a, v in rows.items()}
+                    for g, rows in A.items()}
+        if name == "exp69":
+            return {k: {m: {"size": round(v["set_size"], 2), "floor": round(v["floor"], 2)}
+                        for m, v in d.items()} for k, d in r["conditions"].items()}
+        if name == "exp70":
+            return {t: {a: round(v["coverage"], 3) for a, v in G["csprng"].items()}
+                    for t, G in r["results"].items()}
         if name == "exp41":
             A, B, Cc = r["panelA"]["streams"], r["panelB"]["streams"], r["panelC"]["gens"]
             return {"worst_window_coverage": {k: {m: round(v["worst_window_coverage"], 3)

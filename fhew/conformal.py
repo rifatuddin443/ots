@@ -216,6 +216,18 @@ class ConformalChannelPredictor:
         self.alpha_t = float(min(self.alpha_t + self.gamma * (self.alpha - err), 1.0))
         return self.level()
 
+    def calibrate_estimate(self, e_hat: float) -> float:
+        """ACI step on a *measured* miss bit (CaM, :mod:`fhew.cam`) instead of an
+        observed one: ``alpha_t <- min(alpha_t + gamma (alpha - e_hat), 1)``.
+
+        ``e_hat`` is any conditionally unbiased (or upward-biased) measurement of the
+        true miss bit; it may lie outside ``[0, 1]``. Called on *every* slot, jammed or
+        not, which is what extends the coverage guarantee to the full stream.
+        """
+        self.alpha_t = float(min(self.alpha_t + self.gamma * (self.alpha - float(e_hat)),
+                                 1.0))
+        return self.level()
+
 
 def jam_set_from_conformal(channel_set: list[int], effect, budget: float, *,
                            channels: ChannelSet | None = None) -> np.ndarray:

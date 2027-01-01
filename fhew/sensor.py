@@ -60,6 +60,27 @@ class Observation:
     # Channels the receiver could not see this slot (e.g. self-blanked by our own
     # jamming). The emission carries no information about them: ratio 1.
     blanked: frozenset = frozenset()
+    # Optional per-channel sensor parameters for this slot (the self-interference
+    # model of :mod:`fhew.selfint`): ``channel_pd[j]`` / ``channel_pfa[j]`` are the
+    # detection and false-alarm probabilities the receiver *believes* hold on channel
+    # ``j`` this slot. ``None`` (default) means the scalar ``(P_d, P_fa)`` of the
+    # :class:`SensorModel` holds on every channel not in ``blanked``.
+    channel_pd: Optional[tuple] = None
+    channel_pfa: Optional[tuple] = None
+
+    def channel_params(self, p_d: float, p_fa: float) -> tuple[np.ndarray, np.ndarray]:
+        """Per-channel ``(d, f)`` this slot: the stored vectors, else the scalars with
+        blanked channels set to ``d = f = 0`` (they cannot produce a detection)."""
+        if self.channel_pd is not None:
+            return (np.asarray(self.channel_pd, dtype=np.float64),
+                    np.asarray(self.channel_pfa, dtype=np.float64))
+        d = np.full(self.n_channels, float(p_d))
+        f = np.full(self.n_channels, float(p_fa))
+        if self.blanked:
+            idx = list(self.blanked)
+            d[idx] = 0.0
+            f[idx] = 0.0
+        return d, f
 
     @property
     def detected_channels(self) -> frozenset[int]:
@@ -178,6 +199,8 @@ class SensorModel:
         detected false alarm being impossible; we fall back to an exact
         probability-based emission (see :meth:`_emission_log_pfa_zero`).
         """
+        if obs.channel_pd is not None:
+            return self._emission_log_per_channel(obs)
         if self.p_fa == 0.0:
             return self._emission_log_pfa_zero(obs)
 
@@ -190,6 +213,27 @@ class SensorModel:
         log_ratio[~detected] = np.log(1.0 - p_d) - np.log(1.0 - p_fa)
         if obs.blanked:
             log_ratio[list(obs.blanked)] = 0.0   # unobserved: no evidence either way
+        return log_ratio
+
+    def _emission_log_per_channel(self, obs: Observation) -> np.ndarray:
+        """Reduced emission with per-channel ``(d_j, f_j)`` (self-interference model).
+
+        Same factorisation as the scalar case, channel by channel:
+        ``ratio(s) = d_s / f_s`` if ``s`` was detected, ``(1-d_s)/(1-f_s)`` otherwise.
+        A channel with ``d_s = f_s`` (zero separation -- e.g. fully desensitised, or
+        gated) carries no evidence: ratio 1. Blanked channels also get ratio 1.
+        """
+        eps = self.clip_eps
+        d = np.clip(np.asarray(obs.channel_pd, dtype=np.float64), eps, 1.0 - eps)
+        f = np.clip(np.asarray(obs.channel_pfa, dtype=np.float64), eps, 1.0 - eps)
+        detected = obs.detection_mask()
+        log_ratio = np.where(detected, np.log(d) - np.log(f),
+                             np.log1p(-d) - np.log1p(-f))
+        same = np.isclose(np.asarray(obs.channel_pd, dtype=np.float64),
+                          np.asarray(obs.channel_pfa, dtype=np.float64), atol=1e-12)
+        log_ratio[same] = 0.0
+        if obs.blanked:
+            log_ratio[list(obs.blanked)] = 0.0
         return log_ratio
 
     def _emission_log_pfa_zero(self, obs: Observation) -> np.ndarray:

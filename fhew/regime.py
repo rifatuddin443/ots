@@ -27,7 +27,7 @@ Detectors (all share ``update(x) -> bool`` + ``reset()``):
     * :class:`ConformalEDetector` -- a betting e-detector on the loss ranks.
     * :class:`SREDetector` -- a Shiryaev-Roberts e-detector fed one-step log
       e-values; its average run length is at least ``arl`` whenever they are
-      genuine e-values (``docs/theory.md``, Proposition 10).
+      genuine e-values (``docs/theory.md``, Proposition 15).
 
 :class:`RestartingPredictor` closes the loop the direct way: on an alarm it restarts
 the predictor from the estimated switch slot. It is the switch-tracking baseline

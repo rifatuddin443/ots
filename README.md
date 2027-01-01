@@ -206,6 +206,9 @@ the exp6/exp7 protocols with the same seeds.
 | `exp65_channel_scaling` | — | **Scaling** beyond `M = 16` |
 | `exp66_h0_floor_sweep` | — | **`H_0` prior floor** sweep |
 | `exp67_model_converse` | — | **Model-based converse**: a lower bound on hops-to-identify computed from generator and sensor alone |
+| `exp68_cam` | theory, Theorem 11 (new) | **Censoring-as-measurement**: coverage on the full stream when the jammer's own transmission hides the label |
+| `exp69_tone_spend` | theory, Theorem 13 (new) | **Tone spend**: tones used against the minimax lower bound |
+| `exp70_robust_risk` | theory, Proposition 14 (new) | **Robust risk control** when the sensor model is wrong |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
@@ -454,7 +457,7 @@ the same experts. Accuracy is next-hop top-1 after the first switch.
   sensor and 0.13 (0.06–0.21) on the typical one, and is within about 0.01 of the oracle.
   It costs about 25 times more per hop.
 - `e_sr` is a Shiryaev-Roberts e-detector whose ARL is stated in advance
-  (`docs/theory.md`, Proposition 10). It is the best detector for the cheap restart arm.
+  (`docs/theory.md`, Proposition 15). It is the best detector for the cheap restart arm.
   Inside the tracker (`SwitchTracker(detector="e_sr", arl=...)`) it detects no better than
   the posterior rule and leaves the forecast unchanged; it only adds the stated ARL. That
   number holds pooled over algorithms up to about 1,100 hops, not for every algorithm.
@@ -877,6 +880,53 @@ Figure and method details: `docs/methodology_and_results.md` §5.21.
 
 ```bash
 python -m experiments.exp41_online_conformal          # ~4 min
+```
+
+## Censoring-as-measurement, the observability floor, and tone spend (`exp68`-`exp70`)
+
+A jammer cannot hear the channels it jams, so the clean label is censored **exactly when
+the jam was on target** (missing-not-at-random). `fhew/cam.py` replaces the clean-slot
+label with a *measurement* of the conformal miss bit through the known sensor on every
+slot, `ê = Σ_{j∉S} (D_j − P_fa)/Δ`, which is unbiased whatever the emitter does, and
+feeds it to ACI (`OTSJammer(cam=CaMCalibrator(...))`, `run_duel(calibrate_on="cam")`).
+`fhew/selfint.py` replaces binary blanking with a power- and channel-separation-dependent
+sensor (isolation, adjacent-channel rejection, desensitisation, false-alarm rise).
+Theory: `docs/theory.md`, Propositions 10, 14 and Theorems 11-13. Figures and numbers below
+are 10 seeds, `M = 16`, target 90 %, fully funded tones (`exp70`: 10 seeds; `exp69`: 6
+seeds, `M = 32`).
+
+- **Full-stream coverage under self-blanking (`exp68` A).** The naive calibrator
+  (clean slots only) saturates at the whole band (15.7-16 tones) on every hopper. CaM
+  hits target on the full stream at the typical sensor (0.8, 0.02): LFSR 0.993 with
+  2.6 tones (no-blanking ideal: 1.3), Markov 0.905, CSPRNG 0.902, reactive LFSR 0.891.
+  Look-through 1-in-5 also controls coverage but loses the 20 % of slots it listens
+  on (denial 0.72-0.80). The anytime-valid confidence sequence was never violated (0
+  of 120 runs).
+- **Observability floor (`exp68` B).** Monte Carlo matches the closed forms: CaM
+  equals the HCR floor on hit slots and is within 2x on miss slots; Fisher efficiency
+  0.6-0.96 across coverage rates. Every bound scales as `1/(P_d − P_fa)²`.
+- **Partial desensitisation buys observability (`exp68` C).** With 20 dB own-channel
+  isolation, using the partial evidence on transmit channels drops the worst-case
+  measurement variance from 0.67 to 0.20 and the LFSR spend from 1.7 to 1.0 tones.
+  Unmodelled receiver memory (recovery `ρ ≥ 0.6`) breaks the guarantee (CSPRNG coverage
+  0.74 at `ρ = 0.6`). This is a stress test, not a supported regime.
+- **Tone-spend converse (`exp69`).** On hoppers that are uniform on `L` of 32 channels,
+  the oracle + ACI spends 1.63-1.69x the Theorem 13 floor (the predicted constant is
+  1.76). The training-free OTS predictor spends 2.0-2.6x, and 6.3x on a hopper that
+  switches its entropy budget.
+- **Robust risk control (`exp70`).** With the true sensor anywhere in the box
+  `P_d ∈ [0.7, 0.9]`, `P_fa ∈ [0.015, 0.025]`, the corner design holds 0.90-0.93
+  coverage on Markov/CSPRNG while the nominal design drops to 0.87 at the worst corner
+  and to 0.82 outside the box (CS violated in 10-70 % of runs). The price is set by
+  `P_fa`, not by `P_d`. Widening the box by ±0.2 in `P_d` costs the LFSR 2.2 → 2.7 tones;
+  widening it by ±0.01 in `P_fa` costs 2.2 → 8.2, because false-alarm error is
+  multiplied by the number of observable channels. A CFAR detector is what makes
+  robust control cheap.
+
+```bash
+python -m experiments.exp68_cam            # ~35 min
+python -m experiments.exp69_tone_spend     # ~10 min
+python -m experiments.exp70_robust_risk    # ~25 min
 ```
 
 ## Does differential privacy protect an adaptive hopper? (`exp42`, a negative result)

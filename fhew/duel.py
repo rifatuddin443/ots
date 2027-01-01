@@ -84,7 +84,8 @@ class OTSJammer:
                  max_tones: int = 3, reaction_latency: float = 2.0,
                  alpha: float = 0.1, gamma: float = 0.03, lam0: float = 1.0,
                  cdt_alpha: float | None = None, cdt_eta: float = 0.05,
-                 tone_rule: str = "cdt", monitor: bool = False, set_calibrator: str = "aci"):
+                 tone_rule: str = "cdt", monitor: bool = False, set_calibrator: str = "aci",
+                 cam=None, cam_robust: bool = False, horizon: int = 256):
         if plan not in ("knapsack", "conformal", "reactive"):
             raise ValueError("plan must be 'knapsack', 'conformal' or 'reactive'")
         if set_calibrator not in ("aci", "dtaci", "saocp"):
@@ -100,7 +101,11 @@ class OTSJammer:
         self._cdt_eta = float(cdt_eta)
         self._tone_rule = tone_rule
         self._reaction_latency = float(reaction_latency)
-        self.pred = ChannelPredictor(channels, sensor, specs=specs, monitor=monitor)
+        # ``horizon`` must cover the engagement: the deterministic experts precompute
+        # trajectories that long (a blanked stream has too few clean slots for the
+        # recovery experts to re-lock once they run out)
+        self.pred = ChannelPredictor(channels, sensor, specs=specs, monitor=monitor,
+                                     horizon=horizon)
         self.cpred = (ConformalChannelPredictor(self.pred, alpha=alpha, gamma=gamma)
                       if plan == "conformal" else None)
         # optional strongly adaptive set calibrators (fhew.online_conformal); "aci"
@@ -111,6 +116,11 @@ class OTSJammer:
             from fhew.online_conformal import DtACICalibrator, SAOCPCalibrator
             self.setcal = (DtACICalibrator(alpha) if set_calibrator == "dtaci"
                            else SAOCPCalibrator(alpha))
+        # CaM (fhew.cam.CaMCalibrator): measure the miss bit on every slot through the
+        # known sensor; with cam_robust the ACI step uses the box-robust u_t >= e_t
+        self.cam = cam
+        self.cam_robust = bool(cam_robust)
+        self.cam_log: list[dict] = []
         self._pending_p: np.ndarray | None = None
         # The allocator + its CDT knob are cheap to rebuild, which is how reset()
         # returns them to a clean state so one OTSJammer can be reused across duels
@@ -141,8 +151,12 @@ class OTSJammer:
         self._last_p = self.channels.uniform()
         self._pending_power = None
         self._pending_set = None
+        self.cam_log = []
+        if self.cam is not None:
+            self.cam.reset()
 
-    def observe(self, obs: Observation, *, calibrate: bool = True) -> None:
+    def observe(self, obs: Observation, *, calibrate: bool = True,
+                tx_power: np.ndarray | None = None, cam: bool = False) -> None:
         """Ingest one slot's observation; on a clean slot, calibrate on its label.
 
         The power / set committed last slot were *for* this slot, so a clean label
@@ -151,7 +165,9 @@ class OTSJammer:
         :func:`run_duel`'s look-through mode on self-blanked slots).
         """
         c_hat = self._clean(obs)
-        if calibrate and c_hat is not None and self._pending_power is not None:
+        if cam:
+            self._cam_step(obs, tx_power)
+        elif calibrate and c_hat is not None and self._pending_power is not None:
             self.alloc.book(self._pending_power, c_hat)
             if self.setcal is not None and self._pending_p is not None:
                 self.setcal.update(self._pending_p, c_hat)
@@ -162,6 +178,22 @@ class OTSJammer:
         self._pending_p = None
         self.pred.observe(obs)
         self.dwell.update(obs)
+
+    def _cam_step(self, obs: Observation, tx_power: np.ndarray | None) -> None:
+        """One CaM-ACI step: measure this slot's miss bit and update ``alpha_t``."""
+        if self.cam is None or self.cpred is None or self.setcal is not None:
+            raise ValueError("CaM calibration needs plan='conformal', set_calibrator='aci' "
+                             "and a CaMCalibrator")
+        if self._pending_set is None:
+            return
+        power = np.zeros(self.M) if tx_power is None else np.asarray(tx_power, float)
+        m = self.cam.measure(obs.detection_mask(), power, self._pending_set)
+        if not m.get("ok"):
+            return
+        self.cpred.calibrate_estimate(m["u"] if self.cam_robust else m["e_hat"])
+        m["bound"] = self.cam.book(m)
+        m["set_size"] = len(self._pending_set)
+        self.cam_log.append(m)
 
     def predict_next(self) -> np.ndarray:
         self._last_p = self.pred.predict_next()
@@ -234,6 +266,10 @@ class DuelSlot:
     funded_hit: bool = False       # was the realised next hop in the planned (funded) set?
     look_through: bool = False     # a silent look-through slot (run_duel look_through mode)
     plan_effect: float = float("nan")  # effect the committed plan WOULD have had (even if silent)
+    set_size: int = 0              # size of the conformal set committed for THIS slot
+    covered: bool = False          # was THIS slot's hop inside the set committed for it?
+    e_hat: float = float("nan")    # CaM measurement of THIS slot's miss bit (cam mode)
+    cam_bound: float = float("nan")  # anytime upper bound on the running miss rate (cam)
 
 
 @dataclass
@@ -287,7 +323,8 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
              sensor: SensorModel, channels: ChannelSet, rng: np.random.Generator, *,
              window: int = 160, deception: DeceptionEmitter | None = None,
              deny_threshold: float = 0.5, look_through: int | None = None,
-             calibrate_on: str = "clean") -> DuelResult:
+             calibrate_on: str = "clean", self_interference=None,
+             believed_interference=None) -> DuelResult:
     """Run one closed-loop engagement and return the per-slot record + metadata.
 
     ``emitter`` evades; ``jammer`` predicts and jams; optional ``deception`` overlays
@@ -305,9 +342,19 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
     ``calibrate_on="look_through"`` calibrates only on look-through slots, where
     nothing is blanked, which restores an unbiased label at the cost of the silent
     slots. Without ``look_through`` nothing is blanked and ``calibrate_on`` is moot.
+
+    **Self-interference / CaM.** ``self_interference`` (a
+    :class:`fhew.selfint.SelfInterferenceModel`) replaces ``sensor`` + binary blanking:
+    every transmitting slot is sensed through it (binary blanking is
+    ``SelfInterferenceModel.binary``), with the per-channel parameters of
+    ``believed_interference`` (default: its memoryless self) attached for the
+    likelihood. ``calibrate_on="cam"`` calibrates ACI on *every* slot from the CaM
+    measurement of the miss bit (:mod:`fhew.cam`; needs ``jammer.cam``).
     """
-    if calibrate_on not in ("clean", "look_through"):
-        raise ValueError("calibrate_on must be 'clean' or 'look_through'")
+    if calibrate_on not in ("clean", "look_through", "cam"):
+        raise ValueError("calibrate_on must be 'clean', 'look_through' or 'cam'")
+    if self_interference is not None:
+        self_interference.reset()
     emitter.reset()
     jammer.reset()
     if deception is not None:
@@ -330,17 +377,25 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
         denied = bool(eff >= deny_threshold)
 
         # 2. sense the true channel, then let deception corrupt what the OTS sees
-        o_real = sensor.observe([c_cur], channels, rng, start_slot=t)[0]
+        set_now = jammer._pending_set
+        if self_interference is not None:
+            o_real = self_interference.observe(c_cur, power_tx, rng, slot=t,
+                                               believed=believed_interference)
+        else:
+            o_real = sensor.observe([c_cur], channels, rng, start_slot=t)[0]
         if deception is not None:
             o, decoys = deception.corrupt(o_real, rng)
         else:
             o, decoys = o_real, ()
-        if look_through is not None and not lt_slot:
+        if self_interference is None and look_through is not None and not lt_slot:
             o = blank_jammed(o, power_tx)
 
         # 3. OTS ingests the (corrupted) observation and plans next slot's jam
         calibrate = look_through is None or calibrate_on == "clean" or lt_slot
-        jammer.observe(o, calibrate=calibrate)
+        n_cam = len(jammer.cam_log)
+        jammer.observe(o, calibrate=calibrate, tx_power=power_tx,
+                       cam=calibrate_on == "cam")
+        cam_m = jammer.cam_log[-1] if len(jammer.cam_log) > n_cam else {}
         p_next = jammer.predict_next()
         power_next, n_tones, kappa, _set = jammer.plan_power(
             p_next, observed_channel=jammer._clean(o))
@@ -363,7 +418,11 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
             clean_label=-1 if jammer._clean(o) is None else int(jammer._clean(o)),
             funded_hit=bool(c_next is not None and power_next[int(c_next)] > 1e-12),
             look_through=bool(lt_slot),
-            plan_effect=float(jammer.effect.effect_on(power_cur, c_cur))))
+            plan_effect=float(jammer.effect.effect_on(power_cur, c_cur)),
+            set_size=0 if set_now is None else len(set_now),
+            covered=bool(set_now is not None and int(c_cur) in set_now),
+            e_hat=float(cam_m.get("e_hat", float("nan"))),
+            cam_bound=float(cam_m.get("bound", float("nan")))))
 
         power_cur = power_next
         c_cur = c_next if c_next is not None else c_cur
