@@ -620,6 +620,134 @@ class PhaseSpacePredictorHypothesis(_PredictorHypothesis):
         return counts / counts.sum()
 
 
+class LocalContinuityPredictorHypothesis(_PredictorHypothesis):
+    """Smooth-trajectory forecaster for continuous chaotic FH (Lorenz, sweeps).
+
+    When the channel stream is a quantised sample of a *continuous* state (a
+    Lorenz/Rossler flow, a reflected sweep), adjacent channels are close and the
+    short-term trajectory is locally smooth. This expert unwraps the last ``win``
+    channels to a monotone-friendly line (each step taken as its minimal circular
+    representative), least-squares fits a line, extrapolates one step, and places
+    a Gaussian over the circular distance to the predicted channel. The Gaussian
+    width grows with the fit residual, so on an erratic/random stream (large
+    residual) it relaxes to near-uniform and Fixed-Share downweights it -- it
+    only helps where the dynamics are genuinely smooth. This is what lifts Lorenz
+    next-hop prediction above the generic context / delay-embedding experts
+    (which need more data than one short engagement provides).
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, win: int = 6,
+                 min_sigma: float = 0.7):
+        self.win = int(win)
+        self.min_sigma = float(min_sigma)
+        super().__init__(label, channels)
+
+    def _reset_model(self) -> None:
+        self.hist: list[int] = []
+
+    def _forget_model(self, retain: float) -> None:
+        if retain <= 0.0:
+            self.hist = []
+        else:
+            keep = int(round(retain * len(self.hist)))
+            self.hist = self.hist[-keep:] if keep > 0 else []
+
+    def _ingest(self, channel: int) -> None:
+        self.hist.append(channel)
+
+    def _predict_next_dist(self) -> np.ndarray:
+        M = self.M
+        h = self.hist
+        n = len(h)
+        if n < 3:
+            return self.channels.uniform()
+        w = min(self.win, n)
+        seg = h[-w:]
+        # unwrap: accumulate minimal circular step so a smooth line stays straight
+        y = [float(seg[0])]
+        for i in range(1, w):
+            step = ((seg[i] - seg[i - 1] + M // 2) % M) - M // 2
+            y.append(y[-1] + step)
+        y = np.asarray(y)
+        x = np.arange(w, dtype=np.float64)
+        # least-squares line y = a x + b
+        a, b = np.polyfit(x, y, 1)
+        resid = float(np.sqrt(np.mean((y - (a * x + b)) ** 2)))
+        pred = a * w + b
+        center = pred % M
+        sigma = max(self.min_sigma, resid)
+        # Gaussian over circular distance to the extrapolated channel
+        ch = np.arange(M)
+        dist = np.minimum((ch - center) % M, (center - ch) % M)
+        dens = np.exp(-0.5 * (dist / sigma) ** 2)
+        dens = dens / dens.sum()
+        # blend toward uniform when the fit is poor (erratic dynamics)
+        trust = float(np.exp(-0.5 * (resid / (0.25 * M)) ** 2))
+        uni = self.channels.uniform()
+        out = trust * dens + (1.0 - trust) * uni
+        return out / out.sum()
+
+
+class WideGapSetPredictorHypothesis(_PredictorHypothesis):
+    """Gap-aware predictor for wide-gap FHS (RSR / narrow-sense WGFHS).
+
+    A wide-gap sequence keeps the circular distance between adjacent hops at or
+    above a minimum gap ``d+1``, so from the current channel only the subset at
+    circular distance ``>= d+1`` can occur next. This expert estimates ``d`` from
+    the smallest circular gap seen so far and predicts (near-)uniform over that
+    valid subset. Because a wide-gap stream is random *within* the subset (RSR
+    draws uniformly subject to the gap), the exact next channel is capped near
+    ``1/|valid set|`` -- this expert reaches that ceiling AND makes the prediction
+    *set* cover the true hop, which is what the conformal/barrage jam plan needs
+    (the gap turns an "unpredictable" source into a size-``|valid|`` set that is
+    denied in full). It relaxes to uniform when no wide gap is present.
+    """
+
+    def __init__(self, label: str, channels: ChannelSet, margin: int = 0):
+        self.margin = int(margin)
+        super().__init__(label, channels)
+
+    def _reset_model(self) -> None:
+        self.hist: list[int] = []
+        self.min_gap_seen = None
+
+    def _forget_model(self, retain: float) -> None:
+        if retain <= 0.0:
+            self.hist = []
+            self.min_gap_seen = None
+        else:
+            keep = int(round(retain * len(self.hist)))
+            self.hist = self.hist[-keep:] if keep > 0 else []
+            self.min_gap_seen = None
+
+    def _circ(self, a: int, b: int) -> int:
+        diff = abs(a - b) % self.M
+        return min(diff, self.M - diff)
+
+    def _ingest(self, channel: int) -> None:
+        if self.hist:
+            g = self._circ(channel, self.hist[-1])
+            if g > 0:
+                self.min_gap_seen = g if self.min_gap_seen is None else min(self.min_gap_seen, g)
+        self.hist.append(int(channel))
+
+    def _predict_next_dist(self) -> np.ndarray:
+        M = self.M
+        if not self.hist or self.min_gap_seen is None or len(self.hist) < 4:
+            return self.channels.uniform()
+        gap = max(1, self.min_gap_seen - self.margin)
+        if gap <= 1:                       # no meaningful wide gap -> uniform
+            return self.channels.uniform()
+        prev = self.hist[-1]
+        ch = np.arange(M)
+        dist = np.minimum((ch - prev) % M, (prev - ch) % M)
+        valid = (dist >= gap).astype(np.float64)
+        if valid.sum() == 0:
+            return self.channels.uniform()
+        p = valid + 0.02                   # small floor keeps it a proper density
+        return p / p.sum()
+
+
 class BehaviourHypothesis(_PredictorHypothesis):
     """Reduced reactive-behaviour predictor (stand-in for the journal TD-MPC2).
 
@@ -2224,6 +2352,13 @@ def build_hypothesis(spec: HypothesisSpec, channels: ChannelSet, horizon: int,
         return PhaseSpacePredictorHypothesis(spec.label, channels,
                                              dim=spec.options.get("dim", 3),
                                              k=spec.options.get("k", 8))
+    if spec.kind == "local_continuity":
+        return LocalContinuityPredictorHypothesis(spec.label, channels,
+                                                  win=spec.options.get("win", 6),
+                                                  min_sigma=spec.options.get("min_sigma", 0.7))
+    if spec.kind == "widegap_set":
+        return WideGapSetPredictorHypothesis(spec.label, channels,
+                                             margin=spec.options.get("margin", 0))
     if spec.kind == "recurrence":
         return RecurrenceHypothesis(spec.label, channels)
     if spec.kind == "pary_bm":

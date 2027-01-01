@@ -81,6 +81,7 @@ from experiments import (
     exp68_cam,
     exp69_tone_spend,
     exp70_robust_risk,
+    exp71_recent_fh_families,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -152,6 +153,7 @@ EXPERIMENTS = {
     "exp68": exp68_cam,
     "exp69": exp69_tone_spend,
     "exp70": exp70_robust_risk,
+    "exp71": exp71_recent_fh_families,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -165,7 +167,7 @@ EXPERIMENTS = {
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
                    *(f"exp{i}" for i in range(44, 50)), "exp56", "exp57", "exp60",
-                   "exp68", "exp69", "exp70"}
+                   "exp68", "exp69", "exp70", "exp71"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.

@@ -1,0 +1,201 @@
+{
+  "meta": {
+    "M": 16,
+    "window": 160,
+    "n_seeds": 12,
+    "warmup": 10,
+    "chance": 0.0625,
+    "sensors": {
+      "strong": [
+        0.95,
+        0.01
+      ],
+      "typical": [
+        0.8,
+        0.02
+      ],
+      "contested": [
+        0.6,
+        0.05
+      ]
+    },
+    "generators": [
+      "nhz_fhs",
+      "widegap_rsr",
+      "lorenz",
+      "markov",
+      "csprng"
+    ],
+    "new_families": [
+      "nhz_fhs",
+      "widegap_rsr",
+      "lorenz"
+    ],
+    "oracle_top1_ceiling": {
+      "nhz_fhs": 0.7500125050020008,
+      "widegap_rsr": 0.15463097973559245,
+      "lorenz": 0.36073906461228866,
+      "markov": 0.39364295050397413,
+      "csprng": 0.07370026522924503
+    },
+    "note": "prediction top-1/top-3 + conformal set (target 0.90) + identification hard-false-ID, default bank; opt-in column adds recent_fh_expert_specs. Honest verdict: nhz predicted, widegap at ceiling (set covers), lorenz partial."
+  },
+  "sensors": {
+    "strong": {
+      "nhz_fhs": {
+        "top1_default": 0.9916666666666667,
+        "top1_std": 0.015590239111558104,
+        "top3_default": 0.9960850111856824,
+        "top1_optin": 0.9916666666666667,
+        "oracle_top1": 0.7500125050020008,
+        "conformal_coverage": 0.9960850111856824,
+        "conformal_set_size": 1.2192393736017897,
+        "hard_false_id_rate": 0.08333333333333333
+      },
+      "widegap_rsr": {
+        "top1_default": 0.12083333333333335,
+        "top1_std": 0.05667279378639768,
+        "top3_default": 0.3277404921700224,
+        "top1_optin": 0.12708333333333335,
+        "oracle_top1": 0.15463097973559245,
+        "conformal_coverage": 0.9205816554809844,
+        "conformal_set_size": 12.821029082774048,
+        "hard_false_id_rate": 0.08333333333333333
+      },
+      "lorenz": {
+        "top1_default": 0.3458333333333334,
+        "top1_std": 0.12576156893988807,
+        "top3_default": 0.6593959731543624,
+        "top1_optin": 0.32916666666666666,
+        "oracle_top1": 0.36073906461228866,
+        "conformal_coverage": 0.9272930648769576,
+        "conformal_set_size": 7.930648769574944,
+        "hard_false_id_rate": 0.0
+      },
+      "markov": {
+        "top1_default": 0.29375,
+        "top1_std": 0.09249155366842964,
+        "top3_default": 0.4625279642058166,
+        "top1_optin": 0.29791666666666666,
+        "oracle_top1": 0.39364295050397413,
+        "conformal_coverage": 0.9228187919463088,
+        "conformal_set_size": 13.502796420581658,
+        "hard_false_id_rate": 0.0
+      },
+      "csprng": {
+        "top1_default": 0.05625,
+        "top1_std": 0.03969283100678677,
+        "top3_default": 0.18176733780760626,
+        "top1_optin": 0.05416666666666667,
+        "oracle_top1": 0.07370026522924503,
+        "conformal_coverage": 0.9093959731543624,
+        "conformal_set_size": 14.479306487695752,
+        "hard_false_id_rate": 0.0
+      }
+    },
+    "typical": {
+      "nhz_fhs": {
+        "top1_default": 0.9708333333333333,
+        "top1_std": 0.06360140634364062,
+        "top3_default": 0.9837807606263982,
+        "top1_optin": 0.9708333333333333,
+        "oracle_top1": 0.7500125050020008,
+        "conformal_coverage": 0.9837807606263983,
+        "conformal_set_size": 2.2237136465324387,
+        "hard_false_id_rate": 0.08333333333333333
+      },
+      "widegap_rsr": {
+        "top1_default": 0.09166666666666667,
+        "top1_std": 0.03996526269427266,
+        "top3_default": 0.25279642058165547,
+        "top1_optin": 0.09583333333333333,
+        "oracle_top1": 0.15463097973559245,
+        "conformal_coverage": 0.9099552572706934,
+        "conformal_set_size": 14.086129753914989,
+        "hard_false_id_rate": 0.0
+      },
+      "lorenz": {
+        "top1_default": 0.3,
+        "top1_std": 0.1689427911059441,
+        "top3_default": 0.5592841163310963,
+        "top1_optin": 0.2854166666666667,
+        "oracle_top1": 0.36073906461228866,
+        "conformal_coverage": 0.9334451901565995,
+        "conformal_set_size": 10.06711409395973,
+        "hard_false_id_rate": 0.0
+      },
+      "markov": {
+        "top1_default": 0.19166666666666668,
+        "top1_std": 0.06236095644623236,
+        "top3_default": 0.32941834451901564,
+        "top1_optin": 0.19374999999999998,
+        "oracle_top1": 0.39364295050397413,
+        "conformal_coverage": 0.9228187919463088,
+        "conformal_set_size": 14.085570469798656,
+        "hard_false_id_rate": 0.0
+      },
+      "csprng": {
+        "top1_default": 0.075,
+        "top1_std": 0.05590169943749475,
+        "top3_default": 0.18959731543624161,
+        "top1_optin": 0.07916666666666666,
+        "oracle_top1": 0.07370026522924503,
+        "conformal_coverage": 0.9088366890380314,
+        "conformal_set_size": 14.522930648769574,
+        "hard_false_id_rate": 0.0
+      }
+    },
+    "contested": {
+      "nhz_fhs": {
+        "top1_default": 0.84375,
+        "top1_std": 0.1527951379025742,
+        "top3_default": 0.8120805369127518,
+        "top1_optin": 0.8479166666666668,
+        "oracle_top1": 0.7500125050020008,
+        "conformal_coverage": 0.9541387024608502,
+        "conformal_set_size": 10.498881431767337,
+        "hard_false_id_rate": 0.0
+      },
+      "widegap_rsr": {
+        "top1_default": 0.07291666666666666,
+        "top1_std": 0.03744208490752381,
+        "top3_default": 0.20637583892617448,
+        "top1_optin": 0.06666666666666667,
+        "oracle_top1": 0.15463097973559245,
+        "conformal_coverage": 0.8920581655480985,
+        "conformal_set_size": 14.304250559284116,
+        "hard_false_id_rate": 0.0
+      },
+      "lorenz": {
+        "top1_default": 0.14791666666666667,
+        "top1_std": 0.09544759324129423,
+        "top3_default": 0.3612975391498881,
+        "top1_optin": 0.14583333333333334,
+        "oracle_top1": 0.36073906461228866,
+        "conformal_coverage": 0.9211409395973155,
+        "conformal_set_size": 13.246085011185684,
+        "hard_false_id_rate": 0.0
+      },
+      "markov": {
+        "top1_default": 0.075,
+        "top1_std": 0.02886751345948129,
+        "top3_default": 0.22595078299776286,
+        "top1_optin": 0.07083333333333333,
+        "oracle_top1": 0.39364295050397413,
+        "conformal_coverage": 0.9099552572706936,
+        "conformal_set_size": 14.374161073825505,
+        "hard_false_id_rate": 0.0
+      },
+      "csprng": {
+        "top1_default": 0.0625,
+        "top1_std": 0.041457809879442496,
+        "top3_default": 0.18624161073825504,
+        "top1_optin": 0.06666666666666667,
+        "oracle_top1": 0.07370026522924503,
+        "conformal_coverage": 0.8987695749440716,
+        "conformal_set_size": 14.424496644295303,
+        "hard_false_id_rate": 0.0
+      }
+    }
+  }
+}

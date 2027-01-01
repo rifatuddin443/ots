@@ -17,6 +17,7 @@ from fhew.config import (
     GENERATOR_TARGET_FAMILY,
     HOPPING_SCHEME_GENERATORS,
     KEYED_HARD_GENERATORS,
+    RECENT_LITERATURE_GENERATORS,
 )
 from fhew.generators import make_generator, registered_names
 
@@ -26,7 +27,7 @@ CH = ChannelSet.of_size(M)
 
 # ------------------------------------------------------------- registration ---
 def test_extended_generators_registered_and_in_range():
-    assert len(EXTENDED_GENERATORS) == 16
+    assert len(EXTENDED_GENERATORS) == 19
     for name in EXTENDED_GENERATORS:
         assert name in registered_names(), name
         seq = make_generator(name, M, rng=np.random.default_rng(0)).sequence(160)
@@ -49,7 +50,8 @@ def test_every_extended_family_routes_to_unknown():
 
 
 def test_group_tuples_partition_the_extended_set():
-    groups = (CODING_THEORY_GENERATORS, KEYED_HARD_GENERATORS, HOPPING_SCHEME_GENERATORS)
+    groups = (CODING_THEORY_GENERATORS, KEYED_HARD_GENERATORS, HOPPING_SCHEME_GENERATORS,
+              RECENT_LITERATURE_GENERATORS)
     flat = [g for grp in groups for g in grp]
     assert sorted(flat) == sorted(EXTENDED_GENERATORS)
     assert len(flat) == len(set(flat))                       # no overlap
@@ -182,3 +184,42 @@ def test_random_dwell_holds_channels_for_variable_runs():
     assert runs and min(runs) >= 2 and len(set(runs)) > 1
     # dwelling genuinely slows the hop rate below one hop per slot
     assert sum(runs) == len(s) and len(runs) < len(s) // 2
+
+
+# ------------------------------------- recent-literature FH families (exp71) ---
+def test_widegap_rsr_keeps_the_minimum_gap():
+    # narrow-sense wide gap: circular distance between adjacent hops >= d+1
+    g = make_generator("widegap_rsr", M, rng=np.random.default_rng(3), min_gap=4)
+    s = g.sequence(400)
+    diff = np.abs(np.diff(s)) % M
+    circ = np.minimum(diff, M - diff)
+    assert circ.min() >= 5, circ.min()            # d+1 with d=4
+
+
+def test_nhz_fhs_is_periodic():
+    g = make_generator("nhz_fhs", M, rng=np.random.default_rng(7))
+    s = g.sequence(4096).tolist()
+    # a deterministic generator must repeat: some period P <= len divides the tail
+    assert any(s[:64] == s[p:p + 64] for p in range(1, 2048)), "no period found"
+
+
+def test_lorenz_is_reproducible_and_spreads():
+    g = make_generator("lorenz", M, rng=np.random.default_rng(1))
+    a = g.sequence(300)
+    g.reset()
+    assert np.array_equal(a, g.sequence(300))
+    assert len(set(a.tolist())) >= M // 2          # visits much of the band
+
+
+def test_recent_fh_experts_emit_valid_distributions():
+    from fhew.config import recent_fh_expert_specs
+    from fhew.experts import build_hypothesis
+    for spec in recent_fh_expert_specs(M):
+        h = build_hypothesis(spec, CH, 160)
+        h.reset()
+        for c in make_generator(spec.family, M, rng=np.random.default_rng(0)).sequence(30):
+            h.observe_clean(int(c))
+        p = h.predict_next()
+        assert p.shape == (M,)
+        assert abs(float(p.sum()) - 1.0) < 1e-6
+        assert (p >= 0).all()
