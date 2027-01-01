@@ -1,0 +1,1015 @@
+{
+  "meta": {
+    "M": 16,
+    "window": 100,
+    "n_seeds": 30,
+    "p_d": 0.9,
+    "p_fa": 0.02,
+    "generators": [
+      "lfsr",
+      "weak_seed",
+      "lcg"
+    ],
+    "band": 6,
+    "arms": [
+      "sync",
+      "aligned",
+      "aligned_generic"
+    ],
+    "generic_rate": 0.05,
+    "sigma_grid": [
+      0.0,
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.3,
+      0.4
+    ]
+  },
+  "sweep": [
+    {
+      "sigma": 0.0,
+      "phase_max": 0,
+      "sync": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 4.988888888888889,
+        "hops_ci": [
+          4.799722222222222,
+          5.188888888888889
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5921869488536154,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6487301587301586
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5692857142857143
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.5585449735449736
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 4.988888888888889,
+        "hops_ci": [
+          4.799722222222222,
+          5.188888888888889
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5921869488536154,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6487301587301586
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5692857142857143
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.5585449735449736
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.133333333333334,
+        "hops_ci": [
+          4.9222222222222225,
+          5.366666666666666
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5855731922398588,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6456613756613757
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5564285714285714
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.5546296296296295
+          }
+        }
+      }
+    },
+    {
+      "sigma": 0.05,
+      "phase_max": 0,
+      "sync": {
+        "n": 90,
+        "accuracy": 0.9333333333333333,
+        "accuracy_ci": [
+          0.8777777777777778,
+          0.9777777777777777
+        ],
+        "false_id_rate": 0.011111111111111112,
+        "false_id_ci": [
+          0.0,
+          0.03333333333333333
+        ],
+        "declaration_rate": 0.9555555555555556,
+        "mean_hops_to_identify": 4.857142857142857,
+        "hops_ci": [
+          4.583333333333333,
+          5.214285714285714
+        ],
+        "n_correct_declared": 84,
+        "top1": 0.5606460728638147,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6429166666666666
+          },
+          "weak_seed": {
+            "accuracy": 0.9,
+            "top1": 0.5360606060606059
+          },
+          "lcg": {
+            "accuracy": 0.9,
+            "top1": 0.5029609458641716
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 4.988888888888889,
+        "hops_ci": [
+          4.766666666666667,
+          5.222222222222222
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.604074074074074,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6530555555555555
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5970634920634922
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.5621031746031747
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.044444444444444,
+        "hops_ci": [
+          4.844444444444444,
+          5.266666666666667
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.6047222222222222,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6515079365079365
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5927777777777777
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.5698809523809524
+          }
+        }
+      }
+    },
+    {
+      "sigma": 0.1,
+      "phase_max": 0,
+      "sync": {
+        "n": 90,
+        "accuracy": 0.9111111111111111,
+        "accuracy_ci": [
+          0.8444444444444444,
+          0.9666666666666667
+        ],
+        "false_id_rate": 0.011111111111111112,
+        "false_id_ci": [
+          0.0,
+          0.03333333333333333
+        ],
+        "declaration_rate": 0.9555555555555556,
+        "mean_hops_to_identify": 5.878048780487805,
+        "hops_ci": [
+          4.975609756097561,
+          6.939329268292681
+        ],
+        "n_correct_declared": 82,
+        "top1": 0.5379226083311449,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6272619047619047
+          },
+          "weak_seed": {
+            "accuracy": 0.8666666666666667,
+            "top1": 0.5134242424242424
+          },
+          "lcg": {
+            "accuracy": 0.8666666666666667,
+            "top1": 0.47308167780728755
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.3,
+        "hops_ci": [
+          5.044444444444444,
+          5.5777777777777775
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5825501042167709,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.618531746031746
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5789417989417989
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.5501767676767677
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.3,
+        "hops_ci": [
+          5.055555555555555,
+          5.5777777777777775
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5798516915183581,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6151984126984126
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.577037037037037
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.5473196248196248
+          }
+        }
+      }
+    },
+    {
+      "sigma": 0.15,
+      "phase_max": 0,
+      "sync": {
+        "n": 90,
+        "accuracy": 0.8888888888888888,
+        "accuracy_ci": [
+          0.8222222222222222,
+          0.9555555555555556
+        ],
+        "false_id_rate": 0.011111111111111112,
+        "false_id_ci": [
+          0.0,
+          0.03333333333333333
+        ],
+        "declaration_rate": 0.9444444444444444,
+        "mean_hops_to_identify": 6.9875,
+        "hops_ci": [
+          5.675,
+          8.500312499999998
+        ],
+        "n_correct_declared": 80,
+        "top1": 0.5107256701719642,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.60007215007215
+          },
+          "weak_seed": {
+            "accuracy": 0.8666666666666667,
+            "top1": 0.4882156594695294
+          },
+          "lcg": {
+            "accuracy": 0.8,
+            "top1": 0.443889200974213
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.766666666666667,
+        "hops_ci": [
+          5.488888888888889,
+          6.055555555555555
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5699426807760142,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.5858465608465607
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5747354497354497
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.5492460317460317
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.7444444444444445,
+        "hops_ci": [
+          5.433333333333334,
+          6.055555555555555
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5634944684944684,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.5763756613756612
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.563068783068783
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.551038961038961
+          }
+        }
+      }
+    },
+    {
+      "sigma": 0.2,
+      "phase_max": 0,
+      "sync": {
+        "n": 90,
+        "accuracy": 0.8333333333333334,
+        "accuracy_ci": [
+          0.7555555555555555,
+          0.9111111111111111
+        ],
+        "false_id_rate": 0.044444444444444446,
+        "false_id_ci": [
+          0.011111111111111112,
+          0.08888888888888889
+        ],
+        "declaration_rate": 0.9111111111111111,
+        "mean_hops_to_identify": 7.333333333333333,
+        "hops_ci": [
+          5.826666666666667,
+          9.320333333333332
+        ],
+        "n_correct_declared": 75,
+        "top1": 0.47643096980831773,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 0.9666666666666667,
+            "top1": 0.591045751633987
+          },
+          "weak_seed": {
+            "accuracy": 0.7666666666666667,
+            "top1": 0.4513480547153927
+          },
+          "lcg": {
+            "accuracy": 0.7666666666666667,
+            "top1": 0.3868991030755737
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 0.9888888888888889,
+        "accuracy_ci": [
+          0.9666666666666667,
+          1.0
+        ],
+        "false_id_rate": 0.011111111111111112,
+        "false_id_ci": [
+          0.0,
+          0.03333333333333333
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.730337078651686,
+        "hops_ci": [
+          5.47191011235955,
+          6.01123595505618
+        ],
+        "n_correct_declared": 89,
+        "top1": 0.528068783068783,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.558095238095238
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5408333333333334
+          },
+          "lcg": {
+            "accuracy": 0.9666666666666667,
+            "top1": 0.48527777777777775
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 0.9888888888888889,
+        "accuracy_ci": [
+          0.9666666666666667,
+          1.0
+        ],
+        "false_id_rate": 0.011111111111111112,
+        "false_id_ci": [
+          0.0,
+          0.03333333333333333
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.775280898876405,
+        "hops_ci": [
+          5.48314606741573,
+          6.101123595505618
+        ],
+        "n_correct_declared": 89,
+        "top1": 0.5285505852172518,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.5750962000962
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5163888888888889
+          },
+          "lcg": {
+            "accuracy": 0.9666666666666667,
+            "top1": 0.49416666666666664
+          }
+        }
+      }
+    },
+    {
+      "sigma": 0.3,
+      "phase_max": 0,
+      "sync": {
+        "n": 90,
+        "accuracy": 0.6666666666666666,
+        "accuracy_ci": [
+          0.5666666666666667,
+          0.7666666666666667
+        ],
+        "false_id_rate": 0.08888888888888889,
+        "false_id_ci": [
+          0.03333333333333333,
+          0.15555555555555556
+        ],
+        "declaration_rate": 0.7555555555555555,
+        "mean_hops_to_identify": 8.283333333333333,
+        "hops_ci": [
+          6.95,
+          9.933333333333334
+        ],
+        "n_correct_declared": 60,
+        "top1": 0.39319453699745527,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 0.9,
+            "top1": 0.5544080608541807
+          },
+          "weak_seed": {
+            "accuracy": 0.6,
+            "top1": 0.3406958023380712
+          },
+          "lcg": {
+            "accuracy": 0.5,
+            "top1": 0.2844797478001138
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 6.6,
+        "hops_ci": [
+          6.222222222222222,
+          7.011111111111111
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.46487453904120574,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.5430327080327081
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.42652477152477153
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.42506613756613754
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 6.866666666666666,
+        "hops_ci": [
+          6.377777777777778,
+          7.388888888888889
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.4855841652900476,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.5487169312169313
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.4555952380952381
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.45244032655797367
+          }
+        }
+      }
+    },
+    {
+      "sigma": 0.4,
+      "phase_max": 0,
+      "sync": {
+        "n": 90,
+        "accuracy": 0.45555555555555555,
+        "accuracy_ci": [
+          0.35555555555555557,
+          0.5555555555555556
+        ],
+        "false_id_rate": 0.25555555555555554,
+        "false_id_ci": [
+          0.17777777777777778,
+          0.34444444444444444
+        ],
+        "declaration_rate": 0.7,
+        "mean_hops_to_identify": 7.390243902439025,
+        "hops_ci": [
+          6.219512195121951,
+          8.926829268292684
+        ],
+        "n_correct_declared": 41,
+        "top1": 0.28381544428577077,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 0.6333333333333333,
+            "top1": 0.4053959181497797
+          },
+          "weak_seed": {
+            "accuracy": 0.36666666666666664,
+            "top1": 0.24942601774712805
+          },
+          "lcg": {
+            "accuracy": 0.36666666666666664,
+            "top1": 0.19662439696040454
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 0.9888888888888889,
+        "accuracy_ci": [
+          0.9666666666666667,
+          1.0
+        ],
+        "false_id_rate": 0.011111111111111112,
+        "false_id_ci": [
+          0.0,
+          0.03333333333333333
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 7.52808988764045,
+        "hops_ci": [
+          7.033707865168539,
+          8.07865168539326
+        ],
+        "n_correct_declared": 89,
+        "top1": 0.40765174640174634,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 0.9666666666666667,
+            "top1": 0.4463213638213638
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.3838696488696488
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.3927642265142265
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 0.9666666666666667,
+        "accuracy_ci": [
+          0.9222222222222223,
+          1.0
+        ],
+        "false_id_rate": 0.03333333333333333,
+        "false_id_ci": [
+          0.0,
+          0.07777777777777778
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 7.850574712643678,
+        "hops_ci": [
+          7.2298850574712645,
+          8.552011494252872
+        ],
+        "n_correct_declared": 87,
+        "top1": 0.4210897062651449,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 0.9666666666666667,
+            "top1": 0.4682936507936508
+          },
+          "weak_seed": {
+            "accuracy": 0.9333333333333333,
+            "top1": 0.3925970861497177
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.40237838185206604
+          }
+        }
+      }
+    }
+  ],
+  "phase": [
+    {
+      "sigma": 0.0,
+      "phase_max": 3,
+      "sync": {
+        "n": 90,
+        "accuracy": 0.5333333333333333,
+        "accuracy_ci": [
+          0.4222222222222222,
+          0.6333333333333333
+        ],
+        "false_id_rate": 0.044444444444444446,
+        "false_id_ci": [
+          0.011111111111111112,
+          0.08888888888888889
+        ],
+        "declaration_rate": 0.7111111111111111,
+        "mean_hops_to_identify": 5.541666666666667,
+        "hops_ci": [
+          5.083333333333333,
+          6.0625
+        ],
+        "n_correct_declared": 48,
+        "top1": 0.36809636482813735,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6734126984126985
+          },
+          "weak_seed": {
+            "accuracy": 0.3,
+            "top1": 0.21549594350869405
+          },
+          "lcg": {
+            "accuracy": 0.3,
+            "top1": 0.2153804525630195
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.5777777777777775,
+        "hops_ci": [
+          5.311111111111111,
+          5.866666666666666
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.584047619047619,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.742579365079365
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5601851851851852
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.44937830687830693
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 5.822222222222222,
+        "hops_ci": [
+          5.544444444444444,
+          6.122499999999998
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5661067019400353,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6908730158730159
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5517724867724868
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.4556746031746032
+          }
+        }
+      }
+    },
+    {
+      "sigma": 0.15,
+      "phase_max": 3,
+      "sync": {
+        "n": 90,
+        "accuracy": 0.5666666666666667,
+        "accuracy_ci": [
+          0.4666666666666667,
+          0.6666666666666666
+        ],
+        "false_id_rate": 0.05555555555555555,
+        "false_id_ci": [
+          0.011111111111111112,
+          0.1111111111111111
+        ],
+        "declaration_rate": 0.7333333333333333,
+        "mean_hops_to_identify": 12.941176470588236,
+        "hops_ci": [
+          8.586764705882352,
+          17.862745098039216
+        ],
+        "n_correct_declared": 51,
+        "top1": 0.3206265256833668,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.5537096808420338
+          },
+          "weak_seed": {
+            "accuracy": 0.36666666666666664,
+            "top1": 0.2166979779358243
+          },
+          "lcg": {
+            "accuracy": 0.3333333333333333,
+            "top1": 0.19147191827224216
+          }
+        }
+      },
+      "aligned": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 6.155555555555556,
+        "hops_ci": [
+          5.844444444444444,
+          6.488888888888889
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5356321147987815,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.61510582010582
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5423280423280423
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.44946248196248195
+          }
+        }
+      },
+      "aligned_generic": {
+        "n": 90,
+        "accuracy": 1.0,
+        "accuracy_ci": [
+          1.0,
+          1.0
+        ],
+        "false_id_rate": 0.0,
+        "false_id_ci": [
+          0.0,
+          0.0
+        ],
+        "declaration_rate": 1.0,
+        "mean_hops_to_identify": 6.155555555555556,
+        "hops_ci": [
+          5.833055555555555,
+          6.5
+        ],
+        "n_correct_declared": 90,
+        "top1": 0.5368646785313452,
+        "per_generator": {
+          "lfsr": {
+            "accuracy": 1.0,
+            "top1": 0.6142724867724868
+          },
+          "weak_seed": {
+            "accuracy": 1.0,
+            "top1": 0.5573352573352572
+          },
+          "lcg": {
+            "accuracy": 1.0,
+            "top1": 0.43898629148629154
+          }
+        }
+      }
+    }
+  ]
+}
