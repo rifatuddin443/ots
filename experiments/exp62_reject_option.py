@@ -39,7 +39,7 @@ SENSORS = {"typical": (0.8, 0.02), "contested": (0.6, 0.05)}
 IN_BANK = ("lfsr", "filtered_lfsr", "lcg", "weak_seed", "logistic", "markov")
 OUT_OF_BANK = ("csprng", "pcg", "xoshiro")
 GENERATORS = IN_BANK + OUT_OF_BANK
-ALGEBRAIC = frozenset({"lfsr", "lcg", "lcg_full", "weak_seed"})  # "hard" algebraic IDs
+ALGEBRAIC = frozenset({"lfsr", "filtered_lfsr", "lcg", "lcg_full", "weak_seed"})  # "hard" algebraic IDs
 THRESHOLDS = tuple(np.round(np.linspace(0.0, 0.99, 23), 3))
 
 

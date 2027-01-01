@@ -45,6 +45,21 @@ def test_load_keeps_good_data_uplinks_and_merges_gateways(tmp_path):
     assert up["retx"].tolist() == [False, False, True, False]
 
 
+def test_timestamps_are_epoch_seconds_and_the_merge_window_is_in_seconds(tmp_path):
+    # pandas 3 keeps microsecond resolution for these strings; casting to int64 / 1e9 would
+    # make every time 1000x too small and merge frames that arrive seconds apart.
+    text = HEADER + "".join([
+        _row(1.5, "26012e98", "gwA", 1, 868100000, "010", 10),
+        _row(4.5, "26012e98", "gwB", 1, 868100000, "010", 10),   # 3 s later: not the same reception
+        _row(20.0, "26012e98", "gwA", 1, 868300000, "010", 11),
+    ])
+    up = L.load_uplinks(_zip(tmp_path, text))
+    day0 = 1593993600.0                                           # 2020-07-06T00:00:00Z
+    assert up["t"].tolist() == pytest.approx([day0 + 1.5, day0 + 4.5, day0 + 20.0])
+    assert up["n_gw"].tolist() == [1, 1, 1]
+    assert up["retx"].tolist() == [False, True, False]
+
+
 def test_segments_unwrap_fcnt_and_split_on_resets():
     fc = np.array([65533, 65534, 65535, 0, 3, 4, 1, 2, 200], dtype=np.int64)
     up = {"dev": np.full(fc.size, 7, dtype=np.int64), "t": np.arange(fc.size, dtype=float),

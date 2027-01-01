@@ -67,8 +67,12 @@ def _read_day(raw: bytes):
     f = pd.to_numeric(df.frequency, errors="coerce")
     df = df[f.isin(list(CHANNEL_ID))]
     t = pd.to_datetime(df.time, format="ISO8601", utc=True)
+    # Seconds since the epoch. Do not cast to int64 and divide by 1e9: the datetime64
+    # resolution is nanoseconds on pandas 2 but follows the input (microseconds for
+    # these strings) on pandas 3, which would shrink every time by 1000x.
+    seconds = (t - pd.Timestamp("1970-01-01", tz="UTC")).dt.total_seconds()
     return (df.device_address.map(lambda s: int(s, 16)).to_numpy(np.int64),
-            (t.astype("int64").to_numpy() / 1e9),
+            seconds.to_numpy(np.float64),
             pd.to_numeric(df.fcnt).to_numpy(np.int64),
             pd.to_numeric(df.frequency).map(CHANNEL_ID).to_numpy(np.int64),
             pd.to_numeric(df.spreading_factor).to_numpy(np.int64),

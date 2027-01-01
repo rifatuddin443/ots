@@ -11,6 +11,38 @@ the README; this file is the index to it.
 
 ---
 
+## 2027-01-01 — Review fixes: exact converse rate, exp61 plot, `filtered_lfsr`, LoED time unit
+
+- **exp67 / `fhew/converse.py`.** `P_d * KL*` is not the per-slot KL rate of the `P_fa = 0`
+  detection channel for a source with memory: a detection after a miss still links to the
+  last one through `P^g`. It sat below the true rate on fast-mixing chains and above it on
+  sticky ones, so `kl/(P_d KL*)` was not a converse in general. New
+  `observation_kl_rate(P, Q, p_d)` = `p_d * sum_g p_d (1-p_d)^(g-1) KL*(P^g || Q^g)` is the
+  exact rate (it matches the measured HMM-LLR drift, e.g. 0.01338 vs 0.01338 on an
+  `(1-e)I + eU` chain where `P_d KL*` gives 0.00723). exp67 now uses it;
+  `detection_thinned_rate` stays, documented as exact only for memoryless sources.
+  exp67 (400 seeds): efficiency E[tau]/bound 1.09 min / 1.24 mean / 1.91 max, all at or
+  above the bound (was 1.13 / 1.32 / 1.98 against the looser bound). In Panel B the bound
+  is no longer exactly `1/P_d`; efficiency is flat at 1.15-1.23 across `P_d` instead of
+  rising to 1.52.
+- **`stationary_distribution`.** The eigenvector was sign-tested before it was normalised,
+  so a valid all-negative eigenvector was thrown away, and the power-iteration fallback
+  never converged on periodic chains. It now normalises first and falls back to the lazy
+  chain `(P + I) / 2`.
+- **exp61 / `scripts/run_all.py`.** exp61 had no `plot()`, so the default sweep crashed
+  there and never reached exp62-exp67 or `summary.json`. Added `exp61.plot` (grouped bars
+  per sensor) and `tests/test_run_all.py`, which checks every registered experiment has
+  `plot()` and a `compute(n_seeds=...)` that needs no other argument.
+- **exp62 / exp66.** `ALGEBRAIC` omitted `filtered_lfsr`, so naming `filtered_lfsr` for
+  another source did not count as a hard false ID. exp66 (20 seeds, contested sensor,
+  floor 0.15): hard-false-ID 0.0091 -> 0.0136; typical sensor unchanged.
+- **LoED loader.** Times were `astype("int64") / 1e9`, which assumes nanoseconds; pandas 3
+  keeps microseconds for these strings, so every time was 1000x too small (`days` in exp53
+  and the 2 s gateway-merge window with it). Now seconds since the epoch from a timedelta,
+  whatever the resolution. `pandas>=2.0` (needed for `format="ISO8601"`).
+
+---
+
 ## 2026-12-31 — Timing-jitter tolerance: alignment-marginalised likelihood
 
 The pipeline was slot-synchronous: it assumed hop `k` is seen in slot `k`. An emitter

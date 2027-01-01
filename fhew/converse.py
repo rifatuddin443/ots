@@ -20,14 +20,21 @@ Two bounds are provided.
    the per-slot KL rate between the two observation laws. For a Markov(1) source
    with transition matrix ``P`` against the nearest alternative ``Q``, observed
    through a sensor that detects the true channel with probability ``P_d`` and
-   (at ``P_fa = 0``) nothing else, a genie that reveals the current channel makes
-   the per-slot rate exactly
+   (at ``P_fa = 0``) nothing else, the observation is a sequence of detections
+   separated by *observed* gaps of ``g`` slots (``g ~ Geometric(P_d)``), and a
+   detection ``g`` slots after the last one is a draw from the ``g``-step kernel
+   ``P^g``. The exact per-slot KL rate of that observation process is therefore
 
-       D  =  P_d * KL*(P || Q) ,   KL*(P||Q) = sum_c pi(c) KL(P(.|c) || Q(.|c)),
+       D  =  P_d * sum_{g>=1} P_d (1-P_d)^(g-1) * KL*(P^g || Q^g) ,
+       KL*(A||B) = sum_c pi(c) KL(A(.|c) || B(.|c)),
 
-   with ``pi`` the stationary law of ``P``. A genie can only speed identification
-   up, so ``kl(delta,1-delta) / (P_d KL*)`` lower-bounds ``E[tau]`` for the real
-   (state-hidden) sensor-aware test too. ``D`` carries the ``1/P_d`` law exactly.
+   with ``pi`` the stationary law of ``P`` (see :func:`observation_kl_rate`).
+   Because ``D`` is the rate of the very observations the test sees, ``kl(delta,
+   1-delta) / D`` lower-bounds ``E[tau]`` for any test, including the real
+   (state-hidden) sensor-aware one. The shortcut ``P_d * KL*(P||Q)``
+   (:func:`detection_thinned_rate`) equals ``D`` only for memoryless sources; with
+   memory it is not a bound (it is smaller than ``D`` on sticky chains, larger on
+   fast-mixing ones), so it must not be used as one.
 
 2. Set-size predictability (Fano / list-decoding converse). A next-channel
    prediction set with miscoverage at most ``alpha`` is a size-``|S|`` list
@@ -56,6 +63,7 @@ __all__ = [
     "stationary_distribution",
     "markov_kl_rate",
     "detection_thinned_rate",
+    "observation_kl_rate",
     "binary_kl",
     "hops_lower_bound",
     "binary_entropy",
@@ -71,8 +79,9 @@ def stationary_distribution(P: np.ndarray, *, tol: float = 1e-12,
     """Stationary distribution ``pi`` of a row-stochastic transition matrix ``P``.
 
     Solved as the left eigenvector for eigenvalue 1; falls back to power
-    iteration if the eigen-solve is ill-conditioned. Returns a probability
-    vector of length ``M``.
+    iteration (on the lazy chain ``(P + I) / 2``, which has the same stationary law
+    and is aperiodic even when ``P`` is periodic) if the eigen-solve is
+    ill-conditioned. Returns a probability vector of length ``M``.
     """
     P = np.asarray(P, dtype=np.float64)
     M = P.shape[0]
@@ -81,10 +90,19 @@ def stationary_distribution(P: np.ndarray, *, tol: float = 1e-12,
     vals, vecs = np.linalg.eig(P.T)
     k = int(np.argmin(np.abs(vals - 1.0)))
     pi = np.real(vecs[:, k])
-    if pi.sum() == 0 or np.any(pi < -1e-9):
+    total = pi.sum()
+    # An eigenvector has an arbitrary sign and scale, so normalise *before* testing
+    # for negative entries; testing first rejects every valid vector that came out
+    # with an overall negative sign.
+    ok = abs(total) > 1e-12
+    if ok:
+        pi = pi / total
+        ok = not np.any(pi < -1e-9)
+    if not ok:
+        lazy = 0.5 * (P + np.eye(M))
         pi = np.full(M, 1.0 / M)
         for _ in range(max_iter):
-            nxt = pi @ P
+            nxt = pi @ lazy
             if np.max(np.abs(nxt - pi)) < tol:
                 pi = nxt
                 break
@@ -121,14 +139,61 @@ def markov_kl_rate(P: np.ndarray, Q: np.ndarray, *, pi: np.ndarray | None = None
 
 
 def detection_thinned_rate(kl_star: float, p_d: float) -> float:
-    """Per-slot observation KL rate under a ``P_fa = 0`` detection channel.
+    """``P_d * KL*``: the per-slot rate of a detection channel on a MEMORYLESS source.
 
-    A missed hop (probability ``1 - P_d``) carries no evidence, so the per-slot
-    rate is the source KL rate thinned by detection: ``D = P_d * KL*``. This is
-    the genie-aided (current-channel-known) rate, which lower-bounds the real
-    sensor-aware test's rate.
+    A missed hop carries no evidence, so when the hops are independent the source KL
+    rate is simply thinned by detection. For a source with memory this is **not** the
+    observation KL rate and **not** a bound on it: a detection after a miss still
+    links to the last detection through ``P^g``. Use :func:`observation_kl_rate`.
     """
     return float(p_d) * float(kl_star)
+
+
+def observation_kl_rate(P: np.ndarray, Q: np.ndarray, p_d: float, *,
+                        pi: np.ndarray | None = None, tail: float = 1e-13,
+                        max_gap: int = 100000) -> float:
+    """Exact per-slot KL rate (nats) of the ``P_fa = 0`` detection channel, ``P`` vs ``Q``.
+
+    Each slot the true channel is reported with probability ``p_d`` and nothing is
+    reported otherwise (the empty slots are observed, so the gap ``g`` between two
+    detections is known and has the same law under both hypotheses). Given the gap,
+    the new detection is a draw from the ``g``-step kernel, so
+
+        D = p_d * sum_{g>=1} p_d (1-p_d)^(g-1) * KL*(P^g || Q^g),
+
+    where ``KL*(A||B) = sum_c pi(c) KL(A(.|c) || B(.|c))`` and ``pi`` is the stationary
+    law of ``P`` (detections are not biased towards any state). ``p_d = 1`` gives
+    :func:`markov_kl_rate`; for a memoryless source it gives ``p_d * KL*``. The gap
+    series is summed until the remaining geometric mass is below ``tail``; that
+    remainder is credited at the last gap's KL (``KL*(P^g||Q^g)`` converges as ``g``
+    grows) rather than dropped.
+    """
+    if not 0.0 <= p_d <= 1.0:
+        raise ValueError("p_d must lie in [0, 1]")
+    P = np.asarray(P, dtype=np.float64)
+    Q = np.asarray(Q, dtype=np.float64)
+    if P.shape != Q.shape:
+        raise ValueError("P and Q must have the same shape")
+    if p_d == 0.0:
+        return 0.0
+    P = P / P.sum(axis=1, keepdims=True)
+    Q = Q / Q.sum(axis=1, keepdims=True)
+    if pi is None:
+        pi = stationary_distribution(P)
+    Pg, Qg = P, Q
+    weight, mass, per_detection, k = p_d, 0.0, 0.0, 0.0
+    for _ in range(max_gap):
+        k = markov_kl_rate(Pg, Qg, pi=pi)
+        if not np.isfinite(k):        # a gap after which the hypotheses are exactly separable
+            return float("inf")
+        per_detection += weight * k
+        mass += weight
+        if 1.0 - mass < tail:
+            break
+        weight *= 1.0 - p_d
+        Pg, Qg = Pg @ P, Qg @ Q
+    per_detection += max(1.0 - mass, 0.0) * k
+    return float(p_d * per_detection)
 
 
 # ----------------------------------------------------------------- binary KL
@@ -143,7 +208,7 @@ def binary_kl(a: float, b: float) -> float:
 def hops_lower_bound(delta: float, D: float) -> float:
     """Sequential-test lower bound on E[tau]: ``kl(delta, 1-delta) / D`` (nats).
 
-    ``D`` is the per-slot observation KL rate (e.g. :func:`detection_thinned_rate`).
+    ``D`` is the per-slot observation KL rate (e.g. :func:`observation_kl_rate`).
     Returns ``+inf`` for a non-positive rate (indistinguishable hypotheses).
     """
     if not (D and D > 0):

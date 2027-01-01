@@ -41,7 +41,7 @@ SENSORS = {"typical": (0.8, 0.02), "contested": (0.6, 0.05)}
 IN_BANK = ("lfsr", "filtered_lfsr", "lcg", "weak_seed", "logistic", "markov")
 OUT_OF_BANK = ("csprng", "pcg", "xoshiro", "mersenne", "minstd")
 GENERATORS = IN_BANK + OUT_OF_BANK
-ALGEBRAIC = frozenset({"lfsr", "lcg", "lcg_full", "weak_seed"})  # breakable families
+ALGEBRAIC = frozenset({"lfsr", "filtered_lfsr", "lcg", "lcg_full", "weak_seed"})  # breakable families
 FLOORS = (0.0, 0.02, 0.05, 0.10, 0.15, 0.25, 0.40, 0.60)
 DEPLOYED_FLOOR = 0.15
 

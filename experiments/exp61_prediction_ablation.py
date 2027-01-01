@@ -111,6 +111,44 @@ def _print(results):
             print(row)
 
 
+def plot(results, path: str | Path) -> Path:
+    """Grouped bars: top-1 steady-state accuracy per generator, one bar per predictor
+    configuration, one panel per sensor; the dashed line is the 1/M chance floor."""
+    import matplotlib.pyplot as plt
+
+    from experiments import style
+
+    cfgs = results["meta"]["configs"]
+    gens = results["meta"]["generators"]
+    chance = results["meta"]["chance"]
+    colors = {"full": style.PALETTE["blue"], "no_rule": style.PALETTE["orange"],
+              "univ_only": style.PALETTE["green"]}
+    sensors = list(results["sensors"])
+    fig, axes = plt.subplots(1, len(sensors), figsize=(5.4 * len(sensors), 4.4),
+                             sharey=True, squeeze=False)
+    width = 0.8 / len(cfgs)
+    x = np.arange(len(gens))
+    for ax, sname in zip(axes[0], sensors):
+        block = results["sensors"][sname]
+        for i, cname in enumerate(cfgs):
+            ys = np.array([block[g][cname] for g in gens])
+            es = np.array([block[g]["std"][cname] for g in gens])
+            ax.bar(x + (i - (len(cfgs) - 1) / 2) * width, ys, width, yerr=es, capsize=2,
+                   color=colors.get(cname, style.PALETTE["grey"]), label=cname,
+                   error_kw={"elinewidth": 0.8, "ecolor": style.PALETTE["grey"]})
+        ax.axhline(chance, color=style.PALETTE["black"], ls="--", lw=1.0, label="chance (1/M)")
+        p_d, p_fa = results["meta"]["sensors"][sname]
+        ax.set_title(f"{sname}  ($P_d$={p_d}, $P_{{fa}}$={p_fa})")
+        ax.set_xticks(x)
+        ax.set_xticklabels(gens, rotation=35, ha="right")
+        ax.set_ylim(0.0, 1.05)
+    axes[0][0].set_ylabel("top-1 steady-state next-channel accuracy")
+    axes[0][-1].legend(fontsize=8, loc="upper right")
+    fig.suptitle("Who predicts the new algorithms? Predictor ablation", y=1.02)
+    fig.tight_layout()
+    return style.save(fig, path)
+
+
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
@@ -124,7 +162,8 @@ def main(argv=None):
         results = compute(n_seeds=args.n_seeds)
         C.RESULTS_DIR.mkdir(parents=True, exist_ok=True)
         save_json(results, jpath)
-        print(f"[{NAME}] wrote {jpath}")
+        fig = plot(results, C.FIG_DIR / f"{NAME}.png")
+        print(f"[{NAME}] wrote {jpath} and {fig}")
     _print(results)
 
 

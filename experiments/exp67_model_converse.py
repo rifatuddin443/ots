@@ -8,14 +8,17 @@ alone, so it does not depend on the identifier being measured.
 Setup. A Markov(1) source with transition matrix ``P`` is distinguished from its
 nearest competitor ``Q`` through a slot-synchronous detection sensor
 (``P_fa = 0``: the true channel is seen with probability ``P_d``, nothing else).
-By :mod:`fhew.converse`, a genie that reveals the current channel makes the
-per-slot observation KL rate exactly ``D = P_d * KL*(P||Q)``, and for any
-sequential test with error at most ``delta``
+By :mod:`fhew.converse`, the per-slot KL rate ``D`` of what the sensor reports
+(detections separated by observed gaps, each a draw from the ``g``-step kernel
+``P^g``) is computed exactly by ``observation_kl_rate``, and for any sequential
+test with error at most ``delta``
 
     E[tau]  >=  kl(delta, 1 - delta) / D ,     kl(delta,1-delta) = (1-2 delta) log((1-delta)/delta).
 
-The genie only speeds identification up, so this is a valid lower bound for the
-real, state-hidden sensor-aware test. We then *measure* E[tau] by running that
+``D`` is the rate of the very observations any test sees, so this is a valid lower
+bound for the real, state-hidden sensor-aware test. (The shortcut ``P_d * KL*`` is
+not: for a source with memory it is not the rate of the sensor output, and it can
+sit above or below ``D``.) We then *measure* E[tau] by running that
 real test — the exact HMM-forward log-likelihood ratio of ``P`` against ``Q`` on
 data sampled from ``P``, stopped when |LLR| reaches ``log((1-delta)/delta)`` —
 and report the efficiency E[tau]/bound (>= 1 means at or above the converse).
@@ -85,10 +88,11 @@ def compute(*, M=8, n_seeds=400, window=800, eps=0.5, concentration=0.3,
     P = _peaky_markov(M, rng, concentration)
     Q = _competitor(P, eps, rng)
     kl_star = cv.markov_kl_rate(P, Q)
+    pi = cv.stationary_distribution(P)
 
     # Panel A: vary delta at a fixed sensor (P_d = 0.9).
     p_d_a = 0.9
-    D_a = cv.detection_thinned_rate(kl_star, p_d_a)
+    D_a = cv.observation_kl_rate(P, Q, p_d_a, pi=pi)
     A = []
     for d in delta_grid:
         bound = cv.hops_lower_bound(d, D_a)
@@ -97,11 +101,11 @@ def compute(*, M=8, n_seeds=400, window=800, eps=0.5, concentration=0.3,
                   "mean_tau": tau, "bound": bound,
                   "efficiency": float(tau / bound) if np.isfinite(bound) and bound > 0 else float("nan")})
 
-    # Panel B: vary P_d at fixed delta; bound scales exactly as 1/P_d.
+    # Panel B: vary P_d at fixed delta; the bound grows as P_d falls (D -> 0 as P_d -> 0).
     delta_b = 0.05
     B = []
     for pd in p_d_grid:
-        D = cv.detection_thinned_rate(kl_star, pd)
+        D = cv.observation_kl_rate(P, Q, pd, pi=pi)
         bound = cv.hops_lower_bound(delta_b, D)
         tau = _measure_tau(P, Q, M, pd, delta_b, n_seeds=n_seeds, window=window, base_seed=20_000)
         B.append({"p_d": pd, "inv_p_d": 1.0 / pd, "D": D, "mean_tau": tau, "bound": bound,
@@ -112,7 +116,7 @@ def compute(*, M=8, n_seeds=400, window=800, eps=0.5, concentration=0.3,
     for e in eps_grid:
         Qe = _competitor(P, e, rng)
         kle = cv.markov_kl_rate(P, Qe)
-        D = cv.detection_thinned_rate(kle, p_d_a)
+        D = cv.observation_kl_rate(P, Qe, p_d_a, pi=pi)
         bound = cv.hops_lower_bound(delta_b, D)
         tau = _measure_tau(P, Qe, M, p_d_a, delta_b, n_seeds=n_seeds, window=window, base_seed=30_000)
         Cc.append({"eps": e, "kl_star": kle, "bound": bound, "mean_tau": tau,
@@ -124,7 +128,8 @@ def compute(*, M=8, n_seeds=400, window=800, eps=0.5, concentration=0.3,
                  "concentration": concentration, "p_d_a": p_d_a, "delta_b": delta_b,
                  "kl_star_AB": kl_star,
                  "metric": "measured E[tau] (real sensor-aware HMM test) vs "
-                           "model-based genie-aided converse kl(delta,1-delta)/(P_d KL*)"},
+                           "model-based converse kl(delta,1-delta)/D, D the exact KL rate "
+                           "of the P_fa=0 detection channel (observation_kl_rate)"},
         "panelA_delta": {"rows": A, "D": D_a},
         "panelB_pd": {"rows": B},
         "panelC_closeness": {"rows": Cc},
@@ -155,7 +160,7 @@ def plot(results: dict, path: str | Path) -> Path:
     xb = np.array([r["inv_p_d"] for r in B]); order = np.argsort(xb)
     yb = np.array([r["mean_tau"] for r in B]); lbb = np.array([r["bound"] for r in B])
     axB.plot(xb[order], yb[order], "o-", color=style.PALETTE["vermillion"], label="measured E[$\\tau$]")
-    axB.plot(xb[order], lbb[order], "--", color=style.PALETTE["grey"], label="model converse $\\propto 1/P_d$")
+    axB.plot(xb[order], lbb[order], "--", color=style.PALETTE["grey"], label="model converse")
     axB.fill_between(xb[order], lbb[order], yb[order], color=style.PALETTE["vermillion"], alpha=0.10)
     axB.set_xlabel(r"$1/P_d$")
     axB.set_ylabel("mean hops-to-identify")
