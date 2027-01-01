@@ -31,7 +31,7 @@ Most results are from simulation. `exp44`-`exp54` use recorded real links.
 | Switching | Change detectors (CUSUM, BOCPD, conformal-e, e-SR) and a switch tracker that dates the switch and re-identifies |
 | Uncertainty | Conformal next-channel sets, online calibrators (ACI, DtACI, SAOCP-style), label-noise debiasing |
 | Action | Multi-tone power allocation (greedy, exact DP, learned), reactive and follower jamming, feasibility map, active probing |
-| Adversaries | Evasion, deception, DQN / PPO / bandit hoppers, a hopper that refits when jammed, a differentially private hopper, learned jammer, PSRO exploitability lower bound, inverse game |
+| Adversaries | Evasion, deception, DQN / PPO / bandit hoppers, eleven published RL FH schemes at their papers' parameters (`exp72`), a hopper that refits when jammed, a differentially private hopper, learned jammer, PSRO exploitability lower bound, inverse game |
 | Many emitters | Sorting detections by emitter (graph-attention network, classical multiple-hypothesis tracker, Kalman tracks) |
 | Censored feedback | Keep a coverage guarantee when the jammer's own transmission hides the label (CaM), lower bounds on tone spend, control that tolerates a wrong sensor model (`exp68`-`exp70`) |
 | Theory | Stated and checked bounds (`docs/theory.md`, `theory.py`, `converse.py`) |
@@ -199,6 +199,8 @@ Changes made while merging:
 | `exp68` | `exp68_cam` | CaM -- calibrating a self-blinding jammer on the full stream. |
 | `exp69` | `exp69_tone_spend` | The minimax tone-spend converse (Theorem T) and how close OTS gets. |
 | `exp70` | `exp70_robust_risk` | Risk control that survives a wrong sensor model. |
+| `exp71` | `exp71_rl_literature` | Published RL hoppers on a common 16 channels. |
+| `exp72` | `exp72_rl_paper_protocol` | Eleven published RL FH schemes at their papers' parameters: reproduce, then test OTS. |
 
 ## 7. Code map
 

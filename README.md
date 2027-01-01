@@ -209,6 +209,8 @@ the exp6/exp7 protocols with the same seeds.
 | `exp68_cam` | theory, Theorem 11 (new) | **Censoring-as-measurement**: coverage on the full stream when the jammer's own transmission hides the label |
 | `exp69_tone_spend` | theory, Theorem 13 (new) | **Tone spend**: tones used against the minimax lower bound |
 | `exp70_robust_risk` | theory, Proposition 14 (new) | **Robust risk control** when the sensor model is wrong |
+| `exp71_rl_literature` | RL literature (new) | Published RL / deep-RL hoppers on a common 16 channels: passive prediction, scaling, closed loop, learning phase |
+| `exp72_rl_paper_protocol` | RL literature (new) | **Eleven published RL FH schemes at their papers' parameters**: reproduction of each paper's metric, then OTS prediction and closed loop |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
@@ -616,6 +618,86 @@ duel hop by hop (watch an oblivious LFSR get denied ~80% and a learned hopper es
 python -m dashboard.build          # records the Game block into data.js (~2 min; --no-game to skip)
 # open dashboard/index.html  ->  the "The game" page (offline), or:
 python -m dashboard.serve          # http://127.0.0.1:8050/#/game : live "New run" + "Step PSRO"
+```
+
+## Published RL frequency hoppers at their papers' parameters (`exp71`, `exp72`)
+
+Recent anti-jamming FH work makes the hopper a reinforcement learner, and recent FH
+*prediction* work makes the observer or jammer one. `fhew.rl.literature` and
+`fhew.rl.lit_papers` re-implement these schemes from their papers, and `exp72` runs each
+one **at its own paper's parameters and training budget**: channel count, state, action
+set, reward, exploration schedule, network, episodes and jamming environment. The
+docstrings quote the paper values and list every departure. A scheme is tested only
+after it reproduces its paper's own metric (Part R). `exp71` is the companion
+cross-test with every hopper on a common 16 channels.
+
+| scheme (paper) | N | training budget (paper) | paper's metric: paper → ours (5 seeds) |
+| --- | --- | --- | --- |
+| WAH-DQN (Qi et al., IEEE TVT 2024) | 120 | 8000 nine-slot episodes, momentum SGD, batch 4000 every 40, ε 0.005 → 5e-5 | success ~0.80–0.90 → **0.954**; utility U ≈ 440 → 775 |
+| WAH-QL (Qi et al. 2024) | 120 | 8000 episodes, α = γ = 0.5, Q(s, stay) = −H | success ~0.64 → **0.878** (ours is stronger than the paper's, see below) |
+| HAQL / SARSA / ε-QL (Zhang et al., China Commun. 2026) | 60 | 20 000 iterations per decision, β = 4500, θ = 0.7, γ = 0.1 | runs at the optimum 0.97 / 0.80 / 0.82 → 0.85 / 0.97 / 0.99 (all within 0.3 % of the optimal EE; the ranking is not reproduced) |
+| MA-DRQN (Cheng et al., IEEE OJ-COMS 2025) | 50 | 500 episodes, K = 20 AFS, 50 hops per slot, lr 1e-4, batch 8, pool 3000 | sweep jamming avoided (SINR 17.2 → 21.9 dB) → jammed hops **0.098 → 0.013** |
+| DQN (Grekhov et al., arXiv 2026) | 16 | 1500 steps, 16-128-128-16, ε 0.9 → 0.05, target every 100 | cumulative success @200/600/1000/1400: 0.875/0.93/0.958/0.969 → 0.84/0.90/0.93/0.94 |
+| Tsallis-INF (D-PACT-AFH env, arXiv 2026) | 12 | T = 10⁴, M = 1, occupancy 0.15, outage 3 dB | white-box hit rate 0.131 (EXP3) – 0.172 (LC-Tsallis) → **0.127**; goodput 2.34–3.23 → 2.42 Mbps |
+| CGSP-DQN (Zhang, Wu, Hu, IEEE TVT 2026) | 10 | 100-hop episodes, lr 1e-4, batch 64, |D| = 1000, γ = 0.1, N_u = 1000 | throughput ~1.00 vs fixed jammers → **0.994** |
+| SARSA + migration (Zhao et al., ICECE 2022) | 5 | r_com 100, r_hop 20, ε = 0.5, γ = 0.5, 50 iterations per retraining | good-quality rate 0.943–0.957 → **0.958** |
+| RCL-DQN (Zhao et al., VTC2025-Fall) | 8 | α = 0.8, γ = 0.2, r_s 100, l_h 20, r₀ = 640 | no retraining when a past jamming recurs → 2.8 trainings for 3 patterns shown twice; good rate 0.97 on recurrence |
+| DRLFHS sequence (Yang et al., IWSDA 2025) | 3 | q = 3, N = 16 | optimal FHS (Lempel bound) → H_a = 5 = bound |
+| QFH radar (Ailiya et al., IEEE TVT 2022) | 600 | 500 pulse trains × 600 pulses, α = 0.001, γ = 0.9, ε = 0.1 | jammed / hops / interceptions per train ~31 / 59.5 / 12.5 → **29.7 / 59.6 / 12.3** |
+
+Three results differ from their papers, and they are reported as measured rather than
+tuned away. Our **WAH-QL** uses the paper's stated initialisation, Q(s, stay) = −H, and it
+learns better than the paper's curves show (0.88 success, not ~0.64). It is therefore a
+harder target for OTS, not an easier one. **HAQL**'s literal output rule (argmax Q under
+a +5 "no worse" reward) cannot single out the optimum. Every learner reports the best
+state it visited instead (the docstring explains why). All three then reach ≥ 99.7 % of
+the optimal energy efficiency, but HAQL is not the best of the three as the paper's
+Table 1 has it. **Grekhov**'s DQN sits about 3 points below the paper's curve. The paper
+does not give a learning rate, batch size or γ, so those are assumed.
+Block-shifted RL FH (Zhang & Wu, TVT 2023) and the waterfall DDQN have no open full
+text. They stay in `exp71` with assumed parameters and are not part of the
+paper-protocol table.
+
+
+### Findings (`exp72`, 5 seeds per scheme, each scheme still learning while it is observed)
+
+The sensor has the false-alarm load of a 16-channel `(P_d, P_fa) = (0.95, 0.01)` sensor at
+every channel count (`P_fa = 0.16 / N`). A fixed per-channel `P_fa` would put ~6 false
+detections in every slot at N = 600, which starves the count-based baselines of clean
+slots. The ceiling is the **policy oracle**: it knows the learner's full internal state
+and feedback, but not its key.
+
+![exp72](docs/figures/exp72_rl_paper_protocol.png)
+
+- **Passive prediction.** OTS is zero-shot and is within 0.03 of the policy oracle on
+  WAH-DQN (0.87 / 0.89), HAQL (0.78 / 0.81), CGSP-DQN (0.92 / 0.95), RCL (0.96 / 1.00),
+  the DRLFHS sequence (0.99 / 1.00) and the QFH radar (0.88 / 0.90). It beats the best
+  competitor by +0.10 to +0.24 there (95 % CIs exclude 0). The competitors are PPM, CTW,
+  Markov-1, frequency, and the DDPG predictor of Tuong et al. pretrained on the same scheme.
+- **Where OTS is not ahead.** On **WAH-QL** (tabular, 9 × 240 states, a random restart
+  every 9 slots), OTS gets 0.36 and PPM 0.46 (Δ −0.10 [−0.11, −0.09]). The oracle is
+  0.89, but the policy is a lookup table whose states rarely recur in 2000 slots. On
+  **MA-DRQN**, chaotic hopping inside a 20-channel set, every predictor sits near 1/20,
+  and PPM is 0.03 above OTS. On **Tsallis-INF** every predictor is at the 0.16 level and
+  the oracle is 0.19. On **Grekhov's DQN**, OTS leads (0.34 vs 0.29) but is far from the
+  0.95 oracle: the greedy policy keeps changing as the Q-values move.
+- **Closed loop** (3 tones per 16 channels; the scheme keeps learning and can react).
+  OTS denies the most slots, or ties for the most, on every scheme but WAH-QL: WAH-DQN
+  0.51 vs 0.26 (best competitor), HAQL 0.91 vs 0.72, Grekhov 0.51 vs 0.32, SARSA +
+  migration 0.81 vs 0.30, radar 0.48 vs 0.35, DRLFHS 0.99 vs 0.82. It ties the Markov
+  predictive jammer on RCL (0.76), Tsallis-INF (0.21) and MA-DRQN (0.46 vs 0.44), and
+  CGSP-DQN is within the CI (0.36 vs 0.32). On WAH-QL nothing beats the random barrage
+  (0.16). The surrogate black-box DQN jammer of Arif et al. never beats the Markov
+  jammer except on the fixed DRLFHS sequence.
+- **`exp71`** (all hoppers on 16 channels, quick run: 3 seeds, 30 % training budget) shows
+  the same split. OTS is at the oracle on the WAH and HAQL families. Block-shifted RL,
+  Tsallis-INF and the waterfall DDQN hold every predictor near the uniform level, and
+  the closed loop denies them no more than the random barrage does.
+
+```bash
+python -m experiments.exp72_rl_paper_protocol --n-seeds 5 --jobs 4   # ~2.5 h on 4 cores
+python -m experiments.exp72_rl_paper_protocol --papers grekhov_dqn zhao_rcl   # a subset
+python -m experiments.exp71_rl_literature --quick                    # common-M cross-test
 ```
 
 ## Deep-learning components, active probing and emitter sorting (`exp30`–`exp34`)

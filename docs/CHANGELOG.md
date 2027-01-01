@@ -11,6 +11,32 @@ the README; this file is the index to it.
 
 ---
 
+## 2027-01-01 — Published RL frequency hoppers at their papers' parameters (`exp71`, `exp72`)
+
+- **`fhew/rl/literature.py`**: WAH-QL / WAH-DQN (Qi et al., IEEE TVT 2024; Q(s, stay) = −H
+  as the paper writes, momentum SGD option), HAQL / SARSA / ε-QL over the 2048-state
+  (p, r, v, F, W) space with the eq. (1) energy-efficiency table (Zhang et al., China
+  Commun. 2026), their jammers, and `rollout`, a paper-protocol episode loop.
+- **`fhew/rl/lit_papers.py`** (new): MA-DRQN (Cheng et al., OJ-COMS 2025), Grekhov et al.'s
+  DQN and Markov jammer (arXiv 2026), the D-PACT-AFH Table I environment with random /
+  sweep / FOLPETTI / white-box attackers, CGSP-DQN (Zhang, Wu, Hu, TVT 2026), SARSA +
+  migration and RCL (Zhao et al. 2022 / 2025), the DRLFHS optimal sequence (IWSDA 2025),
+  the QFH radar with its swept jammer and intercept receiver (Ailiya et al., TVT 2022),
+  the DDPG FH predictor (Tuong et al., ICOIN 2026) and the surrogate black-box DQN jammer
+  (Arif et al., JSAC 2026). `PAPERS` records each paper's channel count, budget and
+  reported metric.
+- **`exp72`** reproduces each paper's metric at its budget (10 of 11 at or near the
+  paper. WAH-QL comes out stronger than the paper's. HAQL's ranking against SARSA /
+  ε-QL is not reproduced. Grekhov sits about 3 points low). It then tests OTS: within
+  0.03 of the policy oracle on 6 schemes, and the most or joint-most denial in closed loop
+  on all but WAH-QL, where PPM predicts better and nothing beats the random barrage.
+  Full table and caveats are in the README section.
+- The exp72 sensor keeps the per-slot false-alarm load fixed (`P_fa = 0.16 / N`). A
+  first run with a fixed per-channel `P_fa` starved the count-based baselines at
+  N = 600 and was discarded.
+- Tests: `tests/test_rl_literature.py`, `tests/test_rl_lit_papers.py`. exp71 and exp72
+  are opt-in in `scripts/run_all.py`.
+
 ## 2027-01-01 — Review fixes: exact converse rate, exp61 plot, `filtered_lfsr`, LoED time unit
 
 - **exp67 / `fhew/converse.py`.** `P_d * KL*` is not the per-slot KL rate of the `P_fa = 0`
