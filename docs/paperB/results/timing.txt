@@ -1,0 +1,8 @@
+[2027-01-02T09:59:20Z] start exp47_tampere_recordings --n-seeds 30 --jobs 4
+[2027-01-02T10:36:29Z] end exp47_tampere_recordings rc=0 secs=2229
+[2027-01-02T10:36:29Z] start exp48_recorded_like_hoppers --n-seeds 30 --jobs 4
+[2027-01-02T12:51:19Z] start exp48_recorded_like_hoppers --n-seeds 30 --jobs 4
+[2027-01-02T13:24:44Z] end exp48_recorded_like_hoppers rc=0 secs=2005
+[2027-01-02T13:24:44Z] start exp46_real_phantom3 --workers 4
+[2027-01-02T13:29:26Z] end exp46_real_phantom3 rc=0 secs=282
+[2027-01-02T13:29:26Z] start exp45_real_mavic3pro --noisy-seeds 30 --workers 4

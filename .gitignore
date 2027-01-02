@@ -9,7 +9,7 @@ dist/
 .ipynb_checkpoints/
 
 # Generated experiment outputs (regenerate with: python -m scripts.run_all)
-results/
+/results/
 data/*.json
 
 # Drone recordings (Zenodo 4264467, 8.6 GB). The hop sequences extracted from them are kept.
