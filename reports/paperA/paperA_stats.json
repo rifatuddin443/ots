@@ -1,0 +1,2310 @@
+{
+ "exp68": {
+  "panelA_tests": [
+   {
+    "cell": "strong / lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 1.0224561403508772,
+    "mean_b": 1.733157894736842,
+    "diff": -0.710701754385965,
+    "ci": [
+     -0.8810548245614035,
+     -0.555875
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7333066441991056e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.259736842105262,
+    "mean_b": 1.733157894736842,
+    "diff": 13.526578947368419,
+    "ci": [
+     13.33464254385965,
+     13.711666666666666
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 1.2714035087719298,
+    "mean_b": 1.733157894736842,
+    "diff": -0.4617543859649123,
+    "ci": [
+     -0.621844298245614,
+     -0.3184166666666668
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.0240807151176453e-05,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 14.308508771929825,
+    "mean_b": 1.733157894736842,
+    "diff": 12.57535087719298,
+    "ci": [
+     12.324385964912278,
+     12.81430043859649
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.859122807017544,
+    "mean_b": 1.733157894736842,
+    "diff": 14.125964912280702,
+    "ci": [
+     13.953506578947367,
+     14.28254605263158
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 6.229912280701755,
+    "mean_b": 1.733157894736842,
+    "diff": 4.4967543859649135,
+    "ci": [
+     4.017973684210527,
+     4.970111842105263
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 11.040964912280705,
+    "mean_b": 14.206491228070178,
+    "diff": -3.165526315789473,
+    "ci": [
+     -3.4471951754385963,
+     -2.8785000000000007
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.00035087719298245725,
+    "mean_b": 0.0014912280701754432,
+    "diff": -0.001140350877192986,
+    "ci": [
+     -0.002543859649122815,
+     0.0002631578947368429
+    ],
+    "p_bootstrap": 0.118,
+    "p_wilcoxon": 0.17241510261138115,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.937105263157891,
+    "mean_b": 14.206491228070178,
+    "diff": 1.7306140350877195,
+    "ci": [
+     1.6072763157894738,
+     1.8635986842105263
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7333066441991056e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0014912280701754432,
+    "diff": -0.0014912280701754432,
+    "ci": [
+     -0.0027192982456140436,
+     -0.00043859649122807154
+    ],
+    "p_bootstrap": 0.0127,
+    "p_wilcoxon": 0.026856695507524397,
+    "n": 30,
+    "p_holm": 0.4826
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.195175438596491,
+    "mean_b": 14.206491228070178,
+    "diff": -0.011315789473684272,
+    "ci": [
+     -0.23508771929824585,
+     0.2073706140350878
+    ],
+    "p_bootstrap": 0.9233,
+    "p_wilcoxon": 0.9515264742076397,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.0035087719298245684,
+    "mean_b": 0.0014912280701754432,
+    "diff": 0.0020175438596491254,
+    "ci": [
+     -8.771929824561431e-05,
+     0.004473684210526322
+    ],
+    "p_bootstrap": 0.0845,
+    "p_wilcoxon": 0.10880943004054568,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.788070175438596,
+    "mean_b": 14.206491228070178,
+    "diff": 1.5815789473684208,
+    "ci": [
+     1.456313596491228,
+     1.7152741228070174
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7333066441991056e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0014912280701754432,
+    "diff": -0.0014912280701754432,
+    "ci": [
+     -0.0027192982456140436,
+     -0.00043859649122807154
+    ],
+    "p_bootstrap": 0.0127,
+    "p_wilcoxon": 0.026856695507524397,
+    "n": 30,
+    "p_holm": 0.4826
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.898421052631582,
+    "mean_b": 14.206491228070178,
+    "diff": 1.6919298245614036,
+    "ci": [
+     1.5657017543859653,
+     1.8280701754385968
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0014912280701754432,
+    "diff": -0.0014912280701754432,
+    "ci": [
+     -0.0027192982456140436,
+     -0.00043859649122807154
+    ],
+    "p_bootstrap": 0.0127,
+    "p_wilcoxon": 0.026856695507524397,
+    "n": 30,
+    "p_holm": 0.4826
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 14.384561403508773,
+    "mean_b": 14.206491228070178,
+    "diff": 0.17807017543859657,
+    "ci": [
+     0.03701754385964916,
+     0.31464912280701757
+    ],
+    "p_bootstrap": 0.0127,
+    "p_wilcoxon": 0.022098854184150696,
+    "n": 30,
+    "p_holm": 0.254
+   },
+   {
+    "cell": "strong / markov",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0014912280701754432,
+    "diff": -0.0014912280701754432,
+    "ci": [
+     -0.0027192982456140436,
+     -0.00043859649122807154
+    ],
+    "p_bootstrap": 0.0127,
+    "p_wilcoxon": 0.026856695507524397,
+    "n": 30,
+    "p_holm": 0.4826
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 14.404824561403508,
+    "mean_b": 14.49236842105263,
+    "diff": -0.08754385964912306,
+    "ci": [
+     -0.19237280701754425,
+     0.015357456140350622
+    ],
+    "p_bootstrap": 0.1016,
+    "p_wilcoxon": 0.08960766874356055,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.0017543859649122862,
+    "mean_b": 0.0027192982456140436,
+    "diff": -0.0009649122807017574,
+    "ci": [
+     -0.0021929824561403577,
+     0.0002631578947368429
+    ],
+    "p_bootstrap": 0.1336,
+    "p_wilcoxon": 0.1598641975479732,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.950964912280703,
+    "mean_b": 14.49236842105263,
+    "diff": 1.45859649122807,
+    "ci": [
+     1.3834188596491226,
+     1.5344758771929823
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0027192982456140436,
+    "diff": -0.0027192982456140436,
+    "ci": [
+     -0.004122807017543873,
+     -0.001403508771929829
+    ],
+    "p_bootstrap": 0.0002,
+    "p_wilcoxon": 0.0013120923163894367,
+    "n": 30,
+    "p_holm": 0.0128
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.349385964912278,
+    "mean_b": 14.49236842105263,
+    "diff": -0.14298245614035104,
+    "ci": [
+     -0.28798245614035106,
+     -0.00806578947368449
+    ],
+    "p_bootstrap": 0.0464,
+    "p_wilcoxon": 0.0897008692829229,
+    "n": 30,
+    "p_holm": 0.8664000000000001
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.009912280701754402,
+    "mean_b": 0.0027192982456140436,
+    "diff": 0.007192982456140359,
+    "ci": [
+     0.0025438596491228114,
+     0.01289473684210527
+    ],
+    "p_bootstrap": 0.0079,
+    "p_wilcoxon": 0.005681835714355479,
+    "n": 30,
+    "p_holm": 0.30810000000000004
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.804035087719297,
+    "mean_b": 14.49236842105263,
+    "diff": 1.3116666666666665,
+    "ci": [
+     1.2259605263157893,
+     1.3975460526315786
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7333066441991056e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0027192982456140436,
+    "diff": -0.0027192982456140436,
+    "ci": [
+     -0.004122807017543873,
+     -0.001403508771929829
+    ],
+    "p_bootstrap": 0.0002,
+    "p_wilcoxon": 0.0013120923163894367,
+    "n": 30,
+    "p_holm": 0.0128
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.895789473684209,
+    "mean_b": 14.49236842105263,
+    "diff": 1.4034210526315785,
+    "ci": [
+     1.3291206140350875,
+     1.4786842105263154
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0027192982456140436,
+    "diff": -0.0027192982456140436,
+    "ci": [
+     -0.004122807017543873,
+     -0.001403508771929829
+    ],
+    "p_bootstrap": 0.0002,
+    "p_wilcoxon": 0.0013120923163894367,
+    "n": 30,
+    "p_holm": 0.0128
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 14.576578947368423,
+    "mean_b": 14.49236842105263,
+    "diff": 0.0842105263157895,
+    "ci": [
+     -0.03570394736842093,
+     0.19877850877192965
+    ],
+    "p_bootstrap": 0.1635,
+    "p_wilcoxon": 0.11322879351290917,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / csprng",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.00017543859649122863,
+    "mean_b": 0.0027192982456140436,
+    "diff": -0.002543859649122815,
+    "ci": [
+     -0.004035087719298258,
+     -0.001140350877192986
+    ],
+    "p_bootstrap": 0.0007,
+    "p_wilcoxon": 0.003580446508616241,
+    "n": 30,
+    "p_holm": 0.0427
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 14.569912280701752,
+    "mean_b": 14.64017543859649,
+    "diff": -0.07026315789473703,
+    "ci": [
+     -0.17930701754385991,
+     0.030791666666666696
+    ],
+    "p_bootstrap": 0.1934,
+    "p_wilcoxon": 0.35632407491912677,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.0032456140350877296,
+    "mean_b": 0.004035087719298258,
+    "diff": -0.0007894736842105288,
+    "ci": [
+     -0.003157894736842115,
+     0.0016666666666666718
+    ],
+    "p_bootstrap": 0.5536,
+    "p_wilcoxon": 0.4168694678872097,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.92956140350877,
+    "mean_b": 14.64017543859649,
+    "diff": 1.2893859649122805,
+    "ci": [
+     1.2082434210526316,
+     1.3680723684210525
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.004035087719298258,
+    "diff": -0.004035087719298258,
+    "ci": [
+     -0.005614035087719316,
+     -0.002543859649122815
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.0002734347700050757,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.78561403508772,
+    "mean_b": 14.64017543859649,
+    "diff": 0.14543859649122812,
+    "ci": [
+     0.0032456140350878575,
+     0.28938596491228097
+    ],
+    "p_bootstrap": 0.0456,
+    "p_wilcoxon": 0.15794767439365387,
+    "n": 30,
+    "p_holm": 0.8664000000000001
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.0078070175438596625,
+    "mean_b": 0.004035087719298258,
+    "diff": 0.0037719298245614042,
+    "ci": [
+     -0.0010526315789473716,
+     0.009649122807017551
+    ],
+    "p_bootstrap": 0.1729,
+    "p_wilcoxon": 0.40566161596002104,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.816842105263156,
+    "mean_b": 14.64017543859649,
+    "diff": 1.1766666666666667,
+    "ci": [
+     1.092190789473684,
+     1.2585131578947368
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.004035087719298258,
+    "diff": -0.004035087719298258,
+    "ci": [
+     -0.005614035087719316,
+     -0.002543859649122815
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.0002734347700050757,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.898508771929825,
+    "mean_b": 14.64017543859649,
+    "diff": 1.2583333333333335,
+    "ci": [
+     1.1728048245614033,
+     1.3398245614035085
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7333066441991056e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.004035087719298258,
+    "diff": -0.004035087719298258,
+    "ci": [
+     -0.005614035087719316,
+     -0.002543859649122815
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.0002734347700050757,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 14.858684210526317,
+    "mean_b": 14.64017543859649,
+    "diff": 0.21850877192982462,
+    "ci": [
+     0.11008771929824566,
+     0.3246491228070178
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.0006665531545877457,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "strong / reactive lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.004035087719298258,
+    "diff": -0.004035087719298258,
+    "ci": [
+     -0.005614035087719316,
+     -0.002543859649122815
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.0002734347700050757,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 1.2789473684210528,
+    "mean_b": 2.5577192982456136,
+    "diff": -1.2787719298245614,
+    "ci": [
+     -1.814741228070175,
+     -0.8221052631578949
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-08,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.76675438596491,
+    "mean_b": 2.5577192982456136,
+    "diff": 13.209035087719295,
+    "ci": [
+     12.65646052631579,
+     13.678427631578945
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 2.1326315789473687,
+    "mean_b": 2.5577192982456136,
+    "diff": -0.4250877192982455,
+    "ci": [
+     -0.9961600877192982,
+     0.09799561403508757
+    ],
+    "p_bootstrap": 0.1295,
+    "p_wilcoxon": 0.3492113798856735,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.135964912280702,
+    "mean_b": 2.5577192982456136,
+    "diff": 12.578245614035088,
+    "ci": [
+     12.076563596491226,
+     13.014662280701755
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.877543859649125,
+    "mean_b": 2.5577192982456136,
+    "diff": 13.31982456140351,
+    "ci": [
+     12.762971491228068,
+     13.791495614035089
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 11.947456140350877,
+    "mean_b": 2.5577192982456136,
+    "diff": 9.389736842105263,
+    "ci": [
+     8.79438157894737,
+     9.903725877192983
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 12.915,
+    "mean_b": 14.164649122807017,
+    "diff": -1.2496491228070175,
+    "ci": [
+     -1.455793859649123,
+     -1.0506096491228074
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.0017543859649122862,
+    "mean_b": 0.00517543859649124,
+    "diff": -0.0034210526315789544,
+    "ci": [
+     -0.007105263157894744,
+     -0.00017543859649122863
+    ],
+    "p_bootstrap": 0.0513,
+    "p_wilcoxon": 0.04281998135173281,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.941315789473686,
+    "mean_b": 14.164649122807017,
+    "diff": 1.7766666666666664,
+    "ci": [
+     1.6386842105263155,
+     1.9185197368421052
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7300371292901245e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.00517543859649124,
+    "diff": -0.00517543859649124,
+    "ci": [
+     -0.008245614035087733,
+     -0.0026315789473684292
+    ],
+    "p_bootstrap": 0.0011,
+    "p_wilcoxon": 0.0006321520160876121,
+    "n": 30,
+    "p_holm": 0.0572
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.076754385964913,
+    "mean_b": 14.164649122807017,
+    "diff": -0.08789473684210532,
+    "ci": [
+     -0.2603530701754384,
+     0.08000438596491183
+    ],
+    "p_bootstrap": 0.3106,
+    "p_wilcoxon": 0.36001342465722486,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.009035087719298252,
+    "mean_b": 0.00517543859649124,
+    "diff": 0.0038596491228070112,
+    "ci": [
+     -0.0013157894736842146,
+     0.009210526315789466
+    ],
+    "p_bootstrap": 0.1485,
+    "p_wilcoxon": 0.17243340513922356,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.812894736842106,
+    "mean_b": 14.164649122807017,
+    "diff": 1.6482456140350878,
+    "ci": [
+     1.5000855263157895,
+     1.8060592105263154
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.00517543859649124,
+    "diff": -0.00517543859649124,
+    "ci": [
+     -0.008245614035087733,
+     -0.0026315789473684292
+    ],
+    "p_bootstrap": 0.0011,
+    "p_wilcoxon": 0.0006321520160876121,
+    "n": 30,
+    "p_holm": 0.0572
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.897719298245613,
+    "mean_b": 14.164649122807017,
+    "diff": 1.7330701754385964,
+    "ci": [
+     1.5910460526315793,
+     1.8807149122807014
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.00517543859649124,
+    "diff": -0.00517543859649124,
+    "ci": [
+     -0.008245614035087733,
+     -0.0026315789473684292
+    ],
+    "p_bootstrap": 0.0011,
+    "p_wilcoxon": 0.0006321520160876121,
+    "n": 30,
+    "p_holm": 0.0572
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 14.656140350877193,
+    "mean_b": 14.164649122807017,
+    "diff": 0.4914912280701755,
+    "ci": [
+     0.34587280701754397,
+     0.6370175438596488
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 4.421919584274292e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / markov",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.00517543859649124,
+    "diff": -0.00517543859649124,
+    "ci": [
+     -0.008245614035087733,
+     -0.0026315789473684292
+    ],
+    "p_bootstrap": 0.0011,
+    "p_wilcoxon": 0.0006321520160876121,
+    "n": 30,
+    "p_holm": 0.0572
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 14.436140350877194,
+    "mean_b": 14.358333333333336,
+    "diff": 0.07780701754385966,
+    "ci": [
+     -0.05474122807017548,
+     0.21429824561403504
+    ],
+    "p_bootstrap": 0.2518,
+    "p_wilcoxon": 0.32347966181784216,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.0021052631578947433,
+    "mean_b": 0.006140350877192998,
+    "diff": -0.004035087719298254,
+    "ci": [
+     -0.007982456140350891,
+     -0.0006140350877193001
+    ],
+    "p_bootstrap": 0.0328,
+    "p_wilcoxon": 0.05447168161605869,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.941929824561406,
+    "mean_b": 14.358333333333336,
+    "diff": 1.5835964912280702,
+    "ci": [
+     1.4864912280701754,
+     1.6801776315789474
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7333066441991056e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.006140350877192998,
+    "diff": -0.006140350877192998,
+    "ci": [
+     -0.009824561403508795,
+     -0.0030701754385965008
+    ],
+    "p_bootstrap": 0.0007,
+    "p_wilcoxon": 0.0006162019349793729,
+    "n": 30,
+    "p_holm": 0.0427
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.33657894736842,
+    "mean_b": 14.358333333333336,
+    "diff": -0.02175438596491214,
+    "ci": [
+     -0.19974342105263154,
+     0.17324780701754394
+    ],
+    "p_bootstrap": 0.8178,
+    "p_wilcoxon": 0.7420784931275984,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.00947368421052632,
+    "mean_b": 0.006140350877192998,
+    "diff": 0.0033333333333333214,
+    "ci": [
+     -0.0030701754385965047,
+     0.009473684210526311
+    ],
+    "p_bootstrap": 0.2949,
+    "p_wilcoxon": 0.23092112835584244,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.835701754385962,
+    "mean_b": 14.358333333333336,
+    "diff": 1.4773684210526317,
+    "ci": [
+     1.3837719298245617,
+     1.5707916666666668
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.006140350877192998,
+    "diff": -0.006140350877192998,
+    "ci": [
+     -0.009824561403508795,
+     -0.0030701754385965008
+    ],
+    "p_bootstrap": 0.0007,
+    "p_wilcoxon": 0.0006162019349793729,
+    "n": 30,
+    "p_holm": 0.0427
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.893070175438595,
+    "mean_b": 14.358333333333336,
+    "diff": 1.5347368421052634,
+    "ci": [
+     1.4423662280701752,
+     1.6279890350877193
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.006140350877192998,
+    "diff": -0.006140350877192998,
+    "ci": [
+     -0.009824561403508795,
+     -0.0030701754385965008
+    ],
+    "p_bootstrap": 0.0007,
+    "p_wilcoxon": 0.0006162019349793729,
+    "n": 30,
+    "p_holm": 0.0427
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 14.813508771929826,
+    "mean_b": 14.358333333333336,
+    "diff": 0.45517543859649123,
+    "ci": [
+     0.33034868421052627,
+     0.5780723684210529
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.6391277313232422e-07,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / csprng",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.006140350877192998,
+    "diff": -0.006140350877192998,
+    "ci": [
+     -0.009824561403508795,
+     -0.0030701754385965008
+    ],
+    "p_bootstrap": 0.0007,
+    "p_wilcoxon": 0.0006162019349793729,
+    "n": 30,
+    "p_holm": 0.0427
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 14.591228070175442,
+    "mean_b": 14.602631578947369,
+    "diff": -0.01140350877193003,
+    "ci": [
+     -0.15280701754385978,
+     0.11921271929824546
+    ],
+    "p_bootstrap": 0.8724,
+    "p_wilcoxon": 0.8552717231214046,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.00719298245614037,
+    "mean_b": 0.0037719298245614116,
+    "diff": 0.003421052631578958,
+    "ci": [
+     -0.0007894736842105214,
+     0.007894736842105288
+    ],
+    "p_bootstrap": 0.1281,
+    "p_wilcoxon": 0.1632872207465802,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.925000000000002,
+    "mean_b": 14.602631578947369,
+    "diff": 1.3223684210526312,
+    "ci": [
+     1.2310504385964909,
+     1.4123728070175432
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0037719298245614116,
+    "diff": -0.0037719298245614116,
+    "ci": [
+     -0.006578947368421065,
+     -0.0014912280701754432
+    ],
+    "p_bootstrap": 0.0051,
+    "p_wilcoxon": 0.0031612220209069567,
+    "n": 30,
+    "p_holm": 0.21930000000000002
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.594649122807018,
+    "mean_b": 14.602631578947369,
+    "diff": -0.00798245614035101,
+    "ci": [
+     -0.1871184210526318,
+     0.15973903508771925
+    ],
+    "p_bootstrap": 0.9255,
+    "p_wilcoxon": 0.7869310703907324,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.013245614035087738,
+    "mean_b": 0.0037719298245614116,
+    "diff": 0.009473684210526327,
+    "ci": [
+     0.002192982456140354,
+     0.017543859649122827
+    ],
+    "p_bootstrap": 0.0184,
+    "p_wilcoxon": 0.023420789381732598,
+    "n": 30,
+    "p_holm": 0.6072
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.818421052631578,
+    "mean_b": 14.602631578947369,
+    "diff": 1.2157894736842103,
+    "ci": [
+     1.1199122807017543,
+     1.310616228070175
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0037719298245614116,
+    "diff": -0.0037719298245614116,
+    "ci": [
+     -0.006578947368421065,
+     -0.0014912280701754432
+    ],
+    "p_bootstrap": 0.0051,
+    "p_wilcoxon": 0.0031612220209069567,
+    "n": 30,
+    "p_holm": 0.21930000000000002
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.896666666666667,
+    "mean_b": 14.602631578947369,
+    "diff": 1.2940350877192979,
+    "ci": [
+     1.205429824561403,
+     1.381320175438596
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0037719298245614116,
+    "diff": -0.0037719298245614116,
+    "ci": [
+     -0.006578947368421065,
+     -0.0014912280701754432
+    ],
+    "p_bootstrap": 0.0051,
+    "p_wilcoxon": 0.0031612220209069567,
+    "n": 30,
+    "p_holm": 0.21930000000000002
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 14.886052631578945,
+    "mean_b": 14.602631578947369,
+    "diff": 0.2834210526315787,
+    "ci": [
+     0.19885745614035055,
+     0.372550438596491
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 5.213504226276105e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "typical / reactive lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0037719298245614116,
+    "diff": -0.0037719298245614116,
+    "ci": [
+     -0.006578947368421065,
+     -0.0014912280701754432
+    ],
+    "p_bootstrap": 0.0051,
+    "p_wilcoxon": 0.0031612220209069567,
+    "n": 30,
+    "p_holm": 0.21930000000000002
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 11.275175438596495,
+    "mean_b": 7.355614035087721,
+    "diff": 3.919561403508772,
+    "ci": [
+     2.7634978070175436,
+     5.141236842105263
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.716505292418961e-05,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.936315789473685,
+    "mean_b": 7.355614035087721,
+    "diff": 8.580701754385963,
+    "ci": [
+     7.397179824561403,
+     9.787285087719297
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 7.918684210526317,
+    "mean_b": 7.355614035087721,
+    "diff": 0.5630701754385964,
+    "ci": [
+     -0.7090942982456142,
+     1.850021929824561
+    ],
+    "p_bootstrap": 0.3855,
+    "p_wilcoxon": 0.4399667661637068,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.841052631578949,
+    "mean_b": 7.355614035087721,
+    "diff": 8.485438596491228,
+    "ci": [
+     7.315337719298245,
+     9.673807017543862
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.898684210526318,
+    "mean_b": 7.355614035087721,
+    "diff": 8.543070175438597,
+    "ci": [
+     7.361826754385967,
+     9.743958333333333
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 14.912456140350878,
+    "mean_b": 7.355614035087721,
+    "diff": 7.556842105263159,
+    "ci": [
+     6.39508552631579,
+     8.732984649122809
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.0,
+    "diff": 0.0,
+    "ci": [
+     0.0,
+     0.0
+    ],
+    "p_bootstrap": 1.0,
+    "p_wilcoxon": NaN,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 14.123947368421053,
+    "mean_b": 14.231315789473687,
+    "diff": -0.10736842105263177,
+    "ci": [
+     -0.3378947368421056,
+     0.14044517543859622
+    ],
+    "p_bootstrap": 0.3802,
+    "p_wilcoxon": 0.2666890224040941,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.005000000000000008,
+    "mean_b": 0.014561403508771938,
+    "diff": -0.00956140350877193,
+    "ci": [
+     -0.017807017543859646,
+     -0.002368421052631579
+    ],
+    "p_bootstrap": 0.0164,
+    "p_wilcoxon": 0.031083806487533103,
+    "n": 30,
+    "p_holm": 0.5576000000000001
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.963508771929826,
+    "mean_b": 14.231315789473687,
+    "diff": 1.73219298245614,
+    "ci": [
+     1.548326754385965,
+     1.9349166666666664
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.014561403508771938,
+    "diff": -0.014561403508771938,
+    "ci": [
+     -0.022017543859649134,
+     -0.007982456140350891
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.00043295147541086676,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.240263157894734,
+    "mean_b": 14.231315789473687,
+    "diff": 0.0089473684210524,
+    "ci": [
+     -0.26193859649122825,
+     0.28965131578947345
+    ],
+    "p_bootstrap": 0.9483,
+    "p_wilcoxon": 1.0,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.011578947368421058,
+    "mean_b": 0.014561403508771938,
+    "diff": -0.002982456140350879,
+    "ci": [
+     -0.013070175438596494,
+     0.006754385964912283
+    ],
+    "p_bootstrap": 0.5632,
+    "p_wilcoxon": 0.43767815469905536,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.86885964912281,
+    "mean_b": 14.231315789473687,
+    "diff": 1.6375438596491227,
+    "ci": [
+     1.4520087719298247,
+     1.8392127192982457
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.732216233144114e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.014561403508771938,
+    "diff": -0.014561403508771938,
+    "ci": [
+     -0.022017543859649134,
+     -0.007982456140350891
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.00043295147541086676,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.898070175438596,
+    "mean_b": 14.231315789473687,
+    "diff": 1.6667543859649119,
+    "ci": [
+     1.4831535087719299,
+     1.8704407894736843
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7333066441991056e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.014561403508771938,
+    "diff": -0.014561403508771938,
+    "ci": [
+     -0.022017543859649134,
+     -0.007982456140350891
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.00043295147541086676,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 15.27035087719298,
+    "mean_b": 14.231315789473687,
+    "diff": 1.0390350877192982,
+    "ci": [
+     0.8490328947368418,
+     1.2461425438596492
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / markov",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.014561403508771938,
+    "diff": -0.014561403508771938,
+    "ci": [
+     -0.022017543859649134,
+     -0.007982456140350891
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 0.00043295147541086676,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 14.49912280701754,
+    "mean_b": 14.426842105263155,
+    "diff": 0.07228070175438599,
+    "ci": [
+     -0.14167543859649126,
+     0.3047368421052632
+    ],
+    "p_bootstrap": 0.521,
+    "p_wilcoxon": 0.8393927440047264,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.006666666666666677,
+    "mean_b": 0.012982456140350889,
+    "diff": -0.006315789473684211,
+    "ci": [
+     -0.015877192982456146,
+     0.001842105263157893
+    ],
+    "p_bootstrap": 0.1651,
+    "p_wilcoxon": 0.21677089013881956,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.985263157894737,
+    "mean_b": 14.426842105263155,
+    "diff": 1.558421052631579,
+    "ci": [
+     1.3924517543859647,
+     1.7458815789473685
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.012982456140350889,
+    "diff": -0.012982456140350889,
+    "ci": [
+     -0.021666666666666678,
+     -0.006140350877192987
+    ],
+    "p_bootstrap": 0.0027,
+    "p_wilcoxon": 0.0014639297960568453,
+    "n": 30,
+    "p_holm": 0.1269
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.238421052631582,
+    "mean_b": 14.426842105263155,
+    "diff": -0.18842105263157904,
+    "ci": [
+     -0.41614473684210557,
+     0.041850877192982146
+    ],
+    "p_bootstrap": 0.1087,
+    "p_wilcoxon": 0.11417667381465435,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.017105263157894745,
+    "mean_b": 0.012982456140350889,
+    "diff": 0.004122807017543858,
+    "ci": [
+     -0.0059649122807017545,
+     0.013510964912280673
+    ],
+    "p_bootstrap": 0.4198,
+    "p_wilcoxon": 0.2886944861389996,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.843508771929823,
+    "mean_b": 14.426842105263155,
+    "diff": 1.416666666666667,
+    "ci": [
+     1.2446491228070178,
+     1.6104407894736843
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.012982456140350889,
+    "diff": -0.012982456140350889,
+    "ci": [
+     -0.021666666666666678,
+     -0.006140350877192987
+    ],
+    "p_bootstrap": 0.0027,
+    "p_wilcoxon": 0.0014639297960568453,
+    "n": 30,
+    "p_holm": 0.1269
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.900701754385965,
+    "mean_b": 14.426842105263155,
+    "diff": 1.4738596491228069,
+    "ci": [
+     1.3078903508771924,
+     1.6622807017543861
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.012982456140350889,
+    "diff": -0.012982456140350889,
+    "ci": [
+     -0.021666666666666678,
+     -0.006140350877192987
+    ],
+    "p_bootstrap": 0.0027,
+    "p_wilcoxon": 0.0014639297960568453,
+    "n": 30,
+    "p_holm": 0.1269
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 15.295175438596493,
+    "mean_b": 14.426842105263155,
+    "diff": 0.8683333333333334,
+    "ci": [
+     0.6942061403508775,
+     1.063160087719298
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / csprng",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.012982456140350889,
+    "diff": -0.012982456140350889,
+    "ci": [
+     -0.021666666666666678,
+     -0.006140350877192987
+    ],
+    "p_bootstrap": 0.0027,
+    "p_wilcoxon": 0.0014639297960568453,
+    "n": 30,
+    "p_holm": 0.1269
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "tones",
+    "mean_a": 14.657280701754384,
+    "mean_b": 14.614298245614037,
+    "diff": 0.04298245614035086,
+    "ci": [
+     -0.11053728070175431,
+     0.20035526315789456
+    ],
+    "p_bootstrap": 0.5896,
+    "p_wilcoxon": 0.7000329215079546,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "ideal (no blanking)",
+    "metric": "shortfall",
+    "mean_a": 0.012894736842105277,
+    "mean_b": 0.008070175438596502,
+    "diff": 0.004824561403508776,
+    "ci": [
+     -0.0022807017543859647,
+     0.012017543859649127
+    ],
+    "p_bootstrap": 0.1864,
+    "p_wilcoxon": 0.20618614593445872,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "naive",
+    "metric": "tones",
+    "mean_a": 15.971228070175439,
+    "mean_b": 14.614298245614037,
+    "diff": 1.356929824561403,
+    "ci": [
+     1.229296052631579,
+     1.491491228070175
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.7300371292901245e-06,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "naive",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.008070175438596502,
+    "diff": -0.008070175438596502,
+    "ci": [
+     -0.012807017543859663,
+     -0.0038596491228070295
+    ],
+    "p_bootstrap": 0.0009,
+    "p_wilcoxon": 0.0022090203462313877,
+    "n": 30,
+    "p_holm": 0.0504
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "look-through 1/5",
+    "metric": "tones",
+    "mean_a": 14.512280701754383,
+    "mean_b": 14.614298245614037,
+    "diff": -0.10201754385964908,
+    "ci": [
+     -0.31754824561403505,
+     0.12501535087719307
+    ],
+    "p_bootstrap": 0.3751,
+    "p_wilcoxon": 0.2748455584207301,
+    "n": 30,
+    "p_holm": 1.0
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "look-through 1/5",
+    "metric": "shortfall",
+    "mean_a": 0.02552631578947371,
+    "mean_b": 0.008070175438596502,
+    "diff": 0.017456140350877208,
+    "ci": [
+     0.007017543859649122,
+     0.027807017543859655
+    ],
+    "p_bootstrap": 0.0011,
+    "p_wilcoxon": 0.005794177594669238,
+    "n": 30,
+    "p_holm": 0.0572
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.847719298245615,
+    "mean_b": 14.614298245614037,
+    "diff": 1.2334210526315794,
+    "ci": [
+     1.1068421052631585,
+     1.3705263157894738
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "IPW (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.008070175438596502,
+    "diff": -0.008070175438596502,
+    "ci": [
+     -0.012807017543859663,
+     -0.0038596491228070295
+    ],
+    "p_bootstrap": 0.0009,
+    "p_wilcoxon": 0.0022090203462313877,
+    "n": 30,
+    "p_holm": 0.0504
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "tones",
+    "mean_a": 15.899999999999997,
+    "mean_b": 14.614298245614037,
+    "diff": 1.285701754385965,
+    "ci": [
+     1.1547346491228072,
+     1.425179824561403
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "DR (est. propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.008070175438596502,
+    "diff": -0.008070175438596502,
+    "ci": [
+     -0.012807017543859663,
+     -0.0038596491228070295
+    ],
+    "p_bootstrap": 0.0009,
+    "p_wilcoxon": 0.0022090203462313877,
+    "n": 30,
+    "p_holm": 0.0504
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "tones",
+    "mean_a": 15.268859649122806,
+    "mean_b": 14.614298245614037,
+    "diff": 0.6545614035087721,
+    "ci": [
+     0.5257828947368423,
+     0.7907039473684213
+    ],
+    "p_bootstrap": 0.0001,
+    "p_wilcoxon": 1.862645149230957e-09,
+    "n": 30,
+    "p_holm": 0.007200000000000001
+   },
+   {
+    "cell": "contested / reactive lfsr",
+    "arm": "IPW (sensor propensity)",
+    "metric": "shortfall",
+    "mean_a": 0.0,
+    "mean_b": 0.008070175438596502,
+    "diff": -0.008070175438596502,
+    "ci": [
+     -0.012807017543859663,
+     -0.0038596491228070295
+    ],
+    "p_bootstrap": 0.0009,
+    "p_wilcoxon": 0.0022090203462313877,
+    "n": 30,
+    "p_holm": 0.0504
+   }
+  ]
+ }
+}

@@ -1,10 +1,112 @@
 \section{Simulation Study}\label{sec:sim}
 
-% TO BE FILLED FROM exp68-70
-This section will report the simulation study: four hoppers (LFSR, Markov, CSPRNG
-and a reactive LFSR that moves away from the channels it was jammed on), three
-sensors ($(\Pd,\Pfa)=(0.95,0.01)$, $(0.8,0.02)$ and $(0.6,0.05)$), and the arms
-ideal, naive, look-through, IPW and DR with an estimated propensity, IPW with the
-sensor propensity, and CaM (exp68); the tone spend against
-Theorem~\ref{thm:tones} (exp69); and the robust controller over the sensor box
-(exp70), each with at least 30 seeds and paired tests with Holm correction.
+\subsection{Setup}
+The band has $M=16$ channels and the target miss rate is $\alpha=0.1$. The jammer's
+next-hop predictor is a training-free mixture of structured experts (any predictor
+that outputs a distribution over the next hop can be used); ACI turns its output
+into the conformal set $S_t$ with step $\gamma=0.03$, and every channel of $S_t$ is
+funded to the denial threshold, so a covered hop is denied and, under binary
+blanking, not heard. An engagement lasts $400$ slots; the first $20$ are discarded.
+Four hoppers are used: a length-7 LFSR (predictable), a first-order Markov hopper,
+a CSPRNG (unpredictable), and a \emph{reactive} LFSR that moves away from channels
+on which it was jammed, so $c_t$ depends on past jam plans. Three sensors are used:
+strong $(\Pd,\Pfa)=(0.95,0.01)$, typical $(0.8,0.02)$ and contested $(0.6,0.05)$.
+Every configuration is run on $30$ seeds; all arms of a cell use the same seeds, so
+comparisons are paired. We report the mean with a percentile-bootstrap 95\%
+interval over seeds, and paired bootstrap tests against CaM with a Holm correction
+within each metric (72 comparisons per metric). With $10^4$ bootstrap draws the
+smallest reportable adjusted $p$-value is $0.0072$.
+
+The arms are: \emph{ideal} (no blanking, ACI on clean labels); \emph{naive}
+(blanked, ACI on the clean labels that survive); \emph{look-through 1/5} (silent
+every fifth slot, ACI on those slots only); three reweighting arms that run ACI on
+a per-slot estimate of the miss bit built from clean labels, namely \emph{IPW} and
+\emph{DR} with the propensity and outcome model estimated online from past slots by
+set size~\cite{robins1994aipw,kang2007demystifying}, and \emph{IPW with the sensor
+propensity} $d_{c}\prod_{j\ne c}(1-f_j)$ evaluated at the observed label, which
+uses the known sensor but only clean labels; and \emph{CaM}
+(Algorithm~\ref{alg:cam}). Every arm knows that the whole band cannot miss.
+
+\input{tables/tab_arms}
+
+\subsection{Full-stream calibration under self-blanking}
+Table~\ref{tab:arms} and Fig.~\ref{fig:arms} give the results at the typical and
+contested sensors; the strong sensor is similar. Three findings hold in every cell.
+
+\emph{CaM is calibrated on the full stream.} On the three hoppers that cannot be
+predicted exactly (Markov, CSPRNG, reactive LFSR), CaM's full-stream coverage lies
+between $0.896$ and $0.905$ in all nine sensor--hopper cells, against a target of
+$0.9$, and its denial equals its coverage. The reactive hopper, whose choices depend
+on the jam history, is covered at the target like the others, as
+Theorem~\ref{thm:coverage} predicts for an adaptive emitter. On the LFSR, where the
+predictor becomes exact, coverage exceeds the target ($0.976$--$0.997$) with
+$1.7$--$7.4$ tones: ACI cannot shrink a set below one channel.
+
+\emph{Clean-label methods over-spend.} Naive ACI, IPW and DR read almost every
+booked label as a miss and light $15.1$ to $16.0$ tones in every cell except the LFSR
+at the strong sensor ($14.3$--$15.9$). CaM uses significantly fewer tones than each
+of them in all $12$ cells (Holm-adjusted $p\le0.0072$), by $1.2$ to $14.1$ tones. The
+gap is largest where prediction is possible: at the typical sensor the LFSR is
+covered with $2.6$ tones by CaM and $15.8$ by the naive arm. IPW with the sensor
+propensity is closer but biased upward, because a lone false alarm outside the set
+on a covered slot also yields a clean label that reads as a miss. It over-covers
+($0.91$--$0.96$ on the unpredictable hoppers) and costs significantly more tones
+than CaM in $10$ of $12$ cells, up to $9.4$ tones more on the LFSR.
+
+\emph{Look-through pays in silent slots.} Calibrating on every fifth, silent slot
+gives coverage at the target and about the same tones as CaM (the difference is
+significant in only one cell), but those slots deny nothing: full-stream denial is
+$0.71$--$0.73$ on the unpredictable hoppers and $0.80$ on the LFSR, against
+$0.90$ and above for CaM.
+
+CaM's price is coverage that sits at the target rather than above it: its mean
+shortfall $\max(0,0.9-\text{coverage})$ per run is at most $0.015$ larger than that
+of the over-covering arms, and its worst 50-slot window is lower ($0.73$--$0.84$
+on the unpredictable hoppers, against $0.80$--$0.84$ for the ideal arm). ACI
+controls the long-run rate, not every window.
+
+\input{tables/tab_cs}
+
+\subsection{Anytime confidence sequences}
+Table~\ref{tab:cs} lists the final value of both anytime upper bounds on the
+running miss rate ($\delta=0.05$). Neither was crossed at any slot in any of the
+$360$ CaM runs. The realised-variance form~(ii') is tighter in every cell: the
+margin above the true miss rate shrinks by $24$--$39\%$ on the unpredictable
+hoppers and by $10$--$15\%$ on the LFSR, where the bound is dominated by the
+$\log(1/\delta)$ term. The margin grows as the sensor degrades, from about $0.05$
+(strong) to $0.16$ (contested), which is the $1/\Delta^2$ scaling of
+Theorem~\ref{thm:floor} at work.
+
+\subsection{Observability}
+A Monte Carlo check ($4\times10^4$ draws at four values of $\Pd$) reproduces the
+closed-form variances~\eqref{eq:varhit}--\eqref{eq:varmiss} and unbiasedness on hit
+and miss slots (Fig.~\ref{fig:hcr}). CaM meets the HCR floor on hit slots at every
+separation, and on miss slots its variance exceeds the floor by the
+$(A-1)f(1-f)/\Delta^2$ term. For the coverage rate, CaM's Fisher efficiency at
+$M=16$, $|S|=4$ and the typical sensor rises from $0.61$ at $p=0.05$ to $0.98$ at
+$p=0.9$: CaM is near-efficient in the regime a working jammer operates in.
+
+\subsection{Self-interference instead of binary blanking}
+With the self-interference model~\eqref{eq:selfint}, the own-channel isolation was
+swept from $0$ to $30$~dB (exp68, panel C). A receiver that keeps using the partly
+desensitised transmit channels lowers CaM's worst-case variance from $0.66$ to
+$0.17$ on the LFSR and from $0.28$ to $0.16$ on the CSPRNG as isolation grows, and
+on the LFSR the set shrinks from $2.5$ to $1.1$ tones at the same coverage; a
+receiver that gates its transmit channels stays at $0.65$ and $2.4$ tones.
+Coverage stays at the target in every setting ($0.897$--$0.904$ on the CSPRNG) and
+the confidence sequence was never violated, also when the false-alarm rate rises
+with leakage. Receiver memory is the exception (Section~\ref{sec:limits}).
+
+\subsection{Sensing versus transmission}
+Panel D sweeps the look-through rate from none to one slot in three. Look-through
+only buys calibration, which CaM already provides from the transmitting slots, so
+every silent slot lowers denial: on the CSPRNG, CaM's denial falls from $0.900$
+without look-through to $0.852$, $0.809$, $0.719$ and $0.601$ at rates $1/20$,
+$1/10$, $1/5$ and $1/3$, while coverage stays at $0.90$. Look-through-only
+calibration reaches the same coverage only at the same loss of denial.
+
+\subsection{Tone spend against the converse}
+% TO BE FILLED FROM exp69 (running)
+
+\subsection{Robust risk control}
+% TO BE FILLED FROM exp70 (running)

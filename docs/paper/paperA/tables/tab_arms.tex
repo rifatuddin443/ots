@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\caption{Full-stream results under binary self-blanking (exp68, panel A; $M=16$, $\alpha=0.1$, 400 slots, 30 seeds per cell). Each entry is denial / mean tones; for every arm except look-through, denial equals coverage. The largest 95\% bootstrap half-width in the table is 0.011 for denial and 1.2 tones (all intervals in the supplementary material).}
+\label{tab:arms}
+\setlength{\tabcolsep}{3.2pt}
+\footnotesize
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{4}{c}{typical sensor $(\Pd,\Pfa)=(0.8,0.02)$} & \multicolumn{4}{c}{contested sensor $(\Pd,\Pfa)=(0.6,0.05)$} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Arm & LFSR & Markov & CSPRNG & React.\ LFSR & LFSR & Markov & CSPRNG & React.\ LFSR \\
+\midrule
+Ideal (no blanking) & 1.000 / 1.3 & 0.919 / 12.9 & 0.904 / 14.4 & 0.896 / 14.6 & 1.000 / 11.3 & 0.912 / 14.1 & 0.902 / 14.5 & 0.891 / 14.7 \\
+Naive (clean labels) & 1.000 / 15.8 & 0.996 / 15.9 & 0.996 / 15.9 & 0.995 / 15.9 & 0.999 / 15.9 & 0.998 / 16.0 & 0.999 / 16.0 & 0.998 / 16.0 \\
+Look-through 1/5 & 0.800 / 2.1 & 0.720 / 14.1 & 0.719 / 14.3 & 0.716 / 14.6 & 0.799 / 7.9 & 0.720 / 14.2 & 0.711 / 14.2 & 0.707 / 14.5 \\
+IPW, est.\ prop. & 0.998 / 15.1 & 0.989 / 15.8 & 0.990 / 15.8 & 0.988 / 15.8 & 0.996 / 15.8 & 0.991 / 15.9 & 0.990 / 15.8 & 0.991 / 15.8 \\
+DR, est.\ prop. & 0.999 / 15.9 & 0.994 / 15.9 & 0.994 / 15.9 & 0.993 / 15.9 & 0.997 / 15.9 & 0.993 / 15.9 & 0.993 / 15.9 & 0.994 / 15.9 \\
+IPW, sensor prop. & 0.997 / 11.9 & 0.927 / 14.7 & 0.924 / 14.8 & 0.921 / 14.9 & 0.992 / 14.9 & 0.958 / 15.3 & 0.955 / 15.3 & 0.950 / 15.3 \\
+\textbf{CaM} & 0.993 / 2.6 & 0.899 / 14.2 & 0.898 / 14.4 & 0.900 / 14.6 & 0.976 / 7.4 & 0.896 / 14.2 & 0.897 / 14.4 & 0.905 / 14.6 \\
+\bottomrule
+\end{tabular}
+\end{table*}

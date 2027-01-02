@@ -21,15 +21,14 @@ function of the label itself, $\Pd\,\ind{c_t\notin S_t}$.
 Two obvious fixes fail. The first runs ACI on the slots that return a clean label.
 Almost all of those slots are misses, so ACI reads a stream of failures and grows
 the set towards the whole band. In our simulations with $M=16$ channels the naive
-arm lights $15.6$ to $16$ tones in eleven of twelve sensor--hopper cells, including
-against a linear-feedback hopper that a calibrated jammer covers with two to five
-tones (Section~\ref{sec:sim}, Fig.~\ref{fig:arms}).
-% NUMBERS: exp68 panel A, 3 seeds (reports/paperA/stats_exp68.md); update from the
-% 30-seed rerun. The second fix is look-through: the jammer
+arm lights $15.8$ to $16.0$ tones in eleven of twelve sensor--hopper cells (30 seeds
+each), including against a linear-feedback hopper that a calibrated jammer covers
+with two to three tones at the typical sensor (Section~\ref{sec:sim},
+Fig.~\ref{fig:arms}). The second fix is look-through: the jammer
 stays silent on a fraction of slots and calibrates on those
 only~\cite{adamy2001ew101}. This is unbiased, but it gives up the silent slots. At a
 look-through rate of one slot in five the full-stream denial rate falls to between
-$0.70$ and $0.80$, because a silent slot denies nothing. Reweighting methods do not help either. Inverse propensity weighting
+$0.71$ and $0.80$, because a silent slot denies nothing. Reweighting methods do not help either. Inverse propensity weighting
 (IPW) and the doubly robust (DR) estimator~\cite{robins1994aipw,kang2007demystifying}
 need the observation propensity to be bounded away from zero given the
 history~\cite{little2019missing}. Here the propensity is zero on every covered

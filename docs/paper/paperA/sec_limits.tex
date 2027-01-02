@@ -6,15 +6,19 @@ last slot's leak into the next one, which makes the detections depend on the pas
 beyond what the sensor map predicts. In a stress test in which the true receiver
 keeps a fraction $\rho$ of the previous leak and the jammer believes it is
 memoryless (exp68, panel~C, self-interference at $10$~dB isolation, target
-coverage $0.9$), full-stream coverage against the CSPRNG hopper is $0.89$ at
-$\rho=0$, $0.84$ at $\rho=0.3$, $0.74$ at $\rho=0.6$ and $0.42$ at $\rho=0.9$. The
-guarantee should not be relied on for $\rho\ge0.6$ unless the memory is modelled.
-% NUMBERS: 3 seeds; update from the 30-seed rerun.
+coverage $0.9$, 30 seeds), full-stream coverage against the CSPRNG hopper is $0.90$
+at $\rho=0$, $0.85$ at $\rho=0.3$, $0.73$ at $\rho=0.6$ and $0.48$ at $\rho=0.9$,
+and the confidence sequence is violated in every run at $\rho\ge0.6$. Already at
+$\rho=0.3$ coverage falls five points short. The guarantee should not be relied on
+when the receiver has memory unless the memory is modelled.
 
 \emph{Worst-case variance.} The certificate~\eqref{eq:cs} charges every slot the
 worst-case variance $v_t$, which is the miss-slot variance when $\Pd+\Pfa<1$, even
-when the jam succeeds. The realised-variance form~(ii') removes most of this
-slack, at the cost of a knapsack per update.
+when the jam succeeds. The realised-variance form~(ii') removes part of this
+slack (the margin above the true miss rate shrinks by $24$--$39\%$ on the
+unpredictable hoppers and $10$--$15\%$ on the LFSR, Table~\ref{tab:cs}), at the
+cost of a sort per update; a variance proxy that adapts further would need an
+observed residual, which the censoring removes.
 
 \emph{Look-through slots.} Without blanking, the minimum-variance linear unbiased
 estimator is not optimal. At $M=16$, $|S_t|=4$ and $(\Pd,\Pfa)=(0.8,0.02)$ its
