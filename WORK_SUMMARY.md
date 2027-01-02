@@ -199,8 +199,8 @@ Changes made while merging:
 | `exp68` | `exp68_cam` | CaM -- calibrating a self-blinding jammer on the full stream. |
 | `exp69` | `exp69_tone_spend` | The minimax tone-spend converse (Theorem T) and how close OTS gets. |
 | `exp70` | `exp70_robust_risk` | Risk control that survives a wrong sensor model. |
-| `exp71` | `exp71_rl_literature` | Published RL hoppers on a common 16 channels. |
 | `exp72` | `exp72_rl_paper_protocol` | Eleven published RL FH schemes at their papers' parameters: reproduce, then test OTS. |
+| `exp73` | `exp73_rl_literature` | Published RL hoppers on a common 16 channels. |
 
 ## 7. Code map
 

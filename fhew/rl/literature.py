@@ -64,7 +64,7 @@ Every hopper exposes ``last_dist``: the distribution its most recent :meth:`act`
 sampled from, **as seen by an observer who knows the learner's full internal state
 and feedback but not its PN key**. ``mean(max(last_dist))`` is the best next-hop
 top-1 any passive predictor could reach without the key (the *policy oracle*
-ceiling used by ``exp71``).
+ceiling used by ``exp73``).
 """
 
 from __future__ import annotations
@@ -488,7 +488,7 @@ class WAHDQNHopper(_LitHopper):
     ``C_memo = 10^4``; target network synced every ``T_q = 120`` transitions; MSE loss
     (eq. 14); rewards scaled by ``1/G``. The defaults here are a cheaper variant (Adam, a
     batch of 64 every 4 transitions, exploration from ``eps_start = 0.1``) used by
-    exp71; the paper-exact configuration -- momentum SGD (eq. 15), ``n_batch = 4000``
+    exp73; the paper-exact configuration -- momentum SGD (eq. 15), ``n_batch = 4000``
     every ``T_p = 40`` transitions, ``eps`` 0.005 -> 5e-5 at x0.99 per step, 8000
     episodes -- is :data:`fhew.rl.lit_papers.PAPERS` ``["wah_dqn"]`` (exp72).
     """

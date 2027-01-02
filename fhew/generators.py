@@ -2386,3 +2386,218 @@ class RandomDwellGenerator(Generator):
     def describe(self) -> dict:
         return {"name": self.name, "n_channels": self.n_channels,
                 "base": self.base_name, "dwell_range": [self.dmin, self.dmax]}
+
+
+# ---------------------------------------------------------------------------
+# Recent-literature FH families (added 2027-01): the hop-sequence constructions
+# the current FH literature proposes, so OTS can be scored on them directly.
+#   * lorenz        -- 3-D continuous-time chaotic FH (Deng et al., VTC2025-Fall,
+#                      HT-HMM nonlinear hop prediction). The phase-space / context
+#                      experts must predict it; there is no parametric-chaos-ID
+#                      expert for Lorenz (the grid knows only logistic/tent/Henon).
+#   * widegap_rsr   -- narrow-sense wide-gap FHS built by the Random-Shift-Replace
+#                      method (Song et al., "Wide-Gap FH Against Smart Tracking
+#                      Jamming via Constant-Sum Game", IEEE TVT 75(10) 2026; also
+#                      the permutation-matrix / NHZ line, TVT 75(8)/75(10) 2026).
+#                      A gap-constrained Markov chain with the "frequency
+#                      concentration effect": the next-hop set is a strict subset,
+#                      so the Markov expert predicts above chance but never pins it.
+#   * nhz_fhs       -- deterministic no-hit-zone / low-hit-zone FHS (Song et al.,
+#                      TVT 75(10) 2026; Chen et al., AMC 2027; Wen et al., IEICE
+#                      2025): a base sequence with position-dependent offsets,
+#                      periodic and wide-gap, so cycle / rule-search lock once a
+#                      period has been seen -- predictable in effect, not random.
+
+
+@register("lorenz")
+class LorenzMapGenerator(Generator):
+    """Lorenz 3-D continuous-time chaotic FH, x-coordinate quantised.
+
+    ``dx=sigma(y-x); dy=x(rho-z)-y; dz=xy-beta z`` integrated by RK4 at step
+    ``dt`` and sampled every ``stride`` steps; the classic ``sigma=10, rho=28,
+    beta=8/3`` is chaotic. Unlike the 1-2D maps already in the library
+    (logistic/tent/Henon/sine), Lorenz has a 3-D hidden state, so a context
+    model over recent channels cannot represent it; only the delay-embedding
+    phase-space expert (Takens reconstruction) predicts it above chance. This is
+    the generator the HT-HMM navigation-confrontation work targets.
+    """
+
+    X_LO, X_HI = -20.0, 20.0
+
+    def __init__(self, n_channels: int, sigma: float, rho: float, beta: float,
+                 x0: float, y0: float, z0: float, dt: float = 0.01,
+                 stride: int = 8, burn_in: int = 500):
+        super().__init__(n_channels)
+        self.sigma = float(sigma)
+        self.rho = float(rho)
+        self.beta = float(beta)
+        self._s0 = (float(x0), float(y0), float(z0))
+        self.dt = float(dt)
+        self.stride = max(1, int(stride))
+        self.burn_in = int(burn_in)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               sigma: float = 10.0, rho: float = 28.0, beta: float = 8.0 / 3.0,
+               x0: float | None = None, y0: float | None = None,
+               z0: float | None = None, dt: float = 0.01, stride: int = 8,
+               burn_in: int = 500):
+        rng = rng or np.random.default_rng()
+        if x0 is None:
+            x0 = float(rng.uniform(-10.0, 10.0))
+        if y0 is None:
+            y0 = float(rng.uniform(-10.0, 10.0))
+        if z0 is None:
+            z0 = float(rng.uniform(5.0, 35.0))
+        return cls(n_channels=n_channels, sigma=sigma, rho=rho, beta=beta,
+                   x0=x0, y0=y0, z0=z0, dt=dt, stride=stride, burn_in=burn_in)
+
+    def _deriv(self, s):
+        x, y, z = s
+        return (self.sigma * (y - x), x * (self.rho - z) - y, x * y - self.beta * z)
+
+    def _rk4(self, s):
+        dt = self.dt
+        k1 = self._deriv(s)
+        s2 = tuple(s[i] + 0.5 * dt * k1[i] for i in range(3))
+        k2 = self._deriv(s2)
+        s3 = tuple(s[i] + 0.5 * dt * k2[i] for i in range(3))
+        k3 = self._deriv(s3)
+        s4 = tuple(s[i] + dt * k3[i] for i in range(3))
+        k4 = self._deriv(s4)
+        return tuple(s[i] + dt / 6.0 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])
+                     for i in range(3))
+
+    def reset(self) -> None:
+        s = self._s0
+        for _ in range(self.burn_in):
+            s = self._rk4(s)
+        self._s = s
+
+    def next_channel(self) -> int:
+        s = self._s
+        for _ in range(self.stride):
+            s = self._rk4(s)
+        self._s = s
+        u = (s[0] - self.X_LO) / (self.X_HI - self.X_LO)
+        return _chaos_channel(min(max(u, 0.0), 1.0 - 1e-12), self.n_channels)
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "sigma": self.sigma, "rho": self.rho, "beta": self.beta}
+
+
+@register("widegap_rsr")
+class WideGapRSRGenerator(Generator):
+    """Narrow-sense wide-gap FHS via the Random-Shift-Replace (RSR) method.
+
+    Each slot draws a candidate uniformly; if the circular distance to the
+    previous hop is below the minimum gap ``d+1`` the candidate is replaced by
+    ``s = (prev + d + 1 + r) mod M`` with ``r`` uniform on ``[0, M-2d-2]``
+    (Song et al., TVT 2026, eq. 5). The result is a gap-constrained Markov chain
+    whose next-hop distribution is a non-uniform subset -- the "frequency
+    concentration effect" -- so the first-order Markov expert predicts it above
+    chance while a flat/barrage predictor cannot, and the exact hop stays partly
+    random (no exact-recovery expert applies).
+    """
+
+    def __init__(self, n_channels: int, min_gap: int, start: int, seed: int):
+        super().__init__(n_channels)
+        q = n_channels
+        dmax = (q - 2) // 2
+        self.d = int(min(max(1, int(min_gap)), max(1, dmax)))
+        self._start = int(start) % q
+        self._seed = int(seed)
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               min_gap: int | None = None, start: int | None = None,
+               seed: int | None = None):
+        rng = rng or np.random.default_rng()
+        if min_gap is None:
+            min_gap = max(1, n_channels // 4)
+        if start is None:
+            start = int(rng.integers(0, n_channels))
+        if seed is None:
+            seed = int(rng.integers(0, 1 << 31))
+        return cls(n_channels=n_channels, min_gap=int(min_gap), start=start, seed=seed)
+
+    def reset(self) -> None:
+        self._rng = np.random.default_rng(self._seed)
+        self.prev = self._start
+
+    def _circ_dist(self, a: int, b: int) -> int:
+        diff = abs(a - b) % self.n_channels
+        return min(diff, self.n_channels - diff)
+
+    def next_channel(self) -> int:
+        q = self.n_channels
+        cand = int(self._rng.integers(0, q))
+        if self._circ_dist(cand, self.prev) < self.d + 1:
+            span = q - 2 * self.d - 2
+            r = int(self._rng.integers(0, span + 1)) if span > 0 else 0
+            cand = (self.prev + self.d + 1 + r) % q
+        self.prev = cand
+        return cand
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels, "min_gap": self.d}
+
+
+@register("nhz_fhs")
+class NoHitZoneFHGenerator(Generator):
+    """Deterministic no-hit-zone / low-hit-zone wide-gap FHS (interleaved base).
+
+    A base arithmetic step is combined with a slow, position-dependent offset
+    that advances every ``block`` slots
+    ``c_t = (step*t + off*(t // block)) mod M`` -- the position-offset /
+    interleaving construction behind optimal NHZ-FHS sets (Song et al., TVT 2026;
+    Chen et al., AMC 2027). The no-hit-zone is a *set* correlation property; for a
+    single emitter the operative fact is that the sequence is deterministic and
+    periodic (period = lcm of the two sub-periods), so it is predictable once a
+    period has been observed: OTS locks it with the cycle / rule-search experts
+    but has no family that *names* it as NHZ-FHS (it reports lookup/cycle). A wide
+    base ``step`` (near M/2) also gives it a broad typical adjacent gap.
+    """
+
+    def __init__(self, n_channels: int, step: int, off: int, block: int,
+                 start: int):
+        super().__init__(n_channels)
+        self.step = int(step) % n_channels
+        self.off = int(off) % n_channels
+        self.block = max(1, int(block))
+        self._start = int(start) % n_channels
+        self.reset()
+
+    @classmethod
+    def create(cls, n_channels: int, rng: np.random.Generator | None = None,
+               step: int | None = None, off: int | None = None,
+               block: int | None = None, start: int | None = None):
+        rng = rng or np.random.default_rng()
+        half = max(1, n_channels // 2)
+        if step is None:                                   # wide step -> wide gap
+            step = int(rng.integers(half - max(1, n_channels // 8), half + 1))
+            while math.gcd(step, n_channels) != 1 and step > 1:
+                step -= 1
+        if off is None:
+            off = int(rng.integers(1, n_channels))
+        if block is None:
+            block = int(rng.integers(3, 8))
+        if start is None:
+            start = int(rng.integers(0, n_channels))
+        return cls(n_channels=n_channels, step=step, off=off, block=block, start=start)
+
+    def reset(self) -> None:
+        self.t = 0
+
+    def next_channel(self) -> int:
+        M = self.n_channels
+        c = (self._start + self.step * self.t + self.off * (self.t // self.block)) % M
+        self.t += 1
+        return c
+
+    def describe(self) -> dict:
+        return {"name": self.name, "n_channels": self.n_channels,
+                "step": self.step, "off": self.off, "block": self.block}

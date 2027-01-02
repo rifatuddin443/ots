@@ -11,7 +11,7 @@ the README; this file is the index to it.
 
 ---
 
-## 2027-01-01 — Published RL frequency hoppers at their papers' parameters (`exp71`, `exp72`)
+## 2027-01-01 — Published RL frequency hoppers at their papers' parameters (`exp72`, `exp73`)
 
 - **`fhew/rl/literature.py`**: WAH-QL / WAH-DQN (Qi et al., IEEE TVT 2024; Q(s, stay) = −H
   as the paper writes, momentum SGD option), HAQL / SARSA / ε-QL over the 2048-state
@@ -34,7 +34,7 @@ the README; this file is the index to it.
 - The exp72 sensor keeps the per-slot false-alarm load fixed (`P_fa = 0.16 / N`). A
   first run with a fixed per-channel `P_fa` starved the count-based baselines at
   N = 600 and was discarded.
-- Tests: `tests/test_rl_literature.py`, `tests/test_rl_lit_papers.py`. exp71 and exp72
+- Tests: `tests/test_rl_literature.py`, `tests/test_rl_lit_papers.py`. exp72 and exp73
   are opt-in in `scripts/run_all.py`.
 
 ## 2027-01-01 — Review fixes: exact converse rate, exp61 plot, `filtered_lfsr`, LoED time unit

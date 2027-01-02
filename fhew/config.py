@@ -199,6 +199,33 @@ def prediction_expert_specs(n_channels: int, *, lfsr_lengths=(5, 6, 7),
     return specs
 
 
+def recent_fh_expert_specs(n_channels: int) -> list[HypothesisSpec]:
+    """Opt-in experts for the recent-literature FH families (exp71).
+
+    Two dedicated experts, kept OUT of the default predictor because the measured
+    lift on a short lossy engagement is within noise (the families resist
+    training-free prediction by construction -- see exp71):
+
+    * ``local_continuity`` -- a smooth-trajectory (local linear extrapolation)
+      forecaster for continuous chaotic FH (Lorenz); helps on a clean/strong
+      sensor where the quantised trajectory stays smooth, but a missed hop breaks
+      the extrapolation (the alignment problem of exp60), so it does not beat the
+      phase-space / context path in the lossy mixture.
+    * ``widegap_set`` -- a gap-aware predictor for wide-gap / RSR FHS: it learns
+      the minimum gap and predicts the valid *set*. The exact next hop is random
+      within that set by construction (top-1 ceiling ~1/|valid set|), so this
+      helps the prediction *set*, not top-1.
+
+    Exposed so exp71 and downstream users can add them explicitly; the default
+    bank stays training-free and unpadded.
+    """
+    return [
+        HypothesisSpec("local_continuity", "lorenz", "local_continuity",
+                       options={"win": 4, "min_sigma": 0.7}),
+        HypothesisSpec("widegap_set", "widegap_rsr", "widegap_set"),
+    ]
+
+
 #: which generator family each expert label targets (for coverage scoring)
 EXPERT_TARGET_FAMILY = {
     "lfsr": "lfsr", "bm": "lfsr", "state_filtered_bm": "lfsr",
@@ -281,9 +308,16 @@ KEYED_HARD_GENERATORS = ("geffe", "clock_controlled", "xorshift", "pcg",
 HOPPING_SCHEME_GENERATORS = ("permutation_frame", "afh_remap", "differential_fh",
                              "uncoordinated_fh", "subband_hop", "random_dwell")
 
+#: recent-literature FH families (2026-2027): Lorenz chaotic FH (HT-HMM hop
+#: prediction), wide-gap RSR FHS and deterministic NHZ/LHZ FHS. None has a
+#: dedicated identification expert, so a correct bank routes each to "unknown";
+#: they exist to test next-channel *prediction* on the newest published schemes
+#: (see docs and reports/OTS_citation_map.md).
+RECENT_LITERATURE_GENERATORS = ("lorenz", "widegap_rsr", "nhz_fhs")
+
 #: everything added in the extended survey, in one tuple
 EXTENDED_GENERATORS = (CODING_THEORY_GENERATORS + KEYED_HARD_GENERATORS
-                       + HOPPING_SCHEME_GENERATORS)
+                       + HOPPING_SCHEME_GENERATORS + RECENT_LITERATURE_GENERATORS)
 
 # None has a dedicated expert, so identification should report "unknown".
 GENERATOR_TARGET_FAMILY.update({g: "unknown" for g in EXTENDED_GENERATORS})

@@ -209,8 +209,8 @@ the exp6/exp7 protocols with the same seeds.
 | `exp68_cam` | theory, Theorem 11 (new) | **Censoring-as-measurement**: coverage on the full stream when the jammer's own transmission hides the label |
 | `exp69_tone_spend` | theory, Theorem 13 (new) | **Tone spend**: tones used against the minimax lower bound |
 | `exp70_robust_risk` | theory, Proposition 14 (new) | **Robust risk control** when the sensor model is wrong |
-| `exp71_rl_literature` | RL literature (new) | Published RL / deep-RL hoppers on a common 16 channels: passive prediction, scaling, closed loop, learning phase |
 | `exp72_rl_paper_protocol` | RL literature (new) | **Eleven published RL FH schemes at their papers' parameters**: reproduction of each paper's metric, then OTS prediction and closed loop |
+| `exp73_rl_literature` | RL literature (new) | Published RL / deep-RL hoppers on a common 16 channels: passive prediction, scaling, closed loop, learning phase |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
@@ -620,7 +620,7 @@ python -m dashboard.build          # records the Game block into data.js (~2 min
 python -m dashboard.serve          # http://127.0.0.1:8050/#/game : live "New run" + "Step PSRO"
 ```
 
-## Published RL frequency hoppers at their papers' parameters (`exp71`, `exp72`)
+## Published RL frequency hoppers at their papers' parameters (`exp72`, `exp73`)
 
 Recent anti-jamming FH work makes the hopper a reinforcement learner, and recent FH
 *prediction* work makes the observer or jammer one. `fhew.rl.literature` and
@@ -628,7 +628,7 @@ Recent anti-jamming FH work makes the hopper a reinforcement learner, and recent
 one **at its own paper's parameters and training budget**: channel count, state, action
 set, reward, exploration schedule, network, episodes and jamming environment. The
 docstrings quote the paper values and list every departure. A scheme is tested only
-after it reproduces its paper's own metric (Part R). `exp71` is the companion
+after it reproduces its paper's own metric (Part R). `exp73` is the companion
 cross-test with every hopper on a common 16 channels.
 
 | scheme (paper) | N | training budget (paper) | paper's metric: paper → ours (5 seeds) |
@@ -655,7 +655,7 @@ the optimal energy efficiency, but HAQL is not the best of the three as the pape
 Table 1 has it. **Grekhov**'s DQN sits about 3 points below the paper's curve. The paper
 does not give a learning rate, batch size or γ, so those are assumed.
 Block-shifted RL FH (Zhang & Wu, TVT 2023) and the waterfall DDQN have no open full
-text. They stay in `exp71` with assumed parameters and are not part of the
+text. They stay in `exp73` with assumed parameters and are not part of the
 paper-protocol table.
 
 
@@ -689,7 +689,7 @@ and feedback, but not its key.
   CGSP-DQN is within the CI (0.36 vs 0.32). On WAH-QL nothing beats the random barrage
   (0.16). The surrogate black-box DQN jammer of Arif et al. never beats the Markov
   jammer except on the fixed DRLFHS sequence.
-- **`exp71`** (all hoppers on 16 channels, quick run: 3 seeds, 30 % training budget) shows
+- **`exp73`** (all hoppers on 16 channels, quick run: 3 seeds, 30 % training budget) shows
   the same split. OTS is at the oracle on the WAH and HAQL families. Block-shifted RL,
   Tsallis-INF and the waterfall DDQN hold every predictor near the uniform level, and
   the closed loop denies them no more than the random barrage does.
@@ -697,7 +697,7 @@ and feedback, but not its key.
 ```bash
 python -m experiments.exp72_rl_paper_protocol --n-seeds 5 --jobs 4   # ~2.5 h on 4 cores
 python -m experiments.exp72_rl_paper_protocol --papers grekhov_dqn zhao_rcl   # a subset
-python -m experiments.exp71_rl_literature --quick                    # common-M cross-test
+python -m experiments.exp73_rl_literature --quick                    # common-M cross-test
 ```
 
 ## Deep-learning components, active probing and emitter sorting (`exp30`–`exp34`)

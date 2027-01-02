@@ -81,8 +81,9 @@ from experiments import (
     exp68_cam,
     exp69_tone_spend,
     exp70_robust_risk,
-    exp71_rl_literature,
+    exp71_recent_fh_families,
     exp72_rl_paper_protocol,
+    exp73_rl_literature,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -154,8 +155,9 @@ EXPERIMENTS = {
     "exp68": exp68_cam,
     "exp69": exp69_tone_spend,
     "exp70": exp70_robust_risk,
-    "exp71": exp71_rl_literature,
+    "exp71": exp71_recent_fh_families,
     "exp72": exp72_rl_paper_protocol,
+    "exp73": exp73_rl_literature,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -169,7 +171,7 @@ EXPERIMENTS = {
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
                    *(f"exp{i}" for i in range(44, 50)), "exp56", "exp57", "exp60",
-                   "exp68", "exp69", "exp70", "exp71", "exp72"}
+                   "exp68", "exp69", "exp70", "exp71", "exp72", "exp73"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -395,7 +397,7 @@ def _headline(name: str, r: dict) -> dict:
         if name == "exp70":
             return {t: {a: round(v["coverage"], 3) for a, v in G["csprng"].items()}
                     for t, G in r["results"].items()}
-        if name == "exp71":
+        if name == "exp73":
             return {"predict_steady_top1": {h: {p: round(row["strong"][p]["steady"]["mean"], 3)
                                                 for p in ("ots", "ppm", "rl_dqn")}
                                             | {"oracle": round(row["oracle"]["steady"]["mean"], 3)}

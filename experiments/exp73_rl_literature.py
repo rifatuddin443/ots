@@ -57,7 +57,7 @@ from fhew.rl.env import (EngagementEnv, OTSJammerPolicy, RandomBarrageJammer,
                          run_engagement)
 from fhew.sensor import SensorModel
 
-NAME = "exp71_rl_literature"
+NAME = "exp73_rl_literature"
 
 SENSORS = {"strong": (0.95, 0.01), "typical": (0.8, 0.02), "contested": (0.6, 0.05)}
 HOPPERS = tuple(L.HOPPERS)

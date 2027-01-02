@@ -1,6 +1,6 @@
 """Experiment 72: OTS against published RL frequency hoppers, each at its paper's parameters.
 
-exp71 put every RL hopper on one common channel count. Here each scheme in
+exp73 put every RL hopper on one common channel count. Here each scheme in
 :data:`fhew.rl.lit_papers.PAPERS` keeps its own paper's channel count, jamming
 environment, hyperparameters and training budget (WAH-DQN/QL: 8000 nine-slot
 episodes on N = 120; MA-DRQN: 500 episodes on 50 channels at 50 hops per slot;
@@ -51,7 +51,7 @@ from fhew.sensor import SensorModel
 
 NAME = "exp72_rl_paper_protocol"
 #: (P_d, expected false alarms per slot). P_fa per channel is that over N, so every
-#: scheme's sensor has the false-alarm load of exp71's 16-channel sensors (0.95, 0.01)
+#: scheme's sensor has the false-alarm load of exp73's 16-channel sensors (0.95, 0.01)
 #: and (0.8, 0.02): a fixed per-channel P_fa would bury a 600-channel band in ~6 false
 #: detections per slot, which starves the count-based baselines of clean slots.
 SENSORS = {"strong": (0.95, 0.16), "typical": (0.8, 0.32)}

@@ -4,7 +4,7 @@ Companion to :mod:`fhew.rl.literature`. Every class here keeps its paper's chann
 count, state, action set, reward, exploration schedule, network and training budget;
 each docstring quotes the paper's numbers and lists every departure. The jamming
 environments are the papers' own. ``PAPERS`` at the bottom is the registry
-``exp71`` runs: native channel count, home environment, training protocol and the
+``exp72`` runs: native channel count, home environment, training protocol and the
 result the paper reports (for the reproduction table).
 
 Schemes (truth side):
