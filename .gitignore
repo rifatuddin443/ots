@@ -37,3 +37,7 @@ docs/paper/**/*.aux
 docs/paper/**/*.log
 docs/paper/**/*.out
 ots_conference_paper_ieee.zip
+docs/paper/**/*.bbl
+docs/paper/**/*.blg
+docs/paper/**/*.fls
+docs/paper/**/*.fdb_latexmk
