@@ -11,6 +11,34 @@ the README; this file is the index to it.
 
 ---
 
+## 2027-01-02 — CaM with real hop sequences and real detectors, self-blanking emulated (`exp74`)
+
+- **`fhew/replay.py`** (new): `TapeEmitter` replays a recorded hop sequence as a
+  non-reactive emitter, and `OUT_OF_BAND` (-1) marks a hop outside the sensed band.
+  `RecordedReceiver` feeds the jammer a recording's own detection mask with the funded
+  channels blanked in software.
+- **`run_duel`** accepts out-of-band hops (no effect, never covered; the sensor sees only
+  false alarms). `SensorModel.observe` and `SelfInterferenceModel.observe` treat a negative
+  channel as no hop in band. Nothing changes for generators, which never emit one.
+  `calibrate_on="ipw"` adds the missing-at-random inverse-propensity baseline
+  (`OTSJammer._ipw_step`).
+- **`experiments/cam_jobs.py`**: jobs take a `tape` and a recorded `mask`, and report
+  in-band coverage, the out-of-band share, and CaM's anytime bound checked against both the
+  in-band and the full-stream miss rate.
+- **`exp74`**: 18 recorded links (Tampere DJI, the Mavic Pro sweep, RFUAV DJI, Futaba) plus
+  a spec-generated CSA#2 control, with real detection masks and sensor rates estimated on a
+  held-out first quarter. Seven arms, including CaM nominal, robust (the Proposition 14 box)
+  and oracle; 30 start offsets; bootstrap CIs and Holm-corrected paired tests. The in-band
+  bound was violated in 167 of 1,170 runs for CaM nominal and 7 of 1,170 for CaM robust. A
+  follow-up showed that the oracle's failures come from unlabelled hops in the reference's
+  empty slots (78 to 8 of 450 RFUAV DJI runs with `P_fa` measured on in-band slots).
+  Results and caveats: the README section and `docs/cam_real/exp74_results.md` (generated).
+- The first exp74 design, superseded before it was reported, replayed the hops through
+  simulated sensors. Its prediction for out-of-band hops carried over. The denial test was
+  added to the family after the full run, and the follow-up was designed after it.
+- Tests: `tests/test_replay.py` (10 tests). Mutation checks: 11 of 11 mutations caught.
+  exp74 is opt-in in `scripts/run_all.py`.
+
 ## 2027-01-01 — Published RL frequency hoppers at their papers' parameters (`exp72`, `exp73`)
 
 - **`fhew/rl/literature.py`**: WAH-QL / WAH-DQN (Qi et al., IEEE TVT 2024; Q(s, stay) = −H

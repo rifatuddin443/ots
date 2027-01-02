@@ -84,6 +84,7 @@ from experiments import (
     exp71_recent_fh_families,
     exp72_rl_paper_protocol,
     exp73_rl_literature,
+    exp74_cam_real,
 )
 from experiments import common as C
 from fhew.channels import ChannelSet
@@ -158,6 +159,7 @@ EXPERIMENTS = {
     "exp71": exp71_recent_fh_families,
     "exp72": exp72_rl_paper_protocol,
     "exp73": exp73_rl_literature,
+    "exp74": exp74_cam_real,
 }
 
 # RL / DL experiments are opt-in: they train policies or networks / run PSRO and are
@@ -171,7 +173,8 @@ EXPERIMENTS = {
 _RL_EXPERIMENTS = {"exp23", "exp25", "exp28", "exp29", "exp30", "exp31", "exp32", "exp33",
                    "exp34", "exp36", "exp39", "exp40", "exp42", "exp43",
                    *(f"exp{i}" for i in range(44, 50)), "exp56", "exp57", "exp60",
-                   "exp68", "exp69", "exp70", "exp71", "exp72", "exp73"}
+                   "exp68", "exp69", "exp70", "exp71", "exp72", "exp73",
+                   "exp74"}
 
 # The comprehensive full-bank experiments get their own (larger) seed floors so
 # the "huge, varied, all-types" dataset stays big even on a default run.
@@ -391,6 +394,11 @@ def _headline(name: str, r: dict) -> dict:
             return {g: {a: {"denied": round(v["denied_frac"], 3),
                             "tones": round(v["set_size"], 2)} for a, v in rows.items()}
                     for g, rows in A.items()}
+        if name == "exp74":
+            S = r["summary"]["pooled_recorded_links"]
+            return {a: {"coverage_inband": round(v["coverage_inband"]["mean"], 3),
+                        "coverage": round(v["coverage"]["mean"], 3),
+                        "band_share": round(v["band_share"]["mean"], 3)} for a, v in S.items()}
         if name == "exp69":
             return {k: {m: {"size": round(v["set_size"], 2), "floor": round(v["floor"], 2)}
                         for m, v in d.items()} for k, d in r["conditions"].items()}

@@ -148,19 +148,26 @@ class SensorModel:
         emitter_id: Optional[int] = 0,
         start_slot: int = 0,
     ) -> list[Observation]:
-        """Generate the lossy observation stream for a true channel sequence."""
+        """Generate the lossy observation stream for a true channel sequence.
+
+        A negative channel is a hop outside the sensed band (a replayed recording,
+        :data:`fhew.replay.OUT_OF_BAND`): that slot holds false alarms only.
+        """
         obs: list[Observation] = []
         M = channels.size
         for i, c in enumerate(true_channels):
             slot = start_slot + i
             dets: list[Detection] = []
-            # True-channel detection with probability P_d.
-            if rng.random() < self.p_d:
+            in_band = int(c) >= 0
+            # True-channel detection with probability P_d (the draw is made even for an
+            # out-of-band hop, so the random stream does not depend on where it went).
+            if rng.random() < self.p_d and in_band:
                 dets.append(self._make_detection(slot, int(c), rng, emitter_id))
             # Independent false alarms on every *other* channel with prob P_fa.
             if self.p_fa > 0.0:
                 fa_mask = rng.random(M) < self.p_fa
-                fa_mask[int(c)] = False  # the true channel is handled above
+                if in_band:
+                    fa_mask[int(c)] = False  # the true channel is handled above
                 for ch in np.nonzero(fa_mask)[0]:
                     dets.append(self._make_detection(slot, int(ch), rng, emitter_id))
             obs.append(Observation(slot=slot, detections=tuple(dets), n_channels=M))

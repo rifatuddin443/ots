@@ -1433,6 +1433,30 @@ its means by at most 0.02. Two runs of the attention CNN failed on simulated dat
 Transformer is undertrained: three times the steps took it from 0.34 to 0.48 on simulated constant steps. OTS is told the
 true sensor rates of the simulated loss; the networks were trained at those rates. OTS's fixes came after looking at these links.
 
+### 5.30 CaM with real hop sequences and real detectors, self-blanking emulated — `exp74_cam_real.png`
+
+The hops and the detections are the recordings'. The jammer's self-blanking is applied in
+software, because no dataset contains a jammer. 18 recorded links (8 Tampere DJI
+constant-step links, the Tampere Mavic Pro sweep, 5 RFUAV DJI and 4 RFUAV Futaba records,
+the RFUAV ones at three noise conditions) are replayed through `run_duel`
+(`fhew/replay.py`). A CSA#2 sequence generated from the Bluetooth rule, with a simulated
+detector, serves as the keyed control. The sensor rates are estimated on a held-out first
+quarter, and CaM runs with the point estimate, with the Proposition 14 box built from its
+Clopper-Pearson intervals, and with the rates measured on the engagement stretch. Against
+ideal, naive, look-through 1/5 and IPW, over 30 start offsets per link, it is a test of
+Proposition 14 on real detectors.
+
+![exp74](figures/exp74_cam_real.png)
+
+*Reading the figure.* A-C: mean over links with 95 % bootstrap CIs, one row per link family
+and detector condition. D: the lag-1 autocorrelation of misses (assumption A1) against CaM's
+in-band coverage, with exp64's Gilbert-Elliott sensor marked.
+
+The results, the follow-up on the oracle's failures, and the failure modes (out-of-band and
+unlabelled hops, detector drift within a recording, correlated misses) are in the README
+section *CaM with real hop sequences and real detectors, self-blanking emulated*. Every
+table, per link, is in `docs/cam_real/exp74_results.md`, generated from the run's JSON.
+
 ## 6. Discussion of observed behaviour
 
 **Prediction, not identification, is the deliverable.** Identification is fast and

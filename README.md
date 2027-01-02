@@ -211,6 +211,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp70_robust_risk` | theory, Proposition 14 (new) | **Robust risk control** when the sensor model is wrong |
 | `exp72_rl_paper_protocol` | RL literature (new) | **Eleven published RL FH schemes at their papers' parameters**: reproduction of each paper's metric, then OTS prediction and closed loop |
 | `exp73_rl_literature` | RL literature (new) | Published RL / deep-RL hoppers on a common 16 channels: passive prediction, scaling, closed loop, learning phase |
+| `exp74_cam_real` | theory, Proposition 14 (new) | **CaM on real hop sequences and real detectors**, self-blanking emulated in software: nominal, robust (Proposition 14 box) and oracle CaM against ideal, naive, look-through and IPW on 18 recorded links and a keyed control |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
@@ -1011,6 +1012,135 @@ python -m experiments.exp69_tone_spend     # ~10 min
 python -m experiments.exp70_robust_risk    # ~25 min
 ```
 
+## CaM with real hop sequences and real detectors, self-blanking emulated (`exp74`)
+
+**The hop sequences and the detections are real; the self-blanking is emulated.** No dataset
+has a jammer in it, so on each slot the detections on the channels the jammer funds are
+removed in software from the recording's detection mask (binary blanking). The jammer never
+transmitted during any recording, so what its own transmission does to its receiver comes
+from the blanking model, not from the air.
+
+**Design.**
+
+- **Emitters** (`fhew/replay.py`, `TapeEmitter`): recovered hop sequences, replayed slot
+  for slot. Tampere DJI, constant step (8 links, 48-72 hops). Tampere DJI Mavic Pro, sweep
+  (200 hops). RFUAV DJI, changing tables (5 records). RFUAV Futaba, an exact affine map
+  (4 records). BLE CSA#2, keyed, as the CSPRNG-like control. A replay does not react to the
+  jam, so the adaptive case stays with `exp68`'s simulated reactive LFSR.
+- **Detections**: each recording's own per-slot mask: the `exp44` front end for RFUAV at
+  its three noise conditions, `fhew/recordings.py` for Tampere. `RecordedReceiver` applies
+  the blanking. **The BLE control is not a recording.** The InSecTT traces are on Zenodo,
+  which this session could not reach, so its hops come from the CSA#2 rule with random
+  access addresses, and its detector is simulated at `(0.9, 0.01)`. exp50's sniffer saw one
+  channel, so the recorded traces carry no full-band detections either.
+- **Sensor parameters are estimated.** The first quarter of each recording (at least 12
+  slots) is held out and never jammed. `P_d` and `P_fa` are measured there against the
+  reference. CaM runs three ways: *nominal* (that point estimate), *robust* (the
+  Proposition 14 box from two Clopper-Pearson intervals at 97.5 %, with the
+  least-favourable-corner design), and *oracle* (the rates measured on the engagement
+  stretch itself).
+- **Arms**: ideal (no blanking, clean labels), naive, look-through 1/5, IPW (each clean
+  label weighted by one over the running share of clean slots: the missing-at-random
+  correction, `OTSJammer._ipw_step`), CaM nominal, CaM robust, CaM oracle.
+- **Seeds**: the jammer has no internal randomisation, so each of the 30 seeds per link is
+  a start offset: the engagement stretch is rotated cyclically, with one splice per run.
+  For BLE the seed also redraws the simulated detections. That gives 8,190 runs.
+- **Statistics**: per link, then the mean over links with a 95 % bootstrap CI. Paired
+  Wilcoxon tests against CaM robust use the 18 recorded links, with each RFUAV link's three
+  conditions averaged so the link counts once. Holm adjusts over all 30 tests
+  (`fhew/stats.py`). Denial was added to the tested family after the run: look-through's
+  coverage counts its silent slots, and denial charges for them.
+- **Assumption A1** is checked per link: lag-1 autocorrelation of misses and of the
+  false-alarm count, same-channel false-alarm persistence (1 under A1), and the share of
+  false alarms next to the hop.
+
+**Results** (18 recorded links pooled, mean [95 % bootstrap CI]; full tables, per link, in
+[`docs/cam_real/exp74_results.md`](docs/cam_real/exp74_results.md)).
+
+| Arm | In-band coverage | Full-stream denial | Tones / channels | In-band bound violated (runs) |
+| --- | --- | --- | --- | --- |
+| ideal (no blanking) | 0.966 [0.952, 0.977] | 0.926 [0.888, 0.959] | 0.14 [0.09, 0.20] | -- |
+| naive | 0.976 [0.966, 0.985] | 0.934 [0.907, 0.957] | 0.86 [0.81, 0.92] | -- |
+| look-through 1/5 | 0.958 [0.946, 0.969] | 0.730 [0.700, 0.756] | 0.33 [0.23, 0.43] | -- |
+| IPW | 0.993 [0.993, 0.994] | 0.952 [0.920, 0.980] | 0.97 [0.97, 0.98] | -- |
+| CaM nominal | 0.916 [0.895, 0.936] | 0.880 [0.836, 0.919] | 0.46 [0.38, 0.54] | 167 / 1,170 |
+| CaM robust | 0.933 [0.918, 0.946] | 0.895 [0.855, 0.931] | 0.54 [0.45, 0.63] | 7 / 1,170 |
+| CaM oracle | 0.926 [0.909, 0.942] | 0.890 [0.847, 0.927] | 0.48 [0.39, 0.57] | 78 / 1,170 |
+
+The violation counts cover all five families, the BLE control included (1,170 runs per arm).
+
+- **On real detectors the nominal design fails; the robust design holds on all but one unit.** CaM nominal's
+  anytime bound on the in-band miss rate was violated in 167 of 1,170 runs: 133 of 450 on
+  RFUAV DJI and 34 of 360 on Futaba. CaM robust's was violated in 7 of 1,170 (7 of 450 on
+  RFUAV DJI, inside the bound's 5 % level; none elsewhere). The nominal design covers less
+  than the robust one (in-band coverage −0.017 [−0.027, −0.008], Holm p = 0.008) and
+  spends fewer tones (−0.084 of the band, Holm p = 0.0002). The largest nominal failures
+  trace to the estimate. The held-out `P_fa` was above the engagement stretch's on DJI MINI3
+  noisy (0.021 vs 0.011: 30 of 30 runs) and Futaba T10J captured (0.049 vs 0.028: 20 of
+  30). `P_d` drifted down on Futaba T16IZ very_noisy (0.99 held out vs 0.56: 14 of 30).
+  On DJI MINI4 PRO (88 of 90) the cause is the unlabelled hops of the next point. As Proposition 14
+  says, a false-alarm error is multiplied by the number of observable channels.
+- **The oracle failed too, and the follow-up found why.** CaM oracle violated the bound
+  in 78 of 450 RFUAV DJI runs, 30 of 30 on MINI4 PRO captured. On DJI MINI3, MINI4 PRO and
+  Futaba T14SG, the slots the reference leaves empty are not empty: the detector fires on
+  0.5-2.9 channels per such slot, probably hops the reference did not label. Counted as
+  false alarms, they raise the oracle's `P_fa` (MINI4 PRO captured: 0.021 over all slots,
+  0.0003 on in-band slots), and CaM then under-counts misses. A follow-up run, with its
+  prediction written first, measured `P_fa` on in-band slots only. RFUAV DJI violations fell
+  from 78 to 8 of 450 (MINI4 PRO captured: 30 to 0 of 30), and Futaba had 0 of 360. The
+  robust design is protected against this by construction: it centres at the box's lower
+  `P_fa`.
+- **Expected failure modes, as they came out.** (1) *Few hops*: the Tampere links have
+  36-54 engagement slots, so the `P_d` box reaches down to 0.69-0.78. Detection there is
+  clean, so this cost tones (0.40 → 0.46 of the band), not coverage. With under 70 slots,
+  the worst 50-slot window is the whole stream. (2) *`P_fa` far from 0.01*: Futaba T10J
+  captured (held-out `P_fa` 0.049) pays 0.79 of the band robust against 0.40 nominal.
+  Futaba very_noisy robust spends 0.87. (3) *The keyed link*: coverage 0.90-0.92 with 0.90-0.92
+  of the band funded, the same as the ideal arm's 0.90. Nothing can be predicted, so that
+  spend is correct. Naive and IPW saturate at the whole band.
+- **Failure modes that were not on the list.** (4) *Out-of-band hops*: up to 22 % of the
+  RFUAV DJI slots have no in-band reference. CaM reads such a slot as covered (`fhew/replay.py`;
+  Proposition 10 with one more unobservable state). Full-stream denial on RFUAV DJI is
+  therefore 0.77-0.80 for CaM robust, and its bound on the *full-stream* miss rate was violated
+  in 266 of 450 runs, as predicted before the run. The predicted in-band coverage
+  `1 − α/(1 − π)` was within 0.03 of CaM robust on 9 of the 15 RFUAV DJI units. The misses
+  go both ways: AVATA2 came out above it by up to 0.043 (unlabelled hops make CaM
+  over-count), and MINI4 PRO very_noisy fell below it by 0.110. (5) *Detector drift
+  inside a recording*: the held-out box missed the engagement-stretch rates on 8 of 39 units
+  (all RFUAV). In the bundled T16IZ record the `noisy` and `very_noisy` masks are identical
+  for the first 50 slots. On those 8 units the robust design's in-band bound was violated in
+  1 of 240 runs (MINI3 noisy). That is an empirical result: Proposition 14 promises nothing
+  once the truth is outside the box. (6) *Correlated misses*: the miss lag-1 autocorrelation reaches
+  0.24-0.38 on DJI MINI4 PRO (noisy and very_noisy; captured has only 3 misses) and
+  0.44-0.66 on Futaba T16IZ, whose drift shows up as correlation. exp64's Gilbert-Elliott
+  sensor gives 0.21, and the simulated (independent) BLE detector gives −0.04 to 0.08.
+  DJI MINI3's false alarms persist on the same channel: 11× and 28× the rate under A1, where
+  the BLE detector's sampling noise reaches 2.9×. MINI4 PRO very_noisy (P_d 0.51, lag-1 0.24) is the one unit where even the
+  robust design fails: 5 of 30 runs, in-band coverage 0.77 (7 of 30 for the follow-up's
+  in-band-`P_fa` oracle).
+- **What each baseline costs.** Ideal (which no blanked jammer can run) covers 0.033 more
+  than CaM robust with 0.41 less of the band. Look-through covers 0.025 more with 0.22 less
+  of the band, but denies 0.166 less, because it is silent on a fifth of the slots. Naive and
+  IPW cover more only by funding nearly every channel (0.86 and 0.97 of the band). Our
+  reading of IPW (not measured separately): under blanking almost every clean label is a
+  miss, because a covered hop is never heard, so dividing by the overall share of clean slots
+  books a miss rate near 1 and ACI funds the whole band. Every difference against CaM robust is significant
+  after Holm (largest adjusted p = 0.034, CaM oracle's coverage).
+
+Not claimed: the self-blanking is modelled, not measured; a replay is non-reactive; the BLE
+row is simulated; 18 recorded links from two datasets are not a population of radios; and the
+follow-up was designed after the first run had shown the oracle failure.
+
+```bash
+python -m experiments.exp74_cam_real                  # ~70 min on 4 cores
+python -m experiments.exp74_cam_real --followup       # ~6 min: the in-band P_fa follow-up
+python -m experiments.exp74_cam_real --plot-only --report docs/cam_real/exp74_results.md
+```
+
+The run's JSON (every run, the follow-up included) is committed as
+`docs/cam_real/exp74_cam_real.json.gz`. Unzip it to `results/exp74_cam_real.json` to redraw
+the figure and tables without re-running.
+
 ## Does differential privacy protect an adaptive hopper? (`exp42`, a negative result)
 
 `exp39` shows that an adaptive hopper is identifiable once the jammer excites it. The
@@ -1091,7 +1221,7 @@ pip install torch
 python -m experiments.exp43_propose_verify_mix          # ~10 min CPU; --quick for a smoke run
 ```
 
-## Real data (`exp44`-`exp54`)
+## Real data (`exp44`-`exp54`, `exp74`)
 
 Five sessions tested OTS on recorded hopping links, each on its own branch; they are
 merged here and renumbered so that every experiment has its own number. The consolidated
@@ -1111,6 +1241,7 @@ write-up is `docs/reports/OTS_real_data_results.docx`, with every number in
 | `exp52` | LOG-a-TEC | Fixed-Share share rate between switch recovery and silence | `exp52_share_rate` | archive needed (`--data`) | `exp30`, `vibrant-dirac-22pndv-qnhnkp` |
 | `exp53` | LoED, LoRaWAN at the Edge (Zenodo 4121430), 40 devices | real uplink channel choice with real misses; LoRaMac-node rule recovery; literature panel | `exp53_lorawan_loed` | archive needed (`--data`) | new, `clever-volta-3wv11t` |
 | `exp54` | Rusins wearable Bluetooth (Data 2024), 113 piconets | classic-Bluetooth hops, every hop observed; hop-kernel check; literature panel | `exp54_bluetooth_rusins` | decoded bursts needed (`--data`); addresses in `data/rusins_devices.json` | new, `clever-volta-3wv11t` |
+| `exp74` | RFUAV and Tampere (bundled), plus a spec-generated CSA#2 control | CaM under self-blanking emulated on the recorded detections; Proposition 14 on estimated sensor rates | `exp74_cam_real` | `data/rfuav_hops/`, `data/tampere/hops/` | new |
 
 The Word reports those sessions wrote (`docs/OTS_full_results.docx`,
 `docs/OTS_drone_results.docx`, `docs/Tampere_drone_dataset.docx`,

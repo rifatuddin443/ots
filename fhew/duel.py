@@ -121,6 +121,9 @@ class OTSJammer:
         self.cam = cam
         self.cam_robust = bool(cam_robust)
         self.cam_log: list[dict] = []
+        # IPW baseline (run_duel calibrate_on="ipw"): the MAR propensity of a clean label
+        self._ipw_n = 0
+        self._ipw_obs = 0
         self._pending_p: np.ndarray | None = None
         # The allocator + its CDT knob are cheap to rebuild, which is how reset()
         # returns them to a clean state so one OTSJammer can be reused across duels
@@ -152,21 +155,27 @@ class OTSJammer:
         self._pending_power = None
         self._pending_set = None
         self.cam_log = []
+        self._ipw_n = 0
+        self._ipw_obs = 0
         if self.cam is not None:
             self.cam.reset()
 
     def observe(self, obs: Observation, *, calibrate: bool = True,
-                tx_power: np.ndarray | None = None, cam: bool = False) -> None:
+                tx_power: np.ndarray | None = None, cam: bool = False,
+                ipw: bool = False) -> None:
         """Ingest one slot's observation; on a clean slot, calibrate on its label.
 
         The power / set committed last slot were *for* this slot, so a clean label
         ``c_hat`` here is exactly the erasure-feedback signal both calibrators need.
         ``calibrate=False`` ingests the slot without calibrating (used by
-        :func:`run_duel`'s look-through mode on self-blanked slots).
+        :func:`run_duel`'s look-through mode on self-blanked slots). ``cam`` / ``ipw``
+        calibrate ACI on every slot instead (:meth:`_cam_step`, :meth:`_ipw_step`).
         """
         c_hat = self._clean(obs)
         if cam:
             self._cam_step(obs, tx_power)
+        elif ipw:
+            self._ipw_step(c_hat)
         elif calibrate and c_hat is not None and self._pending_power is not None:
             self.alloc.book(self._pending_power, c_hat)
             if self.setcal is not None and self._pending_p is not None:
@@ -194,6 +203,31 @@ class OTSJammer:
         m["bound"] = self.cam.book(m)
         m["set_size"] = len(self._pending_set)
         self.cam_log.append(m)
+
+    #: smallest propensity the IPW baseline divides by (weights are capped at 20)
+    IPW_FLOOR = 0.05
+
+    def _ipw_step(self, c_hat: int | None) -> None:
+        """One inverse-propensity ACI step (the missing-at-random baseline).
+
+        The label is observed when the slot is clean. ``pi_t`` is the share of clean
+        slots so far (Laplace-smoothed, floored at :attr:`IPW_FLOOR`; past slots only,
+        so it is predictable), and ACI books ``e_t = 1[clean] 1[c_hat not in S_t] / pi_t``
+        on every slot. That is unbiased for the miss bit if observing the label is
+        independent of it (MAR). Under binary self-blanking it is not: a covered hop is
+        never heard, so a clean label on a hit slot can only be a lone false alarm, and
+        the propensity depends on the miss bit itself (missing not at random).
+        """
+        if self.cpred is None or self.setcal is not None:
+            raise ValueError("IPW calibration needs plan='conformal', set_calibrator='aci'")
+        if self._pending_set is None:
+            return
+        pi = max((self._ipw_obs + 1.0) / (self._ipw_n + 2.0), self.IPW_FLOOR)
+        seen = c_hat is not None
+        e = (float(c_hat not in self._pending_set) / pi) if seen else 0.0
+        self.cpred.calibrate_estimate(e)
+        self._ipw_n += 1
+        self._ipw_obs += int(seen)
 
     def predict_next(self) -> np.ndarray:
         self._last_p = self.pred.predict_next()
@@ -350,9 +384,17 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
     ``believed_interference`` (default: its memoryless self) attached for the
     likelihood. ``calibrate_on="cam"`` calibrates ACI on *every* slot from the CaM
     measurement of the miss bit (:mod:`fhew.cam`; needs ``jammer.cam``).
+    ``calibrate_on="ipw"`` is the inverse-propensity baseline
+    (:meth:`OTSJammer._ipw_step`): every slot, the clean label weighted by one over
+    the estimated probability of seeing one.
+
+    **Out-of-band hops.** An emitter may return a negative channel
+    (:data:`fhew.replay.OUT_OF_BAND`): a recorded hop that fell outside the band the
+    jammer senses and jams (:class:`fhew.replay.TapeEmitter`). Such a slot cannot be
+    denied or covered, and the sensor sees only its false alarms there.
     """
-    if calibrate_on not in ("clean", "look_through", "cam"):
-        raise ValueError("calibrate_on must be 'clean', 'look_through' or 'cam'")
+    if calibrate_on not in ("clean", "look_through", "cam", "ipw"):
+        raise ValueError("calibrate_on must be 'clean', 'look_through', 'cam' or 'ipw'")
     if self_interference is not None:
         self_interference.reset()
     emitter.reset()
@@ -373,7 +415,8 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
         #    look-through slot transmits nothing
         lt_slot = look_through is not None and t % int(look_through) == 0
         power_tx = np.zeros(M, dtype=np.float64) if lt_slot else power_cur
-        eff = jammer.effect.effect_on(power_tx, c_cur)
+        in_band = int(c_cur) >= 0           # a replayed hop can fall outside the band
+        eff = jammer.effect.effect_on(power_tx, c_cur) if in_band else 0.0
         denied = bool(eff >= deny_threshold)
 
         # 2. sense the true channel, then let deception corrupt what the OTS sees
@@ -394,7 +437,7 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
         calibrate = look_through is None or calibrate_on == "clean" or lt_slot
         n_cam = len(jammer.cam_log)
         jammer.observe(o, calibrate=calibrate, tx_power=power_tx,
-                       cam=calibrate_on == "cam")
+                       cam=calibrate_on == "cam", ipw=calibrate_on == "ipw")
         cam_m = jammer.cam_log[-1] if len(jammer.cam_log) > n_cam else {}
         p_next = jammer.predict_next()
         power_next, n_tones, kappa, _set = jammer.plan_power(
@@ -416,9 +459,11 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
             kappa=float(kappa), n_tones=int(n_tones), pressure=float(emitter.pressure),
             rekeys=int(emitter.rekeys), n_decoys=len(decoys), lam=jammer.lam,
             clean_label=-1 if jammer._clean(o) is None else int(jammer._clean(o)),
-            funded_hit=bool(c_next is not None and power_next[int(c_next)] > 1e-12),
+            funded_hit=bool(c_next is not None and int(c_next) >= 0
+                            and power_next[int(c_next)] > 1e-12),
             look_through=bool(lt_slot),
-            plan_effect=float(jammer.effect.effect_on(power_cur, c_cur)),
+            plan_effect=(float(jammer.effect.effect_on(power_cur, c_cur)) if in_band
+                         else 0.0),
             set_size=0 if set_now is None else len(set_now),
             covered=bool(set_now is not None and int(c_cur) in set_now),
             e_hat=float(cam_m.get("e_hat", float("nan"))),

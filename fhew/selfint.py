@@ -150,13 +150,15 @@ class SelfInterferenceModel:
 
         Detections are drawn from this (true) model; the observation records the
         parameters of ``believed`` (default: this model, made memoryless), which is
-        what the jammer's likelihood and CaM estimator then use.
+        what the jammer's likelihood and CaM estimator then use. A negative
+        ``true_channel`` is a hop outside the sensed band: false alarms only.
         """
         st = self.channel_state(power, advance=True)
         M = st.d.size
         u = rng.random(M)
         prob = st.f.copy()
-        prob[int(true_channel)] = st.d[int(true_channel)]
+        if int(true_channel) >= 0:
+            prob[int(true_channel)] = st.d[int(true_channel)]
         hit = u < prob
         dets = tuple(Detection(slot=slot, channel=int(j), emitter_id=emitter_id)
                      for j in np.flatnonzero(hit))

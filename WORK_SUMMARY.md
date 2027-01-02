@@ -17,7 +17,7 @@ algorithm. OTS watches it through a noisy passive sensor and:
 4. **plans jamming** across one or more channels according to how sure it is;
 5. is **tested against adversaries** that evade, deceive or learn.
 
-Most results are from simulation. `exp44`-`exp54` use recorded real links.
+Most results are from simulation. `exp44`-`exp54` and `exp74` use recorded real links.
 
 ## 2. Capabilities
 
@@ -33,7 +33,7 @@ Most results are from simulation. `exp44`-`exp54` use recorded real links.
 | Action | Multi-tone power allocation (greedy, exact DP, learned), reactive and follower jamming, feasibility map, active probing |
 | Adversaries | Evasion, deception, DQN / PPO / bandit hoppers, eleven published RL FH schemes at their papers' parameters (`exp72`), a hopper that refits when jammed, a differentially private hopper, learned jammer, PSRO exploitability lower bound, inverse game |
 | Many emitters | Sorting detections by emitter (graph-attention network, classical multiple-hypothesis tracker, Kalman tracks) |
-| Censored feedback | Keep a coverage guarantee when the jammer's own transmission hides the label (CaM), lower bounds on tone spend, control that tolerates a wrong sensor model (`exp68`-`exp70`) |
+| Censored feedback | Keep a coverage guarantee when the jammer's own transmission hides the label (CaM), lower bounds on tone spend, control that tolerates a wrong sensor model (`exp68`-`exp70`); the same on recorded hops and detectors with the blanking emulated (`exp74`) |
 | Theory | Stated and checked bounds (`docs/theory.md`, `theory.py`, `converse.py`) |
 | Demo | Four-page dashboard: live Control room, Proof, How it works, The game |
 
@@ -201,6 +201,7 @@ Changes made while merging:
 | `exp70` | `exp70_robust_risk` | Risk control that survives a wrong sensor model. |
 | `exp72` | `exp72_rl_paper_protocol` | Eleven published RL FH schemes at their papers' parameters: reproduce, then test OTS. |
 | `exp73` | `exp73_rl_literature` | Published RL hoppers on a common 16 channels. |
+| `exp74` | `exp74_cam_real` | CaM with real hop sequences and real detectors, self-blanking emulated. |
 
 ## 7. Code map
 
@@ -245,6 +246,7 @@ Changes made while merging:
 | `fhew/realdata.py` | Real hop sequences: DJI Mavic 3 Pro (RFUAV) and DJI Phantom 3 (DroneRFa) control links. |
 | `fhew/recordings.py` | From a raw IQ recording to the observation stream the rest of `fhew` reads. |
 | `fhew/recovery.py` | Berlekamp-Massey over GF(2) and LFSR prediction from observed channels. |
+| `fhew/replay.py` | Recorded hop sequences in the closed loop: a tape emitter and a recorded receiver. |
 | `fhew/regime.py` | The regime monitor and the switch-response controller (thesis Section 6.4). |
 | `fhew/rl/__init__.py` | Reinforcement-learning layer: learned adversaries, a learned jammer, and the empirical-game / PSRO exploitability certificate (thesis Sections 9, 11, 12). |
 | `fhew/rl/agents.py` | Dependency-free (numpy) reinforcement-learning cores. |
