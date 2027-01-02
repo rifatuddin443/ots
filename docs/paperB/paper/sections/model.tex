@@ -1,0 +1,106 @@
+% ============================================================== Observation model
+\section{Observation Model}\label{sec:model}
+
+\subsection{Emitter, slots and detections}
+One frequency-hopping emitter transmits in slot $t=1,2,\dots$ on a channel $c_t$ from
+a set $\mathcal C$ of $M$ channels. A generator, unknown to the receiver, chooses
+$c_t$. It may be deterministic (a shift register, a congruential map, a table), driven
+by a key (a cryptographic counter), or random. The receiver has a slot clock and a
+channel raster and produces, in each slot, a detection set $D_t\subseteq\mathcal C$:
+the channels on which its detector fired. It never observes $c_t$ directly.
+
+We model the detector at the level of detections, not of samples. In each slot the
+true channel is detected with probability $\Pd$, and every other channel fires
+independently with probability $\Pfa$, with $\Pd>\Pfa$. For a hypothesised channel $s$,
+\begin{multline}\label{eq:emission}
+P(D_t\mid c_t=s)=\Pd^{\ind[s\in D_t]}(1-\Pd)^{\ind[s\notin D_t]}\\
+\times\prod_{c\neq s}\Pfa^{\ind[c\in D_t]}(1-\Pfa)^{\ind[c\notin D_t]}.
+\end{multline}
+The product over all channels of the false-alarm terms,
+$F_t=\prod_{c}\Pfa^{\ind[c\in D_t]}(1-\Pfa)^{\ind[c\notin D_t]}$, does not depend on
+$s$. Dividing it out leaves the \emph{reduced emission}
+\begin{equation}\label{eq:reduced}
+e_t(s)=\frac{P(D_t\mid c_t=s)}{F_t}=
+\begin{cases}\rd, & s\in D_t,\\ \ru, & s\notin D_t,\end{cases}
+\end{equation}
+with $\rd=\Pd/\Pfa$ and $\ru=(1-\Pd)/(1-\Pfa)$.
+Because $F_t$ is common to every hypothesis, it cancels in every posterior and every
+likelihood ratio below. All experts therefore work with the vector
+$e_t\in\{\rd,\ru\}^M$. Three kinds of slot matter. An \emph{empty} slot ($D_t=\emptyset$)
+gives $e_t\equiv\ru$; it carries a little information, because the true channel is
+less likely to stay silent than a wrong one is. A \emph{clean} slot ($|D_t|=1$) names
+one channel, which is the true one unless the hop was missed and a false alarm
+occurred. A \emph{multi-detection} slot ($|D_t|\ge 2$) contains at least one false
+alarm.
+
+Two extensions are used on real data. Channels that the receiver cannot see (outside
+the recorded band, or never covered by a wideband capture) are \emph{blanked}: their
+reduced emission is set to 1 instead of $\ru$, so a silence there is evidence neither
+for nor against them. A hop that leaves the recorded band can also be
+represented by one extra out-of-band symbol, so that the predictor can forecast ``no
+visible hop'' for the next slot.
+
+\subsection{Information parity}
+An expert sees only the stream $D_{1:t}$, the sensor parameters $(\Pd,\Pfa)$ and its
+own configuration: which model class it represents and the bounded parameter range it
+searches. It never receives the true channel sequence, the generator's parameters or
+its family. The code enforces this: the simulator and the real-data loaders hand the
+predictor only observation objects, and the reference channels are used only to score
+predictions after they are made. A secret placed outside an expert's searched range is
+not recovered, which would be impossible if the true parameters leaked.
+
+\subsection{From recordings to detection sets}\label{sec:frontend}
+A recording comes without a channel set, slot clock or sensor model. The front ends
+recover these from the data. We describe them here; Section~\ref{sec:data} gives the
+per-dataset details.
+
+\emph{IQ front end (RFUAV).} The front end reads raw complex baseband samples and
+proceeds in five steps. (i) It computes an averaged short-time Fourier transform,
+chunk by chunk from disk. (ii) It finds time-frequency blobs above a per-bin noise
+floor. (iii) It keeps the bursts of the one hopping emitter: many similar bursts that
+move in frequency on a regular clock. This removes video downlinks and Wi-Fi, which
+share the band, and keeps both antennas of a two-antenna radio. Bursts in one hop are
+merged into one event. (iv) It fits a channel raster to the measured centre
+frequencies and a hop clock to the burst times; a missed hop leaves an empty slot.
+(v) A per-slot, per-channel energy detector on the raw samples produces $D_t$ at a
+false-alarm rate of 0.01. On the recording as captured, at high SNR, step (iii) gives
+the \emph{reference} sequence used for scoring. To test lower SNR, white noise is
+added to the samples before step (v), so that the detector, not a simulator, produces
+the misses and false alarms.
+
+\emph{Spectrogram front end (Tampere).} The noise floor of each frequency bin is its
+10th percentile over time, rescaled to a median, because a video downlink occupies
+its band about 70\,\% of the time. Bursts are connected cells at least 12\,dB above the
+floor and within 20\,dB of the strongest cell at that instant. Bursts wider than
+6\,MHz, or 30\,dB below the file's typical burst, are discarded. The channel spacing and
+the hop period are each the largest period that fits a regular comb of burst
+frequencies and of channel-change times. Raster positions that the schedule never
+uses are dropped. Recordings split into two files are joined only where at least 12
+overlapping slots agree on at least 95\,\% of hops.
+
+\emph{Per-slot channel energies (Mavic 3 Pro, Phantom 3).} For these two links we
+extract the energy on each raster channel in each slot and label the slot with its
+strongest channel.
+
+\emph{Logged and rebuilt streams.} For LOG-a-TEC the devices logged their own channel
+in every slot they used. For LoED the gateways logged the channel of every uplink they
+heard, with the frame counter as hop index. For InSecTT two sniffers parked on one BLE
+data channel logged each visit, and we rebuild each connection's full sequence with
+the standard's channel-selection algorithms. For the Rusins recordings a wideband
+receiver observed the whole band, and each decoded burst gives a measured channel and
+start time.
+
+\emph{What the reference is.} No drone dataset comes with a transmitter hop log. The
+reference for the drone links is what the front end reads from a high-SNR recording,
+and its slot timing is handed to the detector, so slot synchronisation is assumed on
+those links. Section~\ref{sec:sim} reports a simulation of timing jitter, and
+Section~\ref{sec:limits} returns to this point.
+
+\emph{Sensor parameters.} The predictor needs $(\Pd,\Pfa)$. On the RFUAV controllers it
+uses the energy detector's design values for each noise condition. On the Mavic 3 Pro
+and Phantom 3 links we fixed one ``typical'' setting ($\Pd=0.8$, $\Pfa=0.02$) before
+looking at any result and did not tune it. Where loss is simulated on recorded hops
+(Tampere), the predictor is told the simulated rates; the trained networks are trained
+at the same rates. On the logged streams $\Pd$ is the measured share of heard hops in
+the window, and $\Pfa=0$ where every record passed a CRC. Robustness to a wrong sensor
+model is tested in Section~\ref{sec:robust}.

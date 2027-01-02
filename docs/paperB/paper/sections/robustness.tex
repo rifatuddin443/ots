@@ -1,0 +1,141 @@
+% ============================================================== Robustness
+% Qualitative statements in this section follow the pre-rerun results; re-check each
+% against the filled numbers.
+\section{Robustness}\label{sec:robust}
+
+\subsection{Added noise on real IQ}
+On the Mavic 3 Pro we add white noise to the recorded samples before the detector, so
+that the misses and false alarms come from a real detector on real signals. The sensor
+model stays at the setting fixed in advance ($\Pd=0.8$, $\Pfa=0.02$) unless stated.
+Top-1 is averaged over five noise draws; the full sweep is in the supplementary material. At the noise level where
+\noiseMavicPdA{} of hops are detected the predictor keeps \noiseMavicOtsA{}, PPM-C with the
+empty-slot symbol \noiseMavicPpmA{}, and a repeater told the period \noiseMavicRepA{}. At
+\noiseMavicPdB{} detected the values are \noiseMavicOtsB{}, \noiseMavicPpmB{} and
+\noiseMavicRepB{}; telling the predictor the matched sensor rates gives
+\noiseMavicMatchedB{}. Below about \noiseMavicCrossPd{} detection the fixed sensor setting
+no longer beats the period-told repeater. The predictor's advantage on this link is
+therefore a robustness advantage, not a clean-data one.
+
+% Table S2 (supplementary): the full noise sweep, macros \nz* in numbers.tex (exp45).
+
+On RFUAV the noise conditions of Section~\ref{sec:cold} play the same role: from as
+captured to very noisy the predictor loses \rfuavOtsDropVN{} of top-1 and the best
+training-free baseline \rfuavFreeDropVN{}.
+
+\subsection{Contested loss on recorded hops}
+The Tampere results under contested loss ($\Pd=0.6$ with false alarms) are in
+Sections~\ref{sec:cold} and~\ref{sec:lit}. Two experts carry them: without the sweep
+and cycle filters the mean falls from \tampOtsContested{} to \tampNoSweepCycleContested{},
+and on the Mavic Pro from \tampOtsMavicProContested{} to \tampNoSweepCycleMavicProCon{}. On
+simulated hoppers of the recorded kinds (30 per kind, four sensors) the same two
+experts keep reflected sweeps at \simRecSweepContested{} and repeating tables at
+\simRecTableContested{} under the contested sensor, where without them the values are
+\simRecSweepContestedNo{} and \simRecTableContestedNo{}. False declarations of a
+deterministic family fall from \simRecFalseDeclBefore{} to \simRecFalseDeclAfter{} of 720
+episodes.
+
+\subsection{Unknown channel count}
+Every rule works modulo the channel count the predictor is given, and on the Phantom 3
+that count is not obvious: 36 channels are used, but the modulus is 37. Told 36, the
+default predictor falls to \ccThirtySixCarryOff{} with state carried; told 41, to
+\ccFortyOneCarryOff{}. With the any-modulus rule family (Section~\ref{sec:experts}), on
+three recordings downloaded after the option was built, the carried score is
+\ccCarryOnRange{} whatever count from 36 to 48 is given, and the cold 25\,ms IoU rises
+from \ccThirtySixIouOff{} to \ccThirtySixIouOn{} when told 36 (Table~\ref{tab:chancount}).
+The option costs a little when the count is already right, \ccCostRight{} carried, all of
+it in the first hops after a recording gap, and we set it off by default because it
+missed the bar we fixed beforehand on the next hop. We recommend it whenever the count
+is not known.
+
+\paperBtable{chancount}{%
+\begin{table}[!t]
+\caption{Phantom 3, told channel count, without $\to$ with the any-modulus rule
+family.}\label{tab:chancount}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Told & Next hop, cold & Next hop, carry & 25\,ms IoU, cold \\
+\midrule
+36 (in use) & \ccAcold$\to$\ccAcoldOn & \ccAcarry$\to$\ccAcarryOn & \ccAiou$\to$\ccAiouOn \\
+37 (modulus) & \ccBcold$\to$\ccBcoldOn & \ccBcarry$\to$\ccBcarryOn & \ccBiou$\to$\ccBiouOn \\
+40 & \ccCcold$\to$\ccCcoldOn & \ccCcarry$\to$\ccCcarryOn & \ccCiou$\to$\ccCiouOn \\
+41 & \ccDcold$\to$\ccDcoldOn & \ccDcarry$\to$\ccDcarryOn & \ccDiou$\to$\ccDiouOn \\
+48 & \ccEcold$\to$\ccEcoldOn & \ccEcarry$\to$\ccEcarryOn & \ccEiou$\to$\ccEiouOn \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\subsection{Long silences and the share rule}
+The literature-panel segments of the 6TiSCH devices are long enough for silences of
+hundreds to thousands of empty slotframes. With the every-slot share
+($\alpha=0.02$) the single-device segments average \shareDefaultDev{} (worst
+\shareDefaultWorst{}), and after 200--1000 empty slotframes top-1 falls to
+\shareDefaultTwoHundred{}. Smaller shares help in proportion: $\alpha=0.002$ gives
+\shareSmallDev{}. Applying the share only on slots with a detection,
+\eqref{eq:shareondet}, gives \shareOnDetDev{} (worst \shareOnDetWorst{}) and
+\shareOnDetTwoHundred{} after long silences, without changing the share rate
+(Table~\ref{tab:share}). The rule exists so that a dead expert can return after the
+emitter switches; because no stream here switches, its cost after a switch is not
+measured on real data.
+
+\paperBtable{share}{%
+\begin{table}[!t]
+\caption{6TiSCH single devices, literature-panel segments: top-1 over the second half
+by share configuration, and split by the number of empty slotframes since the last
+detection.}\label{tab:share}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Share rule & Mean & Worst & 200--1000 empty & $>$1000 empty \\
+\midrule
+$\alpha=0.02$, every slot & \shAm & \shAw & \shAa & \shAb \\
+$\alpha=0.005$, every slot & \shBm & \shBw & \shBa & \shBb \\
+$\alpha=0.002$, every slot & \shCm & \shCw & \shCa & \shCb \\
+$\alpha=0.0005$, every slot & \shDm & \shDw & \shDa & \shDb \\
+$\alpha=0$ & \shEm & \shEw & \shEa & \shEb \\
+$\alpha=0.02$, on detection & \shFm & \shFw & \shFa & \shFb \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\subsection{A wrong or bursty sensor model}
+Real passive receivers do not know their $(\Pd,\Pfa)$ exactly, and real misses come in
+bursts. In simulation, with the predictor fixed at $(0.8,0.02)$ and the true $\Pd$
+swept, top-1 falls from \misspecTopOneAtAssumed{} at the assumed value to
+\misspecTopOneLow{} at a true $\Pd$ of \misspecLowPd{}. With Gilbert--Elliott bursty misses
+at the same average $\Pd$ as an i.i.d.\ sensor, top-1 changes by \burstyTopOneDelta{}.
+
+\subsection{Which experts carry the real-data results}
+To show that the method, not the size of the bank, does the work, we rerun the
+cold-start protocol on every real link with groups of experts removed: without rule
+search and seed beams, without the sweep and cycle filters, without the universal
+experts, and with the universal experts alone (B5). Fig.~\ref{fig:ablation} gives the
+change in top-1 per dataset. Removing \ablTopGroup{} costs most, \ablTopCost{} on average;
+the universal experts alone reach \ablUnivOnly{}.
+
+\paperBfig{paperB_ablation}{\columnwidth}{Expert-group ablation on the real links:
+change in cold-start top-1 per dataset when a group of experts is removed, and the
+universal experts alone.}{fig:ablation}
+
+\subsection{Difficulty}
+A reviewer may say that the real hop rules are simple. We measure each reference
+stream's difficulty by the empirical entropy rate of its hop rule and by its rate of
+table changes (B3), and add the simulated hard families (recent wide-gap, no-hit-zone
+and chaotic constructions) as a stress set. Fig.~\ref{fig:difficulty} plots the
+predictor's margin over the best training-free baseline against difficulty. The margin
+\diffMarginTrend{} with difficulty (slope \diffSlope{}, Spearman $\rho=\diffRho{}$).
+
+\paperBfig{paperB_difficulty}{\columnwidth}{Margin of OTS over the best
+training-free baseline against stream difficulty (hop-rule entropy rate), real links
+and the simulated stress set.}{fig:difficulty}
+
+\subsection{Runtime}
+An online predictor must finish its work inside one hop dwell. On one CPU core, in
+unoptimised NumPy, the median time per slot on the real links is \runtimeMedian{}\,ms
+and the 95th percentile \runtimePninetyfive{}\,ms (B6). The first five hops of a cold
+start are the slowest (\runtimeColdStart{}\,ms on the Phantom 3), because the whole rule
+library is still alive; that is longer than the Phantom 3's 7\,ms slot. A real-time
+system would have to buffer those first slots or start with a smaller library. We have
+not built one.

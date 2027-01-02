@@ -1,0 +1,20 @@
+% ============================================================== Conclusion
+\section{Conclusion}\label{sec:concl}
+
+A passive receiver rarely has labelled recordings of the emitter it must anticipate.
+We have shown that it does not need them for the hoppers found in public recordings of
+drone controllers and low-power networks. A Fixed-Share mixture of structured experts,
+reading per-slot detection sets through a sensor-aware likelihood, predicts the next
+hop of these links from a cold start at a mean top-1 of \unifiedOtsDroneMean{}, and under
+the trained predictors' own protocol it matches or exceeds six re-implemented networks
+on most links. It keeps working when a DJI hop table changes, where a network trained
+on the old table does not. On keyed hoppers it stays at chance, and its identification
+bank says ``unknown'' instead of naming a family. It loses to a network trained on the
+same link when the link's rule never changes (the Phantom 3), and neither it nor any
+other method predicts the Yuneec Typhoon H's irregular tables well.
+
+Three directions follow from the limits. Recordings with a transmitter hop log would
+remove the largest source of uncertainty in the reference. Links whose generator
+changes often would test the share rules and switch tracking properly. A receiver that
+also sorts several emitters would move the front end closer to what a field system
+faces.

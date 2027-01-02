@@ -1,0 +1,58 @@
+% ============================================================== Limits
+\section{Limits}\label{sec:limits}
+
+\emph{Many real hoppers are simple.} Most drone links in this study use a constant step,
+an affine map or a short table. On such a link, once every hop is seen, a one-line
+extrapolator or a lag repeater does nearly as well as the predictor, and sometimes
+better: the same-step rule beats it cold on the Phantom 3, and the lag repeater ties it
+on the RFUAV tables. The predictor's margin comes from three things: not being told
+the kind of rule, holding a lock under misses and false alarms, and recovering after a
+table change. Where none of these is in play, its margin is small.
+
+\emph{Keyed hoppers are not predicted.} Bluetooth LE CSA\#2, classic Bluetooth and the
+LoRaWAN devices are keyed pseudo-random hoppers, and every method is near chance on
+them without the key. The bank says ``unknown'', which is the correct answer; it does
+not make the link predictable. A protocol reference that is given the algorithm and
+searches its state does predict them, but that is protocol inversion, not what the
+predictor does.
+
+\emph{No transmitter log.} No drone dataset comes with a log of the hops. The reference
+is what the front end read from a high-SNR recording, and its slot timing is given to
+the detector, so slot synchronisation is assumed on the drone links. Errors in the
+reference would count against every method alike, but they are not measured.
+
+\emph{Generator families are known only in simulation.} Identification accuracy in the
+usual sense, the share of correct family names, can be measured only on simulated
+emitters. On real links we can check only whether a claim's forecasts held.
+
+\emph{Short recordings, one unit per model.} RFUAV gives 1--4\,s per radio and Tampere
+0.5--1\,s per file. Several drone results rest on one or two engagements, and each
+radio model is represented by one unit. The bootstrap intervals cover variation over
+links and sensor noise, not over units or environments.
+
+\emph{Simulated loss on real hops.} Noise is added to real recordings (white noise on
+RFUAV and the Mavic 3 Pro) or loss is simulated on recorded hops (Tampere).
+Interference and multipath in the recordings are real; the low-SNR conditions are not.
+On Tampere the predictor is told the true simulated rates.
+
+\emph{Re-implemented baselines.} The trained predictors follow their papers'
+abstracts, not the authors' code or settings. They see a 32-slot window, shorter than
+many of the repeating tables. The Transformer is undertrained: three times the training
+steps took it from \transUndertrainBefore{} to \transUndertrainAfter{} on simulated constant steps. Scores published by the
+original authors use other recordings or metrics whose definitions we could not read,
+so we do not set them beside ours.
+
+\emph{Fixes made after looking.} The rule-search fixes, the sweep and cycle experts,
+the claim test and the floor families were added after first runs on the Tampere links
+and the keyed controls exposed the need. On those datasets the results check the fixes
+rather than test them on held-out data. The DroneRFa test recordings and the
+any-modulus option's three recordings were fixed before use.
+
+\emph{Switches are rare in the data.} The only generator changes in the real streams
+are the DJI table changes and one step change. The share-on-detection rule and the
+switch tracker are therefore tested on few real switches, and the cost of the rule after
+a switch during a long silence is not measured.
+
+\emph{Scope.} We predict one emitter whose hops have been separated from other
+emitters by the front end. Sorting several co-channel hoppers, acting on the prediction
+and adversaries that react to being predicted are outside this paper.

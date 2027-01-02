@@ -1,0 +1,137 @@
+% ============================================================== Datasets and front ends
+\section{Datasets and Front Ends}\label{sec:data}
+
+We use seven public datasets (Table~\ref{tab:datasets}). Four contain drone
+control links; three contain Bluetooth, IEEE 802.15.4 TSCH and LoRaWAN radios. None of
+the drone datasets was made for hop prediction, and none comes with a transmitter hop
+log. The portions scored are fixed by rule (the first 800\,MB of each RFUAV pack, all
+hopping links elsewhere) or, for DroneRFa, were fixed before any test recording was
+downloaded. Table~\ref{tab:hoprules} lists the hop rule read from
+each drone stream, and Fig.~\ref{fig:sequences} shows one extracted sequence per
+dataset. The derived streams of RFUAV, DroneRFa and Tampere are released with the
+code, each under its source licence; the other four need the original archives.
+
+\begin{table*}[!t]
+\caption{Datasets. ``Links'' counts the hopping emitters scored; ``reference'' is how the
+true channel sequence used for scoring was obtained.}\label{tab:datasets}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.11\textwidth}p{0.17\textwidth}p{0.11\textwidth}p{0.2\textwidth}p{0.08\textwidth}p{0.2\textwidth}p{0.06\textwidth}@{}}
+\toprule
+Dataset & Radios & Licence & Recording & Links & Reference & Exp. \\
+\midrule
+RFUAV \cite{shi2025rfuav} & 16 drone controllers (DJI, FlySky, FrSky, Futaba, Devention); DJI Mavic 3 Pro long captures
+ & Apache-2.0 (dataset card) & USRP X310, 100\,MS/s IQ at 2.44 and 5.8\,GHz, close range; first 800\,MB of each pack (1--4\,s); Mavic 3 Pro 3.8\,s + 8.4\,s
+ & 16 + 1 & measured from the high-SNR recording & 44, 45 \\
+DroneRFa \cite{yu2024dronerfa} & DJI Phantom 3 & CC BY-NC-SA 4.0 & IQ in 0.1\,s stretches with gaps of unknown length; 13 of 48 recordings, 20--150\,m
+ & 1 & measured from the signal & 46, 56 \\
+Tampere \cite{vuorenmaa2020radio} & 10 drones (7 DJI, 2 Parrot, 1 Yuneec) & CC BY 4.0 & anechoic chamber; 120\,MS/s at 2.44\,GHz (1\,s), 200\,MS/s at 5.7/5.8\,GHz (0.5\,s)
+ & 12 & measured from the recording & 47--49 \\
+InSecTT BLE \cite{karoliny2022insectt} & 18 BLE connections & open (README: CC BY 4.0) & two sniffers (HackRF One, Ubertooth One) on data channel 22
+ & 6 + 12$^{\dagger}$ & rebuilt with CSA\#1/\#2, fit checked & 50 \\
+LOG-a-TEC \cite{morano2022tisch} & 15 Contiki-NG 6TiSCH devices & CC BY 4.0 & outdoor testbed, 5 days of per-slot logs
+ & 15 + 1$^{\ddagger}$ & logged by the devices & 51, 52 \\
+LoED \cite{bhatia2020loed} & LoRaWAN end devices, 9 gateways & CC BY 4.0 & gateway logs of device address, frame counter and channel
+ & 40$^{\dagger}$ & logged by the gateways & 53, 55 \\
+Rusins et al.\ \cite{rusins2024wearable} & phone and 32 wearables, 113 BR/EDR piconets & to confirm & wideband capture, 100\,MS/s, 64 of 79 channels visible, RF-isolated room
+ & \rusinsNstreams{}$^{\dagger}$ & measured; hop kernel checked & 54, 55 \\
+\bottomrule
+\multicolumn{7}{@{}l}{\scriptsize $^{\dagger}$Keyed hoppers used as controls: BLE CSA\#2 (12 connections), LoRaWAN, classic Bluetooth. $^{\ddagger}$15 single devices and one listener that hears the whole network.}
+\end{tabular}
+% CHECK: InSecTT DOI in references.bib is 10.5281/zenodo.6523364; the experiment used
+% Zenodo record 7152044 (v1.1.1). Confirm which version DOI to cite.
+% CHECK: licence of the Rusins et al. data files (the article is in MDPI Data).
+\end{table*}
+
+\paperBtable{hop_rules}{\begin{table}[!t]\caption{Hop rules (placeholder).}\label{tab:hoprules}\end{table}}
+
+\subsection{RFUAV}
+Of RFUAV's 37 models \cite{shi2025rfuav}, 18 have raw recordings online. We used the
+first 800\,MB of each and left two out: no hopper on a regular clock was found in the
+Autel EVO Nano capture, and the Herelink HX4's control bursts stay on one frequency.
+Besides the recording as captured, white noise gives two lossy conditions:
+\emph{noisy}, where the weakest fifth of each radio's hops is brought to the detector's
+design $\Pd=0.9$, and \emph{very noisy}, $\Pd=0.3$. FrSky steps by a constant amount
+around 47 channels; Futaba follows an affine map over 23 or 31 channels (the T10J
+inserts the map's fixed point once per cycle); FlySky, DJI and Devention cycle short
+tables, and the DJI tables change every few dozen to few hundred hops.
+
+Two longer captures of the DJI Mavic 3 Pro give 1,973 hops inside the recorded
+100\,MHz ($M=32$, 3\,MHz raster, two 0.5\,ms bursts per 10\,ms frame). The link repeats a
+short up-and-down sweep over about six channels with period 12, 10 or 5 slots and
+redraws it after 0.1--1\,s: 25 stretches of one pattern in 12\,s. The dominant period,
+60\,ms, equals the pattern period RFUAV publishes for this model. Both recordings lose
+samples part-way, so only their first 3.78\,s and 8.39\,s are used. About one slot in
+six is empty because the hop left the recorded band; such slots are observed as empty
+and not scored.
+
+\subsection{DroneRFa: DJI Phantom 3}
+This is the dataset and drone of \cite{li2026short}. Twelve test recordings (four
+segments at each of three distances) were fixed before any was downloaded; a
+thirteenth served to read off the slot timing, raster and channel count and is not
+scored. The link sends one 1.8\,ms burst every 7.0\,ms; the next channel is the current
+one plus 15 modulo 37, with one value skipped. DroneRFa was recorded in 0.1\,s
+stretches (13--15 hops) with gaps of unknown length, 173 in all. Because the cycle is
+36 hops, no channel repeats inside a stretch. We score a \emph{cold} protocol, which
+restarts the predictor in every stretch, and a \emph{carry} protocol, which keeps its
+state and sees each gap as one empty slot. The first hop after a gap is never scored.
+
+\subsection{Tampere: twelve drone links}
+The Tampere recordings \cite{vuorenmaa2020radio} were made in an anechoic chamber.
+Eight of the ten drones hop, over twelve links, with no hop missing in the extracted
+streams. Eight DJI links use a constant step modulo $M$ ($M=34$--45). The Mavic Pro
+sweeps $x+3 \pmod{64}$ reflected into 32 channels and changes to $x+5$ after 127 hops.
+The Parrot Mambo's control link follows Bluetooth LE CSA\#1. Each Yuneec Typhoon H link
+has an irregular table of period 64 over 9 of 15 channels, with only 12 repeated hops
+to learn from. By hand, the Bluetooth advertising channels next to the Mambo are not
+treated as hops, and the Yuneec's two interleaved links are followed separately.
+Because the recordings are clean, we simulate two loss conditions on the recorded
+hops: \emph{light} ($\Pd=0.95$, 0.16 false alarms per slot) and \emph{contested}
+($\Pd=0.6$, 0.8 false alarms per slot).
+
+\subsection{InSecTT: Bluetooth LE connections}
+Two sniffers parked on BLE data channel 22 logged when each of 18 connections visited
+it \cite{karoliny2022insectt}. We rebuilt each connection's full sequence with the two
+channel-selection algorithms of the Bluetooth Core Specification and checked that every
+logged visit falls on channel 22 (fit 0.96--1.00). Six connections use CSA\#1, a
+constant step over the used channels with a remapping; twelve use CSA\#2, a keyed
+pseudo-random permutation for which no expert exists. The rebuilt sequences follow the
+standard by construction; they are observed through an ideal sniffer and through one
+with each sniffer's measured $\Pd$.
+
+\subsection{LOG-a-TEC: a 6TiSCH network}
+Fifteen devices of an outdoor testbed ran one 6TiSCH network for five days and logged
+every slot they took part in \cite{morano2022tisch}: 6,152,350 slotframes. The shared
+cell hops over channels 11, 15, 20 and 26 by the TSCH rule, which per slotframe is a
+fixed four-step cycle. The sequence is easy; the test is the stream. A single device
+transmits in 1.9--12.6\,\% of slotframes, and every other slotframe is an empty
+observation. A listener that hears the whole network sees a transmission in 37\,\% of
+slotframes.
+
+\subsection{Keyed controls: LoRaWAN and classic Bluetooth}
+LoED \cite{bhatia2020loed} holds the uplinks that nine London gateways heard from
+commercial LoRaWAN devices. One hop is one frame counter value, so a counter value that
+no gateway heard is a real miss. Each of 40 devices with 3 or 8 channels is one stream.
+A device running Semtech's LoRaMac-node stack picks its channel with a 32-bit linear
+congruential generator, so its hops are determined by a 32-bit state. The Rusins et al.\
+recordings \cite{rusins2024wearable} hold 113 classic Bluetooth piconets between a phone
+and 32 wearables, captured over the whole band in an RF-isolated room. Classic
+Bluetooth hops every 625\,$\mu$s by a kernel keyed with the master's address and its
+27-bit clock. For every piconet whose master address is known we searched the $2^{27}$
+clock values and checked the share of detections that the standard rule explains. No
+expert in the predictor models either rule. A \emph{protocol reference} that is given
+the published algorithm and searches its hidden state serves as an oracle ceiling; it
+is reported separately and never as the predictor's score
+(Section~\ref{sec:cold}).
+
+We count one link per hopping emitter and stream, \nlinks{} in all.
+% CHECK (nlinks): 16 RFUAV + Mavic 3 Pro long captures + Phantom 3 + 12 Tampere + 18 BLE
+% + 15 6TiSCH devices + 40 LoRaWAN + Rusins piconets. Decide whether the Mavic 3 Pro long
+% captures count separately from the RFUAV Mavic 3 Pro pack (same model, possibly the
+% same unit) and whether the 6TiSCH network listener counts. Count links, not
+% recordings or sessions (literature_B7.md, action 1).
+
+\paperBfigwide{paperB_sequences}{\textwidth}{One extracted hop sequence from each
+dataset (channel index against hop): a constant step around the band (FrSky), a short
+table that changes (DJI, RFUAV), a reflected sweep (Mavic Pro, Tampere), the
+Phantom 3's step of 15 modulo 37, Bluetooth LE CSA\#1, and the four-channel TSCH cycle.}{fig:sequences}

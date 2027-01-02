@@ -1,0 +1,100 @@
+% ============================================================== Introduction
+\section{Introduction}\label{sec:intro}
+
+\IEEEPARstart{F}{requency} hopping spreads a link over many channels in a sequence the
+receiver can follow and an outsider, ideally, cannot. Remote-control links of small
+drones, Bluetooth, IEEE 802.15.4 TSCH networks and LoRaWAN devices all hop. A passive
+receiver that can say where such an emitter will transmit next can dwell on the right
+channel to intercept it, put a reactive jammer there instead of across the band, or
+confirm that a hop pattern belongs to a known radio type. The motivating use in
+electronic warfare is countering small drones: a jammer that covers the next hop of
+the control link instead of the whole band needs far less power and interferes less
+with other users of the band. This paper is about the prediction, not the jamming. We
+do not evaluate any jammer here.
+
+A large body of work predicts hop sequences with trained networks: LSTMs, temporal
+convolutional networks (TCN), TCN-GRU hybrids, CNN-LSTMs and Transformers
+\cite{gao2020lstm,li2021frequency,li2021chaotic,deng2022temporal,zhong2024novel,cao2025high,zhu2023deep}.
+Most of it is evaluated in simulation. The few studies on real recordings train on the
+target emitter and test on the same emitter, and each uses one dataset with one to
+three emitters
+\cite{thiele2023machine,tuong2026predictive,li2026short,hulpus2026deep,basak2024spectrum}.
+That protocol assumes what a non-cooperative receiver does not have: labelled
+recordings of the emitter it is about to face. It also assumes that the hop pattern in
+the test period is the one seen in training. Both assumptions fail in practice. A
+hostile emitter provides no labels, and several commercial radios change their hop
+table every few hundred milliseconds.
+
+A second line of work recovers a known protocol's hop state from observations:
+Bluetooth and Bluetooth LE sniffers \cite{spill2007bluesniff,albazrqaoe2016practical,albazrqaoe2019practical,sarkar2019robust,karoliny2023predicting},
+TSCH sequence recovery \cite{cheng2020cracking} and drone-controller analysis
+\cite{shin2016security,kang2025multimodem}. These methods need no training, and on
+their protocol they are exact. They need the algorithm to be known in advance, and
+they do not say when the stream in front of them is something else.
+
+We take a third route. The predictor is a mixture of structured experts that need no
+training data. Each expert is a model class for how a hop sequence may be generated:
+linear feedback shift registers, congruential generators, weak seeds, arithmetic and
+table rules, constant-step sweeps, repeating tables, and universal context models that
+assume nothing specific. The mixture weights the experts online by how well each has
+predicted the detections so far, using the Fixed-Share rule so that it can move to a
+different expert when the emitter changes its pattern
+\cite{herbster1998tracking,cesabianchi2006prediction}. The experts read what a
+detector actually reports: the set of channels on which it fired in each slot, with a
+known detection probability $\Pd$ and false-alarm probability $\Pfa$. A missed hop and
+a false detection both enter the likelihood. Beside the predictor, a Bayesian bank
+with a none-of-the-above class $\Hnull$ names a generator family only when an
+exact-recovery expert explains the stream, and otherwise says ``unknown''.
+
+The question ``what is learned if nothing is trained?'' has a short answer. Each
+expert has free parameters (a register state, a step, a table) and estimates them
+online from the detections of the current engagement. What is not learned is a
+mapping from a training set of the same emitter. That is the point: for a hostile
+emitter no such training set exists.
+
+\subsection{Contributions}
+\begin{enumerate}
+\item \emph{A detection-level formulation.} The predictor reads per-slot detection
+sets with known $(\Pd,\Pfa)$, not clean channel labels. Missed and false detections
+enter every expert's likelihood through one reduced emission vector. An ablation
+(Section~\ref{sec:sim}) shows what ignoring the sensor costs.
+\item \emph{A training-free predictor and identifier with a none-of-the-above class.}
+Fixed-Share combines algebraic, rule-search, sweep and cycle, and universal experts
+(Section~\ref{sec:method}). We state the regret bound that holds on the detection
+stream, and a variant of the share step for long silences.
+\item \emph{A public real-data evaluation.} To our knowledge, the largest real-data
+evaluation of next-hop prediction reported to date, measured by the number of
+distinct real emitters (\nlinks{} links from \ndatasets{} public datasets, spanning
+drone controllers, BLE, 6TiSCH, LoRaWAN and classic Bluetooth), and the first to
+compare training-free and trained hop predictors on the same public recordings.
+Prior real-data hop-prediction studies each use a single dataset with one to three
+emitters
+\cite{karoliny2023predicting,thiele2023machine,tuong2026predictive,li2026short}.
+% CHECK (ndatasets): the wording above is the one recommended in
+% docs/paperB/literature_B7.md ("8 public datasets"). Table I lists 7 distinct
+% datasets (RFUAV, DroneRFa, Tampere, InSecTT, LOG-a-TEC, LoED, Rusins); confirm the
+% count before submission and set \ndatasets in numbers.tex.
+\item \emph{A head-to-head comparison with the literature's trained predictors under
+their own protocol.} Six published predictors are re-implemented, trained on the
+first half of each recording and scored with the mixture on the second half
+(Section~\ref{sec:lit}).
+\item \emph{Negative results, stated plainly.} Keyed hoppers stay at chance without
+the key, and the bank says so. Trained networks do not carry over to generators they
+were not trained on. We report the links where the mixture loses: the DJI Phantom 3,
+where a TCN trained on the link is better, and the Yuneec Typhoon H, where no method
+does well (Sections~\ref{sec:cold}--\ref{sec:limits}).
+\end{enumerate}
+
+We use the word \emph{training-free} rather than \emph{zero-shot}: the experts are
+hand-designed model classes, and in-context learners of pseudo-random generators
+\cite{tao2025how,tao2026learning} use ``zero-shot'' for a different setting.
+
+\subsection{Organisation}
+Section~\ref{sec:related} reviews related work. Section~\ref{sec:model} defines the
+observation model and Section~\ref{sec:method} the predictor and the identification
+bank. Section~\ref{sec:sim} is a short simulation check. Section~\ref{sec:data}
+describes the datasets and how each stream was extracted. Sections~\ref{sec:cold}
+and~\ref{sec:lit} give the cold-start results and the comparison under the literature's
+protocol, Section~\ref{sec:robust} the robustness tests and
+Section~\ref{sec:ident} identification on real links. Section~\ref{sec:limits} states
+the limits and Section~\ref{sec:concl} concludes.

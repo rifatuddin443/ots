@@ -1,0 +1,50 @@
+% Hop rules read from the extracted streams (drone links). Source: the extraction
+% tables of docs/reports/OTS_real_data_results.docx (Tables 3, 5, 7), which read
+% data/rfuav_hops/, data/rfuav_mavic3pro_hops.csv, data/dronerfa_phantom3_hops.csv and
+% data/tampere/hops/. These are properties of the data, not re-run results; regenerate
+% with scripts.real_data_report if the extraction changes.
+\begin{table}[!t]
+\caption{Drone links: channel count $M$, hops used, slot length and the hop rule read
+from each extracted stream. Slot length in ms; Tampere bands in GHz.}\label{tab:hoprules}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llrrrl@{}}
+\toprule
+Data & Link & $M$ & Hops & Slot & Hop rule \\
+\midrule
+RFUAV & Devention Devo & 3 & 1538 & 2.60 & table, period 12 \\
+ & DJI Avata 2 & 4 & 654 & 2.50 & table, period 40$^{\ast}$ \\
+ & DJI FPV Combo & 6 & 197 & 10.00 & table, period 8$^{\ast}$ \\
+ & DJI Mavic 3 Pro & 9 & 333 & 10.00 & table, period 12$^{\ast}$ \\
+ & DJI Mini 3 & 10 & 373 & 10.00 & table, period 8$^{\ast}$ \\
+ & DJI Mini 4 Pro & 7 & 696 & 2.50 & table, period 8$^{\ast}$ \\
+ & FlySky EL-18 & 32 & 1607 & 5.48 & table, period 32 \\
+ & FlySky FS-i6X & 16 & 779 & 3.85 & table, period 16 \\
+ & FlySky NV14 & 16 & 520 & 3.85 & table, period 16 \\
+ & FrSky X14 & 47 & 222 & 9.00 & $x+31 \bmod 47$ \\
+ & FrSky X20R & 47 & 285 & 7.01 & $x+4 \bmod 47$ \\
+ & FrSky X9D+ 2019 & 47 & 221 & 9.04 & $x+45 \bmod 47$ \\
+ & Futaba T10J & 31 & 194 & 15.04 & $3x+28 \bmod 31$ (95\,\%) \\
+ & Futaba T14SG & 23 & 125 & 15.00 & $5x+2 \bmod 23$ \\
+ & Futaba T16IZ & 23 & 194 & 15.00 & $5x+19 \bmod 23$ \\
+ & Futaba T18SZ & 23 & 194 & 15.00 & $5x+16 \bmod 23$ \\
+ & DJI Mavic 3 Pro, long & 32 & 1973 & 10.00 & 12-slot table$^{\ast}$ \\
+\midrule
+DroneRFa & DJI Phantom 3 & 37 & 2375 & 7.00 & $x+15 \bmod 37$ (96\,\%) \\
+\midrule
+Tampere & DJI Inspire 2, 2.4 & 45 & 72 & 14.00 & $x+2 \bmod 45$ \\
+ & DJI Inspire 2, 5.8 & 42 & 51 & 14.00 & $x+5 \bmod 42$ \\
+ & DJI Matrice 100, 2.4 & 39 & 72 & 14.00 & $x+14 \bmod 39$ \\
+ & DJI Matrice 210, 2.4 & 45 & 71 & 14.00 & $x+2 \bmod 45$ \\
+ & DJI Matrice 210, 5.8 & 42 & 48 & 14.00 & $x+5 \bmod 42$ \\
+ & DJI Mavic Pro, 2.4 & 32 & 200 & 2.00 & reflected sweep, step 3$\to$5 \\
+ & DJI Phantom 4, 2.4 & 34 & 72 & 14.00 & $x+3 \bmod 34$ \\
+ & DJI Phantom 4 Pro+, 2.4 & 45 & 72 & 14.00 & $x+4 \bmod 45$ \\
+ & DJI Phantom 4 Pro+, 5.8 & 42 & 53 & 14.00 & $x+11 \bmod 42$ \\
+ & Parrot Mambo & 40 & 133 & 7.50 & BLE CSA\#1, step 11 \\
+ & Yuneec Typh.\ H, strong & 15 & 76 & 20.30 & irregular table (9 ch.) \\
+ & Yuneec Typh.\ H, weak & 15 & 76 & 20.30 & irregular table (9 ch.) \\
+\bottomrule
+\multicolumn{6}{@{}l}{\scriptsize $^{\ast}$The table changes during the recording.}
+\end{tabular}
+\end{table}

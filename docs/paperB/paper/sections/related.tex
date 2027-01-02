@@ -1,0 +1,88 @@
+% ============================================================== Related work
+\section{Related Work}\label{sec:related}
+
+\subsection{Hop prediction with trained models}
+Hop predictors have used radial-basis and chaotic networks \cite{zhu2021rbf}, LSTMs
+\cite{gao2020lstm,li2021frequency}, TCNs on phase-space-reconstructed hops
+\cite{li2021chaotic}, a TCN with Bayesian optimisation and a state-space model of the
+gap between observed and true hops \cite{deng2022temporal}, a TCN-GRU on CFAR
+detections \cite{zhong2024novel}, phase-space reconstruction with a Transformer
+\cite{cao2025high}, a CNN-GRU carried across hop sets by transfer learning
+\cite{zhu2023deep}, and a hidden-Markov variant for chaotic hops
+\cite{deng2025nonlinear}. Wang et al.\ predict blindly and score missed and false
+detections with a dedicated metric \cite{wang2023prediction}; Strickland et al.\
+identify the family of an LFSR jammer and flag sequences outside the training library
+\cite{strickland2023predicting}. All of these are evaluated on simulated hops.
+
+Work on real drone hopping is recent and small. Thiele et al.\ predict the next 25\,ms
+of a time-frequency picture with a CNN on two measured sources \cite{thiele2023machine}.
+Basak et al.\ train a CNN-LSTM on synthetic signals, transfer it to unseen hop rates
+and patterns, and validate on real drone signals \cite{basak2024spectrum}. Hulpus et
+al.\ forecast active channels of UAV control links with a U-Net \cite{hulpus2026deep}.
+Tuong et al.\ train a DDPG regressor on a DJI Mavic 3 Pro \cite{tuong2026predictive},
+a model we also evaluate. Y.~Li et al.\ predict the DroneRFa Phantom 3 link with an
+attention CNN and a hop-index prior \cite{li2026short}; we use the same recordings.
+Another Li et al.\ predict STFT hop coordinates with a TCN \cite{li2026uav}. Split and
+federated training on UAVs \cite{zhang2025mutil,zhang2025multi} and an evaluation
+hazard in learned frequency-hopping receivers \cite{bhavsar2026jamming} have also been
+reported. All of these predictors are trained, on the target or on synthetic hops, and
+scored on clean labels or spectrogram targets. None reads a detection stream with
+stated $(\Pd,\Pfa)$, none returns ``unknown'', and none is tested on more than one
+dataset. We re-implement six of them (Section~\ref{sec:lit}).
+
+\subsection{In-context prediction of pseudo-random generators}
+Transformers trained on many congruential generators predict unseen ones in context
+\cite{tao2025how,tao2026learning}, and deep symbolic regression recovers integer
+recurrences \cite{dascoli2022deep}. These need large pretraining and clean sequences.
+Our predictor needs no pretraining, runs online on a lossy detection stream, and names
+the generator family when it can.
+
+\subsection{Drone and radio datasets}
+Public drone RF datasets include RFUAV \cite{shi2025rfuav}, DroneRFa
+\cite{yu2024dronerfa}, DroneRF \cite{alsad2019rf,allahham2019dronerf}, CardRF
+\cite{medaiyese2022hierarchical}, the data of Ezuma et al.\ \cite{ezuma2020detection},
+the Tampere recordings \cite{vuorenmaa2020radio}, DRFF-R2 \cite{zheng2026multi} and
+CageDroneRF \cite{rostami2026cagedronerf}. They were built for detection,
+classification and fingerprinting, as in \cite{kaplan2021detection}. The only prior use
+of one for hop prediction that we found is the Phantom 3 study \cite{li2026short}. We
+also use the InSecTT BLE \cite{karoliny2022insectt}, LOG-a-TEC 6TiSCH
+\cite{morano2022tisch}, LoED LoRaWAN \cite{bhatia2020loed} and Rusins et al.\ Bluetooth
+\cite{rusins2024wearable} data.
+
+\subsection{Protocol-specific hop recovery}
+Classic Bluetooth piconets are followed by BlueSniff and the Ubertooth
+\cite{spill2007bluesniff} and by BlueEar \cite{albazrqaoe2016practical,albazrqaoe2019practical};
+the adaptive-hopping map is predicted with a classifier
+\cite{lee2021revisiting,lee2021revisitingafh}, and BlueShift attacks the hop sequence
+\cite{chin2023blueshift}. For Bluetooth LE, Sarkar et al.\ recover CSA\#1 parameters
+\cite{sarkar2019robust}, Karoliny et al.\ recover CSA\#1 and CSA\#2 and predict channel
+access exactly from one sniffed channel \cite{karoliny2023predicting}, and injection
+into established connections requires following the hops \cite{cayre2021injectable}.
+Sherazi ranks the next \emph{observed} BLE channel of a passive receiver and models
+missed receptions \cite{sherazi2026predicting}; this is the closest work to our
+observation model, but it is not peer reviewed and covers one protocol. TSCH sequences
+\cite{cheng2020cracking} and FHSS drone-controller sequences
+\cite{shin2016security,kang2025multimodem} have been recovered by observation. These
+methods invert one protocol whose algorithm is known. Ours selects among model classes
+and has an ``unknown'' answer. On Bluetooth LE, parameter recovery after
+\cite{karoliny2023predicting} is the strong training-free baseline, and we report it.
+
+\subsection{Generator identification and blind hop estimation}
+Berlekamp--Massey recovers an LFSR from $2L$ clean outputs \cite{massey1969shift}; fast
+correlation attacks handle noisy ones \cite{meier1989fast}; Kim et al.\ use
+Berlekamp--Massey on non-cooperative spreading codes \cite{kim2025spreading}. Jeon et
+al.\ estimate hop-generation polynomials and patterns of UAV links from time-frequency
+images \cite{jeon2025blind,jeon2025time}. Sparse regression
+\cite{angelosante2010estimating} and a hidden-Markov method under missing observations
+\cite{wang2022hopping} estimate hop parameters. Each assumes one family; we score many
+families through one likelihood in $(\Pd,\Pfa)$ and keep a none-of-the-above class.
+
+\subsection{Prediction with expert advice}
+Fixed-Share \cite{herbster1998tracking} tracks the best expert when it changes over
+time \cite{cesabianchi2006prediction,koolen2013universal}. Context-tree weighting
+\cite{willems1995context}, context-tree switching \cite{veness2012context} and universal
+prediction \cite{feder1992universal,merhav1998universal}, including from noisy
+observations \cite{weissman2001universal}, underlie our universal experts. The textbook
+Fixed-Share bound is on the log-loss of the true sequence. Our mixture is driven by, and
+scored on, a lossy detection stream, so we state the bound that holds there
+(Theorem~\ref{thm:regret}).

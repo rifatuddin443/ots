@@ -1,0 +1,124 @@
+% Paper B (task B9): training-free next-hop prediction and generator identification
+% on real frequency-hopping radios. Target: IEEE Transactions on Aerospace and
+% Electronic Systems. Build:  pdflatex main; bibtex main; pdflatex main; pdflatex main
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------- notation
+\newcommand{\Pd}{P_{\mathrm d}}
+\newcommand{\Pfa}{P_{\mathrm{fa}}}
+\newcommand{\rd}{r_{\mathrm d}}
+\newcommand{\ru}{r_{\mathrm u}}
+\newcommand{\Hnull}{H_0}
+\newcommand{\OTS}{OTS}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ind}{\mathbf{1}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\newtheorem{theorem}{Theorem}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+% ------------------------------------------------ figure and table placeholders
+% \paperBfig{file stem}{width}{caption}{label}: uses figures/<stem>.pdf, else .png,
+% else prints a framed placeholder so the paper compiles before the figures exist.
+\newcommand{\paperBfig}[4]{%
+  \begin{figure}[!t]\centering
+  \IfFileExists{figures/#1.pdf}{\includegraphics[width=#2]{figures/#1.pdf}}{%
+  \IfFileExists{figures/#1.png}{\includegraphics[width=#2]{figures/#1.png}}{%
+  \fbox{\parbox[c][0.45#2][c]{0.95#2}{\centering\small Placeholder:\\ \texttt{figures/\detokenize{#1}.pdf|png}}}}}
+  \caption{#3}\label{#4}\end{figure}}
+\newcommand{\paperBfigwide}[4]{%
+  \begin{figure*}[!t]\centering
+  \IfFileExists{figures/#1.pdf}{\includegraphics[width=#2]{figures/#1.pdf}}{%
+  \IfFileExists{figures/#1.png}{\includegraphics[width=#2]{figures/#1.png}}{%
+  \fbox{\parbox[c][0.3#2][c]{0.95#2}{\centering\small Placeholder:\\ \texttt{figures/\detokenize{#1}.pdf|png}}}}}
+  \caption{#3}\label{#4}\end{figure*}}
+% \paperBtable{file stem}{fallback}: inputs tables/<stem>.tex if it exists, else the fallback.
+\newcommand{\paperBtable}[2]{\IfFileExists{tables/#1.tex}{\input{tables/#1.tex}}{#2}}
+
+% Every result number lives in numbers.tex as a macro; unfilled ones print ??.
+\input{numbers}
+
+\begin{document}
+
+\title{Training-Free Next-Hop Prediction and Generator Identification for Real Frequency-Hopping Radios}
+
+\author{Author~Name%
+\thanks{Placeholder: affiliation, postal address and e-mail of the author(s).}%
+\thanks{Code and the extracted hop streams: placeholder for the archive DOI.}}
+
+\markboth{IEEE Transactions on Aerospace and Electronic Systems,~Vol.~XX, No.~X, Month~20XX}%
+{Training-Free Next-Hop Prediction for Real Frequency-Hopping Radios}
+
+\maketitle
+
+\begin{abstract}
+A passive receiver that must anticipate a frequency-hopping emitter rarely has
+labelled recordings of that emitter, and its detector misses hops and reports false
+ones. We treat next-hop prediction as online inference on a stream of per-slot
+detection sets with known detection and false-alarm probabilities. A Fixed-Share
+mixture weights algebraic recovery experts, a search over arithmetic and table hop
+rules, exact filters for sweeps and repeating tables, and universal context models by
+their sensor-aware predictive likelihood. A Bayesian identification bank with a
+none-of-the-above class names a generator family only when an exact-recovery expert
+explains the stream. Nothing is trained. We evaluate the predictor on
+\nlinks{} real links from public recordings of drone controllers, Bluetooth, 6TiSCH
+and LoRaWAN radios. From a cold start it reaches a mean next-hop top-1 of
+\unifiedOtsDroneMean{} on the drone links, against \unifiedBestFreeDroneMean{} for the
+best training-free baseline. Under the trained predictors' own protocol, six
+re-implemented networks reach at most \litBestNetRfuav{} on 16 RFUAV controllers,
+against \litOtsRfuav{} for the mixture; the networks lose most where a DJI hop table
+changes after the training half. On keyed hoppers (Bluetooth LE CSA\#2, classic
+Bluetooth, LoRaWAN) every method stays near chance and the bank abstains on
+\idAbstainShare{} of windows. The mixture loses to a network trained on the same link
+on the DJI Phantom 3, and no method predicts the Yuneec Typhoon H tables well.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Frequency hopping, next-hop prediction, electronic warfare, drone remote control,
+expert advice, Fixed-Share, passive sensing, generator identification.
+\end{IEEEkeywords}
+
+\input{sections/intro}
+\input{sections/related}
+\input{sections/model}
+\input{sections/method}
+\input{sections/simulation}
+\input{sections/datasets}
+\input{sections/results_cold}
+\input{sections/results_literature}
+\input{sections/robustness}
+\input{sections/identification}
+\input{sections/limits}
+\input{sections/conclusion}
+
+\section*{Acknowledgment}
+Placeholder for funding and acknowledgments.
+
+\subsection*{Disclosure of AI assistance}
+% TO COMPLETE BY THE AUTHOR: read the current IEEE policy on AI-generated content
+% (IEEE Author Center) and the TAES submission instructions, then state which tools
+% were used, for what (e.g. code, experiment scripts, drafting and editing of text,
+% literature search), and how their output was checked. The policy asks for the
+% disclosure in the acknowledgments section.
+Placeholder: the author will state here, following the IEEE policy on AI-generated
+content, which AI tools were used in the research and in preparing this manuscript, for
+which tasks, and how their output was verified.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

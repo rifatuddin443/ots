@@ -1,0 +1,455 @@
+% numbers.tex -- every result number of Paper B, as a macro.
+% Generated skeleton (task B9). All values print as ?? until filled from the re-run
+% results (task B1, one code version). Each comment gives: experiment / results JSON,
+% the field (paths are indicative: confirm against the re-run JSON), and the OLD value
+% from the pre-rerun reports for reference only -- do NOT copy old values as final.
+% Old values come from docs/reports/OTS_real_data_results.docx, README.md and
+% docs/methodology_and_results.md sections 5.1-5.29.
+\newcommand{\TBD}{\textbf{??}}
+% ---------------------------------------------------------------- fixed wording
+% CHECK: literature_B7.md recommends "8 public datasets"; Table I lists 7 distinct
+% datasets. Set to the verified count.
+\newcommand{\ndatasets}{8}
+
+\newcommand{\nlinks}{\TBD} % B1 link count | count of distinct real links over all datasets (count links, not recordings) | old: 16+1+1+12+18+15+40+Rusins; report says 64 on exp44-52
+\newcommand{\rusinsNstreams}{\TBD} % results/exp54_bluetooth_rusins.json | number of piconet streams scored (groups.all n) | old: 100 (README)
+\newcommand{\unifiedOtsDroneMean}{\TBD} % B2 unified table (scripts: one statistics pipeline) | mean cold-start OTS top-1 over all drone links (RFUAV as captured, Mavic 3 Pro, Phantom 3 carry, Tampere as recorded) | old: not computed before
+\newcommand{\unifiedBestFreeDroneMean}{\TBD} % B2 unified table (scripts: one statistics pipeline) | same links, best training-free baseline per link | old: not computed before
+\newcommand{\idAbstainShare}{\TBD} % exp50+exp53+exp54 | share of keyed-control windows where the bank abstains | old: exp54 290/292, exp53 189/200
+\newcommand{\simHopsIdPdHigh}{\TBD} % results/exp1_hops_vs_pd.json | series[lfsr|weak_seed|lcg] mean tau_stop at p_d=1.0 (range over the three) | old: 4.2-4.9
+\newcommand{\simHopsIdPdLow}{\TBD} % results/exp1_hops_vs_pd.json | same at p_d=0.5 | old: 10.9-13.3
+\newcommand{\simIdAccPdLow}{\TBD} % results/exp1_hops_vs_pd.json | identification accuracy at p_d=0.5, deterministic families | old: 1.00
+\newcommand{\simHopsIdMarkovRatio}{\TBD} % results/exp1_hops_vs_pd.json | Markov tau_stop / deterministic tau_stop, typical | old: ~10
+\newcommand{\simAwareAccPdLow}{\TBD} % results/exp7_sensor_ablation.json | sensor_aware accuracy at p_d=0.5, p_fa=0.05 | old: 0.98
+\newcommand{\simAwareHopsPdLow}{\TBD} % results/exp7_sensor_ablation.json | sensor_aware mean hops at p_d=0.5 | old: 15.3
+\newcommand{\simNaiveAccPdLow}{\TBD} % results/exp7_sensor_ablation.json | naive accuracy at p_d=0.5 | old: 0.60
+\newcommand{\simNaiveHopsPdLow}{\TBD} % results/exp7_sensor_ablation.json | naive mean hops at p_d=0.5 | old: 21.1
+\newcommand{\simHnullCsprng}{\TBD} % results/exp4_none_of_the_above.json | generators.csprng: share routed to unknown | old: 0.87
+\newcommand{\simBankHardFalseIdCsprng}{\TBD} % results/exp4_none_of_the_above.json | generators.csprng: bank hard false-ID rate | old: 0.00
+\newcommand{\simSprtFalseIdCsprng}{\TBD} % results/exp4_none_of_the_above.json | generators.csprng: pairwise SPRT false-ID rate | old: 1.00
+\newcommand{\simCsprngTopOne}{\TBD} % exp14/exp61 | predictor top-1 on csprng (M=16) | old: ~1/16
+\newcommand{\simHeldOutPrngTopOne}{\TBD} % results/exp61_prediction_ablation.json | sensors.*: full config top-1 on pcg/xoshiro/mersenne/minstd (range) | old: at 1/M floor
+\newcommand{\simJitterSigma}{\TBD} % results/exp60_jitter.json | jitter sigma used in the text (pick one grid value)
+\newcommand{\simJitterSync}{\TBD} % results/exp60_jitter.json | sync arm identification accuracy at that sigma
+\newcommand{\simJitterAligned}{\TBD} % results/exp60_jitter.json | aligned arm accuracy
+\newcommand{\simJitterGeneric}{\TBD} % results/exp60_jitter.json | aligned_generic arm accuracy
+\newcommand{\rfuavOtsCaptured}{\TBD} % results/exp44_rfuav.json | summary: OTS mean top-1, as captured | old: 0.92
+\newcommand{\rfuavBestFreeCaptured}{\TBD} % results/exp44_rfuav.json | summary: best training-free (repeat best lag), as captured | old: 0.77
+\newcommand{\rfuavOtsVeryNoisy}{\TBD} % results/exp44_rfuav.json | summary: OTS, very noisy | old: 0.81
+\newcommand{\rfuavBestFreeVeryNoisy}{\TBD} % results/exp44_rfuav.json | summary: best free, very noisy | old: 0.59
+\newcommand{\rfuavOtsAffineCap}{\TBD} % results/exp44_rfuav.json | summary.affine: OTS as captured (7 radios) | old: 0.97
+\newcommand{\rfuavOtsAffineVN}{\TBD} % results/exp44_rfuav.json | summary.affine: OTS very noisy | old: 0.91
+\newcommand{\rfuavLagAffineCap}{\TBD} % results/exp44_rfuav.json | summary.affine: repeat best lag, as captured | old: 0.65
+\newcommand{\rfuavLagAffineVN}{\TBD} % results/exp44_rfuav.json | summary.affine: lag, very noisy | old: 0.43
+\newcommand{\rfuavOtsTableCap}{\TBD} % results/exp44_rfuav.json | summary.table: OTS as captured (9 radios) | old: 0.87
+\newcommand{\rfuavLagTableCap}{\TBD} % results/exp44_rfuav.json | summary.table: lag, as captured | old: 0.87
+\newcommand{\rfuavOtsTableVN}{\TBD} % results/exp44_rfuav.json | summary.table: OTS very noisy | old: 0.74
+\newcommand{\rfuavLagTableVN}{\TBD} % results/exp44_rfuav.json | summary.table: lag very noisy | old: 0.71
+\newcommand{\rfuavOtsDropVN}{\TBD} % results/exp44_rfuav.json | OTS captured minus very noisy | old: 0.11
+\newcommand{\rfuavFreeDropVN}{\TBD} % results/exp44_rfuav.json | best free captured minus very noisy | old: 0.18
+\newcommand{\mavicOtsTopOne}{\TBD} % results/exp45_real_mavic3pro.json | top1.ots (default) | old: 0.843 [0.804,0.879]
+\newcommand{\mavicPpmOobTopOne}{\TBD} % results/exp45_real_mavic3pro.json | top1.ppm_oob | old: 0.867
+\newcommand{\mavicDiffPpm}{\TBD} % results/exp45_real_mavic3pro.json | OTS minus PPM-C+oob, paired 95% CI | old: -0.009 [-0.029,+0.010]
+\newcommand{\mavicDiffPpmP}{\TBD} % results/exp45_real_mavic3pro.json | Holm-corrected p | old: 0.27
+\newcommand{\mavicRepeatTopOne}{\TBD} % results/exp45_real_mavic3pro.json | top1.repeat_period12 | old: 0.764
+\newcommand{\mavicTcnTopOne}{\TBD} % results/exp45_real_mavic3pro.json | top1.tcn (trained on other capture) | old: 0.487
+\newcommand{\mavicOtsLockedTopOne}{\TBD} % results/exp45_real_mavic3pro.json | top1 after a pattern has lasted 24 slots (range) | old: 0.91-1.00
+\newcommand{\phantomOtsCold}{\TBD} % results/exp46_real_phantom3.json | labelled.ots.cold top1 | old: 0.740 (report 0.78)
+\newcommand{\phantomSameStepCold}{\TBD} % results/exp46_real_phantom3.json | same_step cold | old: 0.812
+\newcommand{\phantomOtsCarry}{\TBD} % results/exp46_real_phantom3.json | ots carry | old: 0.923 (report 0.93)
+\newcommand{\phantomSameStepCarry}{\TBD} % results/exp46_real_phantom3.json | same_step carry | old: 0.882
+\newcommand{\phantomPpmCarry}{\TBD} % results/exp46_real_phantom3.json | ppm carry | old: 0.741
+\newcommand{\phantomOtsAfterFour}{\TBD} % results/exp46_real_phantom3.json | cold top1 after 4 hops seen | old: 0.83
+\newcommand{\phantomOtsAfterNine}{\TBD} % results/exp46_real_phantom3.json | cold top1 from 9 hops seen (range) | old: 0.92-0.95
+\newcommand{\phantomTcnCarry}{\TBD} % results/exp46_real_phantom3.json | tcn carry | old: 0.982
+\newcommand{\phantomCnnIou}{\TBD} % results/exp46_real_phantom3.json | CNN / CNN+att 25 ms IoU | old: 0.947 / 0.919
+\newcommand{\phantomOtsIou}{\TBD} % results/exp46_real_phantom3.json | ots 25 ms IoU carry | old: 0.890
+\newcommand{\tampOtsRecorded}{\TBD} % results/exp47_tampere_recordings.json | measured: mean OTS, 12 links | old: 0.86
+\newcommand{\tampSameStepRecorded}{\TBD} % results/exp47_tampere_recordings.json | measured: same step mean | old: 0.75
+\newcommand{\tampPpmRecorded}{\TBD} % results/exp47_tampere_recordings.json | measured: PPM-C mean | old: 0.35
+\newcommand{\tampOtsConstStep}{\TBD} % results/exp47_tampere_recordings.json | measured: OTS on 8 constant-step links | old: 1.00
+\newcommand{\tampOtsMavicPro}{\TBD} % results/exp47_tampere_recordings.json | measured: OTS Mavic Pro | old: 0.98
+\newcommand{\tampOtsMambo}{\TBD} % results/exp47_tampere_recordings.json | measured: OTS Mambo | old: 0.91
+\newcommand{\tampOtsYuneecStrong}{\TBD} % results/exp47_tampere_recordings.json | measured: OTS Yuneec strong | old: 0.21
+\newcommand{\tampOtsYuneecWeak}{\TBD} % results/exp47_tampere_recordings.json | measured: OTS Yuneec weak | old: 0.21
+\newcommand{\tampPpmYuneecStrong}{\TBD} % results/exp47_tampere_recordings.json | measured: PPM-C Yuneec strong | old: 0.24
+\newcommand{\tampPpmYuneecWeak}{\TBD} % results/exp47_tampere_recordings.json | measured: PPM-C Yuneec weak | old: 0.21
+\newcommand{\tampOtsContested}{\TBD} % results/exp47_tampere_recordings.json | lossy.contested: OTS mean | old: 0.78
+\newcommand{\tampOtsConstStepContested}{\TBD} % results/exp47_tampere_recordings.json | lossy.contested: OTS constant-step range | old: 0.94-0.97
+\newcommand{\tampSameStepContested}{\TBD} % results/exp47_tampere_recordings.json | lossy.contested: same step mean | old: 0.11
+\newcommand{\tampNoSweepCycleContested}{\TBD} % results/exp47_tampere_recordings.json | lossy.contested: OTS without sweep/cycle, mean | old: 0.63
+\newcommand{\tampOtsMavicProContested}{\TBD} % results/exp47_tampere_recordings.json | lossy.contested: OTS Mavic Pro | old: 0.95
+\newcommand{\tampNoSweepCycleMavicProCon}{\TBD} % results/exp47_tampere_recordings.json | lossy.contested: no sweep/cycle, Mavic Pro | old: 0.17
+\newcommand{\simRecSweepContested}{\TBD} % results/exp48_recorded_like_hoppers.json | reflected sweep, contested, with filters | old: 1.00 (0.997)
+\newcommand{\simRecSweepContestedNo}{\TBD} % results/exp48_recorded_like_hoppers.json | reflected sweep, contested, no sweep/cycle | old: 0.46
+\newcommand{\simRecTableContested}{\TBD} % results/exp48_recorded_like_hoppers.json | random table, contested, with filters | old: 0.80
+\newcommand{\simRecTableContestedNo}{\TBD} % results/exp48_recorded_like_hoppers.json | random table, contested, no sweep/cycle | old: 0.46
+\newcommand{\simRecFalseDeclBefore}{\TBD} % results/exp48_recorded_like_hoppers.json | false deterministic declarations before fixes (of 720) | old: 66
+\newcommand{\simRecFalseDeclAfter}{\TBD} % results/exp48_recorded_like_hoppers.json | after fixes (of 720) | old: 17
+\newcommand{\bleOneOtsSteady}{\TBD} % results/exp50_ble_insectt.json | proposed top1_steady, CSA#1, measured sniffer | old: 1.00
+\newcommand{\bleOneOtsWhole}{\TBD} % results/exp50_ble_insectt.json | proposed top1 whole window | old: 0.92
+\newcommand{\bleOnePpmSteady}{\TBD} % results/exp50_ble_insectt.json | ppm top1_steady | old: 0.97
+\newcommand{\bleOneMarkovSteady}{\TBD} % results/exp50_ble_insectt.json | markov1 top1_steady | old: 0.69
+\newcommand{\bleOneRecoverySteady}{\TBD} % results/exp50_ble_insectt.json | BLERecovery top1_steady (add if not in exp50) | old: not run in exp50
+\newcommand{\bleTwoOtsSteady}{\TBD} % results/exp50_ble_insectt.json | proposed top1_steady, CSA#2 | old: 0.08
+\newcommand{\tschDevOtsSteady}{\TBD} % results/exp51_tsch_logatec.json | proposed, nodes, steady (last 40) | old: 1.00
+\newcommand{\tschDevPpmSteady}{\TBD} % results/exp51_tsch_logatec.json | ppm nodes steady | old: 0.26
+\newcommand{\tschDevMarkovSteady}{\TBD} % results/exp51_tsch_logatec.json | markov1 nodes steady | old: 0.26
+\newcommand{\tschNetOtsSteady}{\TBD} % results/exp51_tsch_logatec.json | proposed network steady | old: 0.99
+\newcommand{\loraOtsSteady}{\TBD} % results/exp53_lorawan_loed.json | proposed top1_steady, all devices | old: 0.40
+\newcommand{\loraPpmSteady}{\TBD} % results/exp53_lorawan_loed.json | ppm top1_steady | old: 0.38
+\newcommand{\loraChance}{\TBD} % results/exp53_lorawan_loed.json | mean 1/M over devices | old: 0.17
+\newcommand{\loraRuleSteady}{\TBD} % results/exp53_lorawan_loed.json | rule top1_steady on LoRaMac-node devices | old: 1.00
+\newcommand{\loraRuleDevices}{\TBD} % results/exp53_lorawan_loed.json | number of devices where the LoRaMac-node rule applies | old: 15
+\newcommand{\btOtsSteady}{\TBD} % results/exp54_bluetooth_rusins.json | proposed top1_steady | old: 0.24
+\newcommand{\btPpmSteady}{\TBD} % results/exp54_bluetooth_rusins.json | ppm top1_steady | old: 0.13
+\newcommand{\btChance}{\TBD} % results/exp54_bluetooth_rusins.json | mean chance level | old: 0.016
+\newcommand{\btRuleSteady}{\TBD} % results/exp54_bluetooth_rusins.json | rule top1_steady | old: 0.93
+\newcommand{\lopoAbstainLora}{\TBD} % results/exp55_leave_one_protocol_out.json | bank_declared == False count, LoRaWAN streams | old: 15/15
+\newcommand{\lopoAbstainBt}{\TBD} % results/exp55_leave_one_protocol_out.json | bank_declared == False count, Bluetooth streams | old: 20/20
+\newcommand{\uRfuavChance}{\TBD} % results/exp44_rfuav.json | 16 radios: chance 1/M (mean over links) | old: 0.093
+\newcommand{\uMavicChance}{\TBD} % results/exp45_real_mavic3pro.json | Mavic 3 Pro: chance 1/M (mean over links) | old: 0.031
+\newcommand{\uPhantomChance}{\TBD} % results/exp46_real_phantom3.json | Phantom 3 carry: chance 1/M (mean over links) | old: 0.028
+\newcommand{\uTampChance}{\TBD} % results/exp47_tampere_recordings.json | Tampere 12 links: chance 1/M (mean over links) | old: 0.032
+\newcommand{\uBleOneChance}{\TBD} % results/exp50_ble_insectt.json | BLE CSA#1: chance 1/M (mean over links) | old: 0.055
+\newcommand{\uBleTwoChance}{\TBD} % results/exp50_ble_insectt.json | BLE CSA#2: chance 1/M (mean over links) | old: 0.077
+\newcommand{\uLoraChance}{\TBD} % results/exp53_lorawan_loed.json | LoRaWAN: chance 1/M (mean over links) | old: 0.17
+\newcommand{\uBtChance}{\TBD} % results/exp54_bluetooth_rusins.json | classic BT: chance 1/M (mean over links) | old: 0.016
+\newcommand{\uRfuavOtsCap}{\TBD} % B2/exp44 | 16 radios, OTS mean top-1 Cap | old: 0.92
+\newcommand{\uRfuavFreeCap}{\TBD} % B2/exp44 | 16 radios, best training-free "value (method)" Cap | old: 0.77 (repeat best lag)
+\newcommand{\uRfuavDeltaCap}{\TBD} % B2/exp44 | 16 radios, OTS minus best free, paired bootstrap "d [lo, hi]" Cap
+\newcommand{\uRfuavOtsVN}{\TBD} % B2/exp44 | 16 radios, OTS mean top-1 VN | old: 0.81
+\newcommand{\uRfuavFreeVN}{\TBD} % B2/exp44 | 16 radios, best training-free "value (method)" VN | old: 0.59 (lag)
+\newcommand{\uRfuavDeltaVN}{\TBD} % B2/exp44 | 16 radios, OTS minus best free, paired bootstrap "d [lo, hi]" VN
+\newcommand{\uRfuavEnt}{\TBD} % B2/exp44 | 16 radios, hop-rule entropy rate of the reference stream (B3) 
+\newcommand{\uRfuavChg}{\TBD} % B2/exp44 | 16 radios, table changes per 100 hops (B3) 
+\newcommand{\uMavicOts}{\TBD} % B2/exp45 | Mavic 3 Pro, OTS mean top-1  | old: 0.85
+\newcommand{\uMavicFree}{\TBD} % B2/exp45 | Mavic 3 Pro, best training-free "value (method)"  | old: 0.87 (PPM-C + empty symbol)
+\newcommand{\uMavicDelta}{\TBD} % B2/exp45 | Mavic 3 Pro, OTS minus best free, paired bootstrap "d [lo, hi]" 
+\newcommand{\uMavicEnt}{\TBD} % B2/exp45 | Mavic 3 Pro, hop-rule entropy rate of the reference stream (B3) 
+\newcommand{\uMavicChg}{\TBD} % B2/exp45 | Mavic 3 Pro, table changes per 100 hops (B3) 
+\newcommand{\uPhantomOts}{\TBD} % B2/exp46 | Phantom 3 carry, OTS mean top-1  | old: 0.93
+\newcommand{\uPhantomFree}{\TBD} % B2/exp46 | Phantom 3 carry, best training-free "value (method)"  | old: 0.88 (same step)
+\newcommand{\uPhantomDelta}{\TBD} % B2/exp46 | Phantom 3 carry, OTS minus best free, paired bootstrap "d [lo, hi]" 
+\newcommand{\uPhantomEnt}{\TBD} % B2/exp46 | Phantom 3 carry, hop-rule entropy rate of the reference stream (B3) 
+\newcommand{\uPhantomChg}{\TBD} % B2/exp46 | Phantom 3 carry, table changes per 100 hops (B3) 
+\newcommand{\uTampOtsRec}{\TBD} % B2/exp47 | Tampere 12 links, OTS mean top-1 Rec | old: 0.86
+\newcommand{\uTampFreeRec}{\TBD} % B2/exp47 | Tampere 12 links, best training-free "value (method)" Rec | old: 0.75 (same step)
+\newcommand{\uTampDeltaRec}{\TBD} % B2/exp47 | Tampere 12 links, OTS minus best free, paired bootstrap "d [lo, hi]" Rec
+\newcommand{\uTampOtsCon}{\TBD} % B2/exp47 | Tampere 12 links, OTS mean top-1 Con | old: 0.78
+\newcommand{\uTampFreeCon}{\TBD} % B2/exp47 | Tampere 12 links, best training-free "value (method)" Con | old: 0.11 (same step)
+\newcommand{\uTampDeltaCon}{\TBD} % B2/exp47 | Tampere 12 links, OTS minus best free, paired bootstrap "d [lo, hi]" Con
+\newcommand{\uTampEnt}{\TBD} % B2/exp47 | Tampere 12 links, hop-rule entropy rate of the reference stream (B3) 
+\newcommand{\uTampChg}{\TBD} % B2/exp47 | Tampere 12 links, table changes per 100 hops (B3) 
+\newcommand{\uBleOneOts}{\TBD} % B2/exp50 | BLE CSA#1, OTS mean top-1  | old: 1.00
+\newcommand{\uBleOneFree}{\TBD} % B2/exp50 | BLE CSA#1, best training-free "value (method)"  | old: 0.97 (PPM-C)
+\newcommand{\uBleOneDelta}{\TBD} % B2/exp50 | BLE CSA#1, OTS minus best free, paired bootstrap "d [lo, hi]" 
+\newcommand{\uBleTwoOts}{\TBD} % B2/exp50 | BLE CSA#2, OTS mean top-1  | old: 0.08
+\newcommand{\uBleTwoFree}{\TBD} % B2/exp50 | BLE CSA#2, best training-free "value (method)"  | old: 0.09 (PPM-C)
+\newcommand{\uBleTwoDelta}{\TBD} % B2/exp50 | BLE CSA#2, OTS minus best free, paired bootstrap "d [lo, hi]" 
+\newcommand{\uTschDevOts}{\TBD} % B2/exp51 | 6TiSCH devices, OTS mean top-1  | old: 1.00
+\newcommand{\uTschDevFree}{\TBD} % B2/exp51 | 6TiSCH devices, best training-free "value (method)"  | old: 0.26 (Markov-1)
+\newcommand{\uTschDevDelta}{\TBD} % B2/exp51 | 6TiSCH devices, OTS minus best free, paired bootstrap "d [lo, hi]" 
+\newcommand{\uTschNetOts}{\TBD} % B2/exp51 | 6TiSCH network, OTS mean top-1  | old: 0.99
+\newcommand{\uTschNetFree}{\TBD} % B2/exp51 | 6TiSCH network, best training-free "value (method)"  | old: 0.54 (Markov-1)
+\newcommand{\uTschNetDelta}{\TBD} % B2/exp51 | 6TiSCH network, OTS minus best free, paired bootstrap "d [lo, hi]" 
+\newcommand{\uLoraOts}{\TBD} % B2/exp53 | LoRaWAN, OTS mean top-1  | old: 0.40
+\newcommand{\uLoraFree}{\TBD} % B2/exp53 | LoRaWAN, best training-free "value (method)"  | old: 0.38 (PPM-C)
+\newcommand{\uLoraDelta}{\TBD} % B2/exp53 | LoRaWAN, OTS minus best free, paired bootstrap "d [lo, hi]" 
+\newcommand{\uBtOts}{\TBD} % B2/exp54 | classic BT, OTS mean top-1  | old: 0.24
+\newcommand{\uBtFree}{\TBD} % B2/exp54 | classic BT, best training-free "value (method)"  | old: 0.13 (PPM-C)
+\newcommand{\uBtDelta}{\TBD} % B2/exp54 | classic BT, OTS minus best free, paired bootstrap "d [lo, hi]" 
+\newcommand{\litOtsRfuav}{\TBD} % results/exp44_rfuav.json | literature: OTS mean second-half top-1, 16 radios, as captured | old: 0.98
+\newcommand{\litOtsRfuavVN}{\TBD} % results/exp44_rfuav.json | literature: OTS, very noisy | old: 0.92
+\newcommand{\litBestNetRfuav}{\TBD} % results/exp44_rfuav.json | literature: best network mean (TCN-GRU), as captured | old: 0.78
+\newcommand{\litBestNetRfuavVN}{\TBD} % results/exp44_rfuav.json | literature: best network, very noisy | old: 0.73
+\newcommand{\litOtsDji}{\TBD} % results/exp44_rfuav.json | literature: OTS range on the 5 DJI radios, as captured | old: 0.87-0.98
+\newcommand{\litNetDjiRange}{\TBD} % results/exp44_rfuav.json | literature: network range on the DJI radios | old: 0.01-0.75
+\newcommand{\litOtsTamp}{\TBD} % results/exp49_tampere_literature.json | scores: OTS mean, recorded | old: 0.88
+\newcommand{\litBestNetTamp}{\TBD} % results/exp49_tampere_literature.json | best network (TCN, sim then own half), recorded | old: 0.86
+\newcommand{\litBestNetTampHalf}{\TBD} % results/exp49_tampere_literature.json | best network, own first half only (TCN) | old: 0.55 (report 0.57)
+\newcommand{\litOtsTampCon}{\TBD} % results/exp49_tampere_literature.json | OTS mean, contested | old: 0.82
+\newcommand{\litBestNetTampCon}{\TBD} % results/exp49_tampere_literature.json | best network, contested | old: 0.51
+\newcommand{\litOtsTampConWins}{\TBD} % results/exp49_tampere_literature.json | links (of 12) where OTS beats every method, contested | old: 9
+\newcommand{\litOtsTsch}{\TBD} % results/exp51_tsch_logatec.json | literature: OTS single devices | old: 0.97
+\newcommand{\litBestNetTsch}{\TBD} % results/exp51_tsch_logatec.json | literature: best network single devices | old: 0.58
+\newcommand{\litBleTsch}{\TBD} % results/exp51_tsch_logatec.json | literature: BLE recovery single devices | old: 0.98
+\newcommand{\litOtsLora}{\TBD} % results/exp53_lorawan_loed.json | literature: OTS on the 12 literature devices
+\newcommand{\litBestNetLora}{\TBD} % results/exp53_lorawan_loed.json | literature: best network (CNN-LSTM) | old: 0.42
+\newcommand{\litOtsBt}{\TBD} % results/exp54_bluetooth_rusins.json | literature: OTS on the 9 segments
+\newcommand{\litBestNetBt}{\TBD} % results/exp54_bluetooth_rusins.json | literature: best network (TCN) | old: 0.09
+\newcommand{\litMamboTcnCon}{\TBD} % results/exp49_tampere_literature.json | Mambo contested: TCN own first half | old: 0.82
+\newcommand{\litMamboFollowerCon}{\TBD} % results/exp49_tampere_literature.json | Mambo contested: BLEFollower | old: 0.74
+\newcommand{\litMamboOtsCon}{\TBD} % results/exp49_tampere_literature.json | Mambo contested: OTS | old: 0.68
+\newcommand{\litYuneecPpm}{\TBD} % results/exp49_tampere_literature.json | Yuneec as recorded: PPM-C | old: 0.36
+\newcommand{\litYuneecOts}{\TBD} % results/exp49_tampere_literature.json | Yuneec as recorded: OTS | old: 0.29
+\newcommand{\litYuneecTcngruCon}{\TBD} % results/exp49_tampere_literature.json | Yuneec contested: TCN-GRU | old: 0.20
+\newcommand{\litYuneecOtsCon}{\TBD} % results/exp49_tampere_literature.json | Yuneec contested: OTS | old: 0.09
+\newcommand{\transUndertrainBefore}{\TBD} % results/exp49_tampere_literature.json | Transformer top-1 on simulated constant steps, default steps | old: 0.34
+\newcommand{\transUndertrainAfter}{\TBD} % results/exp49_tampere_literature.json | Transformer, 3x the training steps | old: 0.48
+\newcommand{\lRtOts}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Ots (first-half training) | old: 0.96
+\newcommand{\lRtTcn}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Tcn (first-half training) | old: 0.58
+\newcommand{\lRtTcngru}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Tcngru (first-half training) | old: 0.61
+\newcommand{\lRtCnnlstm}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Cnnlstm (first-half training) | old: 0.57
+\newcommand{\lRtCnnatt}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Cnnatt (first-half training) | old: 0.59
+\newcommand{\lRtTrans}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Trans (first-half training) | old: 0.61
+\newcommand{\lRtBle}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Ble (first-half training) | old: 0.21
+\newcommand{\lRtLag}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Lag (first-half training) | old: 0.95
+\newcommand{\lRtPpm}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, as captured, Ppm (first-half training) | old: 0.86
+\newcommand{\lRtvOts}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Ots (first-half training) | old: 0.89
+\newcommand{\lRtvTcn}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Tcn (first-half training) | old: 0.58
+\newcommand{\lRtvTcngru}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Tcngru (first-half training) | old: 0.60
+\newcommand{\lRtvCnnlstm}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Cnnlstm (first-half training) | old: 0.54
+\newcommand{\lRtvCnnatt}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Cnnatt (first-half training) | old: 0.52
+\newcommand{\lRtvTrans}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Trans (first-half training) | old: 0.53
+\newcommand{\lRtvBle}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Ble (first-half training) | old: 0.18
+\newcommand{\lRtvLag}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Lag (first-half training) | old: 0.81
+\newcommand{\lRtvPpm}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV tables, very noisy, Ppm (first-half training) | old: 0.46
+\newcommand{\lRaOts}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Ots (first-half training) | old: 1.00
+\newcommand{\lRaTcn}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Tcn (first-half training) | old: 0.99
+\newcommand{\lRaTcngru}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Tcngru (first-half training) | old: 1.00
+\newcommand{\lRaCnnlstm}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Cnnlstm (first-half training) | old: 0.97
+\newcommand{\lRaCnnatt}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Cnnatt (first-half training) | old: 0.90
+\newcommand{\lRaTrans}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Trans (first-half training) | old: 0.87
+\newcommand{\lRaBle}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Ble (first-half training) | old: 0.45
+\newcommand{\lRaLag}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Lag (first-half training) | old: 0.94
+\newcommand{\lRaPpm}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, as captured, Ppm (first-half training) | old: 0.84
+\newcommand{\lRavOts}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Ots (first-half training) | old: 0.97
+\newcommand{\lRavTcn}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Tcn (first-half training) | old: 0.90
+\newcommand{\lRavTcngru}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Tcngru (first-half training) | old: 0.89
+\newcommand{\lRavCnnlstm}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Cnnlstm (first-half training) | old: 0.74
+\newcommand{\lRavCnnatt}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Cnnatt (first-half training) | old: 0.57
+\newcommand{\lRavTrans}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Trans (first-half training) | old: 0.24
+\newcommand{\lRavBle}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Ble (first-half training) | old: 0.36
+\newcommand{\lRavLag}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Lag (first-half training) | old: 0.63
+\newcommand{\lRavPpm}{\TBD} % results/exp44_rfuav.json | literature protocol, second half: RFUAV affine, very noisy, Ppm (first-half training) | old: 0.36
+\newcommand{\lTcOts}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, recorded, Ots (first-half training) | old: 1.00
+\newcommand{\lTcTcn}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, recorded, Tcn (first-half training) | old: 0.61
+\newcommand{\lTcTcngru}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, recorded, Tcngru (first-half training) | old: 0.61
+\newcommand{\lTcCnnlstm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, recorded, Cnnlstm (first-half training) | old: 0.24
+\newcommand{\lTcCnnatt}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, recorded, Cnnatt (first-half training) | old: 0.12
+\newcommand{\lTcTrans}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, recorded, Trans (first-half training) | old: 0.02
+\newcommand{\lTcBle}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, recorded, Ble (first-half training) | old: 1.00
+\newcommand{\lTcPpm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, recorded, Ppm (first-half training) | old: 0.61
+\newcommand{\lTccOts}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, contested, Ots (first-half training) | old: 1.00
+\newcommand{\lTccTcn}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, contested, Tcn (first-half training) | old: 0.38
+\newcommand{\lTccTcngru}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, contested, Tcngru (first-half training) | old: 0.44
+\newcommand{\lTccCnnlstm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, contested, Cnnlstm (first-half training) | old: 0.08
+\newcommand{\lTccCnnatt}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, contested, Cnnatt (first-half training) | old: 0.05
+\newcommand{\lTccTrans}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, contested, Trans (first-half training) | old: 0.01
+\newcommand{\lTccBle}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, contested, Ble (first-half training) | old: 0.08
+\newcommand{\lTccPpm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere const step, contested, Ppm (first-half training) | old: 0.02
+\newcommand{\lTscOts}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere sweep, contested, Ots (first-half training) | old: 0.92
+\newcommand{\lTscTcn}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere sweep, contested, Tcn (first-half training) | old: 0.16
+\newcommand{\lTscTcngru}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere sweep, contested, Tcngru (first-half training) | old: 0.15
+\newcommand{\lTscCnnlstm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere sweep, contested, Cnnlstm (first-half training) | old: 0.06
+\newcommand{\lTscCnnatt}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere sweep, contested, Cnnatt (first-half training) | old: 0.11
+\newcommand{\lTscTrans}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere sweep, contested, Trans (first-half training) | old: 0.06
+\newcommand{\lTscBle}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere sweep, contested, Ble (first-half training) | old: 0.03
+\newcommand{\lTscPpm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere sweep, contested, Ppm (first-half training) | old: 0.03
+\newcommand{\lTbcOts}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere BLE (Mambo), contested, Ots (first-half training) | old: 0.68
+\newcommand{\lTbcTcn}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere BLE (Mambo), contested, Tcn (first-half training) | old: 0.86
+\newcommand{\lTbcTcngru}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere BLE (Mambo), contested, Tcngru (first-half training) | old: 0.80
+\newcommand{\lTbcCnnlstm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere BLE (Mambo), contested, Cnnlstm (first-half training) | old: 0.43
+\newcommand{\lTbcCnnatt}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere BLE (Mambo), contested, Cnnatt (first-half training) | old: 0.37
+\newcommand{\lTbcTrans}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere BLE (Mambo), contested, Trans (first-half training) | old: 0.06
+\newcommand{\lTbcBle}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere BLE (Mambo), contested, Ble (first-half training) | old: 0.00
+\newcommand{\lTbcPpm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere BLE (Mambo), contested, Ppm (first-half training) | old: 0.05
+\newcommand{\lTyOts}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere Yuneec, recorded, Ots (first-half training) | old: 0.29
+\newcommand{\lTyTcn}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere Yuneec, recorded, Tcn (first-half training) | old: 0.33
+\newcommand{\lTyTcngru}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere Yuneec, recorded, Tcngru (first-half training) | old: 0.32
+\newcommand{\lTyCnnlstm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere Yuneec, recorded, Cnnlstm (first-half training) | old: 0.20
+\newcommand{\lTyCnnatt}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere Yuneec, recorded, Cnnatt (first-half training) | old: 0.14
+\newcommand{\lTyTrans}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere Yuneec, recorded, Trans (first-half training) | old: 0.14
+\newcommand{\lTyBle}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere Yuneec, recorded, Ble (first-half training) | old: 0.13
+\newcommand{\lTyPpm}{\TBD} % results/exp49_tampere_literature.json | literature protocol, second half: Tampere Yuneec, recorded, Ppm (first-half training) | old: 0.36
+\newcommand{\lTsOts}{\TBD} % results/exp51_tsch_logatec.json | literature protocol, second half: 6TiSCH single devices, Ots (first-half training) | old: 0.97
+\newcommand{\lTsTcn}{\TBD} % results/exp51_tsch_logatec.json | literature protocol, second half: 6TiSCH single devices, Tcn (first-half training) | old: 0.58
+\newcommand{\lTsTcngru}{\TBD} % results/exp51_tsch_logatec.json | literature protocol, second half: 6TiSCH single devices, Tcngru (first-half training) | old: 0.58
+\newcommand{\lTsCnnlstm}{\TBD} % results/exp51_tsch_logatec.json | literature protocol, second half: 6TiSCH single devices, Cnnlstm (first-half training) | old: 0.58
+\newcommand{\lTsCnnatt}{\TBD} % results/exp51_tsch_logatec.json | literature protocol, second half: 6TiSCH single devices, Cnnatt (first-half training) | old: 0.51
+\newcommand{\lTsTrans}{\TBD} % results/exp51_tsch_logatec.json | literature protocol, second half: 6TiSCH single devices, Trans (first-half training) | old: 0.53
+\newcommand{\lTsBle}{\TBD} % results/exp51_tsch_logatec.json | literature protocol, second half: 6TiSCH single devices, Ble (first-half training) | old: 0.98
+\newcommand{\lTsPpm}{\TBD} % results/exp51_tsch_logatec.json | literature protocol, second half: 6TiSCH single devices, Ppm (first-half training) | old: 0.27
+\newcommand{\hpTcnGrid}{\TBD} % B4 tuned baselines / fine-tune arm (new) | searched grid and budget for Tcn
+\newcommand{\hpTcnChosen}{\TBD} % B4 tuned baselines / fine-tune arm (new) | chosen setting for Tcn
+\newcommand{\hpTcngruGrid}{\TBD} % B4 tuned baselines / fine-tune arm (new) | searched grid and budget for Tcngru
+\newcommand{\hpTcngruChosen}{\TBD} % B4 tuned baselines / fine-tune arm (new) | chosen setting for Tcngru
+\newcommand{\hpCnnlstmGrid}{\TBD} % B4 tuned baselines / fine-tune arm (new) | searched grid and budget for Cnnlstm
+\newcommand{\hpCnnlstmChosen}{\TBD} % B4 tuned baselines / fine-tune arm (new) | chosen setting for Cnnlstm
+\newcommand{\hpCnnattGrid}{\TBD} % B4 tuned baselines / fine-tune arm (new) | searched grid and budget for Cnnatt
+\newcommand{\hpCnnattChosen}{\TBD} % B4 tuned baselines / fine-tune arm (new) | chosen setting for Cnnatt
+\newcommand{\hpTransGrid}{\TBD} % B4 tuned baselines / fine-tune arm (new) | searched grid and budget for Trans
+\newcommand{\hpTransChosen}{\TBD} % B4 tuned baselines / fine-tune arm (new) | chosen setting for Trans
+\newcommand{\tcOtsNewTable}{\TBD} % B4 tuned baselines / fine-tune arm (new) | OTS mean top-1 on hops after the first DJI table change
+\newcommand{\tcNetNewTableRange}{\TBD} % B4 tuned baselines / fine-tune arm (new) | network range trained on old table, scored on new
+\newcommand{\tcFineTuneKs}{\TBD} % B4 tuned baselines / fine-tune arm (new) | list of k values for fine-tuning, e.g. 5, 10, 20, 50
+\newcommand{\tcFineTuneKmid}{\TBD} % B4 tuned baselines / fine-tune arm (new) | k used in the text
+\newcommand{\tcFineTuneBest}{\TBD} % B4 tuned baselines / fine-tune arm (new) | best fine-tuned network at that k
+\newcommand{\tcOtsAfterK}{\TBD} % B4 tuned baselines / fine-tune arm (new) | OTS on the same hops (after k)
+\newcommand{\simLitOtsConst}{\TBD} % results/exp49_tampere_literature.json | contested, constant step: OTS (simulated hoppers panel, 40 episodes per cell) | old: 0.998
+\newcommand{\simLitOtsSweep}{\TBD} % results/exp49_tampere_literature.json | reflected sweep: OTS (simulated hoppers panel, 40 episodes per cell) | old: 0.996
+\newcommand{\simLitOtsTable}{\TBD} % results/exp49_tampere_literature.json | random table: OTS (simulated hoppers panel, 40 episodes per cell) | old: 0.80
+\newcommand{\simLitOtsBle}{\TBD} % results/exp49_tampere_literature.json | Bluetooth LE: OTS (simulated hoppers panel, 40 episodes per cell) | old: 0.94
+\newcommand{\simLitBestNetConst}{\TBD} % results/exp49_tampere_literature.json | constant step: best network (simulated hoppers panel, 40 episodes per cell) | old: 0.54
+\newcommand{\simLitBestNetSweep}{\TBD} % results/exp49_tampere_literature.json | reflected sweep: best network (simulated hoppers panel, 40 episodes per cell) | old: 0.46
+\newcommand{\simLitBestNetTable}{\TBD} % results/exp49_tampere_literature.json | random table: best network (simulated hoppers panel, 40 episodes per cell) | old: 0.03
+\newcommand{\simLitBestNetBle}{\TBD} % results/exp49_tampere_literature.json | BLE: best network (simulated hoppers panel, 40 episodes per cell) | old: 0.41
+\newcommand{\simLitNetTable}{\TBD} % results/exp49_tampere_literature.json | random table: every network (simulated hoppers panel, 40 episodes per cell) | old: 0.03
+\newcommand{\nzPdA}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Pd at SNR column A (-8,-10,-11,-12,-13,-14 dB) | old: 0.72
+\newcommand{\nzPdB}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Pd at SNR column B (-8,-10,-11,-12,-13,-14 dB) | old: 0.58
+\newcommand{\nzPdC}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Pd at SNR column C (-8,-10,-11,-12,-13,-14 dB) | old: 0.49
+\newcommand{\nzPdD}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Pd at SNR column D (-8,-10,-11,-12,-13,-14 dB) | old: 0.40
+\newcommand{\nzPdE}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Pd at SNR column E (-8,-10,-11,-12,-13,-14 dB) | old: 0.32
+\newcommand{\nzPdF}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Pd at SNR column F (-8,-10,-11,-12,-13,-14 dB) | old: 0.23
+\newcommand{\nzOtsA}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ots at SNR column A (-8,-10,-11,-12,-13,-14 dB) | old: 0.73
+\newcommand{\nzOtsB}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ots at SNR column B (-8,-10,-11,-12,-13,-14 dB) | old: 0.63
+\newcommand{\nzOtsC}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ots at SNR column C (-8,-10,-11,-12,-13,-14 dB) | old: 0.55
+\newcommand{\nzOtsD}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ots at SNR column D (-8,-10,-11,-12,-13,-14 dB) | old: 0.49
+\newcommand{\nzOtsE}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ots at SNR column E (-8,-10,-11,-12,-13,-14 dB) | old: 0.39
+\newcommand{\nzOtsF}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ots at SNR column F (-8,-10,-11,-12,-13,-14 dB) | old: 0.27
+\newcommand{\nzMatA}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mat at SNR column A (-8,-10,-11,-12,-13,-14 dB) | old: 0.73
+\newcommand{\nzMatB}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mat at SNR column B (-8,-10,-11,-12,-13,-14 dB) | old: 0.64
+\newcommand{\nzMatC}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mat at SNR column C (-8,-10,-11,-12,-13,-14 dB) | old: 0.58
+\newcommand{\nzMatD}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mat at SNR column D (-8,-10,-11,-12,-13,-14 dB) | old: 0.52
+\newcommand{\nzMatE}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mat at SNR column E (-8,-10,-11,-12,-13,-14 dB) | old: 0.43
+\newcommand{\nzMatF}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mat at SNR column F (-8,-10,-11,-12,-13,-14 dB) | old: 0.35
+\newcommand{\nzPpmA}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ppm at SNR column A (-8,-10,-11,-12,-13,-14 dB) | old: 0.35
+\newcommand{\nzPpmB}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ppm at SNR column B (-8,-10,-11,-12,-13,-14 dB) | old: 0.26
+\newcommand{\nzPpmC}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ppm at SNR column C (-8,-10,-11,-12,-13,-14 dB) | old: 0.23
+\newcommand{\nzPpmD}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ppm at SNR column D (-8,-10,-11,-12,-13,-14 dB) | old: 0.19
+\newcommand{\nzPpmE}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ppm at SNR column E (-8,-10,-11,-12,-13,-14 dB) | old: 0.16
+\newcommand{\nzPpmF}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Ppm at SNR column F (-8,-10,-11,-12,-13,-14 dB) | old: 0.13
+\newcommand{\nzRepA}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Rep at SNR column A (-8,-10,-11,-12,-13,-14 dB) | old: 0.50
+\newcommand{\nzRepB}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Rep at SNR column B (-8,-10,-11,-12,-13,-14 dB) | old: 0.40
+\newcommand{\nzRepC}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Rep at SNR column C (-8,-10,-11,-12,-13,-14 dB) | old: 0.35
+\newcommand{\nzRepD}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Rep at SNR column D (-8,-10,-11,-12,-13,-14 dB) | old: 0.29
+\newcommand{\nzRepE}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Rep at SNR column E (-8,-10,-11,-12,-13,-14 dB) | old: 0.23
+\newcommand{\nzRepF}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Rep at SNR column F (-8,-10,-11,-12,-13,-14 dB) | old: 0.18
+\newcommand{\nzMkA}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mk at SNR column A (-8,-10,-11,-12,-13,-14 dB) | old: 0.15
+\newcommand{\nzMkB}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mk at SNR column B (-8,-10,-11,-12,-13,-14 dB) | old: 0.11
+\newcommand{\nzMkC}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mk at SNR column C (-8,-10,-11,-12,-13,-14 dB) | old: 0.10
+\newcommand{\nzMkD}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mk at SNR column D (-8,-10,-11,-12,-13,-14 dB) | old: 0.08
+\newcommand{\nzMkE}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mk at SNR column E (-8,-10,-11,-12,-13,-14 dB) | old: 0.06
+\newcommand{\nzMkF}{\TBD} % results/exp45_real_mavic3pro.json | noise table: Mk at SNR column F (-8,-10,-11,-12,-13,-14 dB) | old: 0.04
+\newcommand{\noiseMavicPdA}{\TBD} % results/exp45_real_mavic3pro.json | share detected, level A (text) | old: 0.72
+\newcommand{\noiseMavicOtsA}{\TBD} % results/exp45_real_mavic3pro.json | OTS at level A | old: 0.73 (methodology 0.58)
+\newcommand{\noiseMavicPpmA}{\TBD} % results/exp45_real_mavic3pro.json | PPM-C + empty at A | old: 0.35
+\newcommand{\noiseMavicRepA}{\TBD} % results/exp45_real_mavic3pro.json | repeat told period at A | old: 0.50
+\newcommand{\noiseMavicPdB}{\TBD} % results/exp45_real_mavic3pro.json | share detected, level B | old: 0.49
+\newcommand{\noiseMavicOtsB}{\TBD} % results/exp45_real_mavic3pro.json | OTS at B | old: 0.55 (methodology 0.37)
+\newcommand{\noiseMavicPpmB}{\TBD} % results/exp45_real_mavic3pro.json | PPM-C + empty at B | old: 0.23
+\newcommand{\noiseMavicRepB}{\TBD} % results/exp45_real_mavic3pro.json | repeat at B | old: 0.35
+\newcommand{\noiseMavicMatchedB}{\TBD} % results/exp45_real_mavic3pro.json | OTS matched sensor at B | old: 0.58
+\newcommand{\noiseMavicCrossPd}{\TBD} % results/exp45_real_mavic3pro.json | detection share below which the fixed setting stops beating the repeater | old: ~0.40
+\newcommand{\ccAcold}{\TBD} % results/exp56_channel_count.json | told 36: cold without any_modulus | old: 0.335
+\newcommand{\ccAcoldOn}{\TBD} % results/exp56_channel_count.json | told 36: cold with any_modulus | old: 0.722
+\newcommand{\ccAcarry}{\TBD} % results/exp56_channel_count.json | told 36: carry without any_modulus | old: 0.612
+\newcommand{\ccAcarryOn}{\TBD} % results/exp56_channel_count.json | told 36: carry with any_modulus | old: 0.903
+\newcommand{\ccAiou}{\TBD} % results/exp56_channel_count.json | told 36: iou without any_modulus | old: 0.289
+\newcommand{\ccAiouOn}{\TBD} % results/exp56_channel_count.json | told 36: iou with any_modulus | old: 0.998
+\newcommand{\ccBcold}{\TBD} % results/exp56_channel_count.json | told 37: cold without any_modulus | old: 0.764
+\newcommand{\ccBcoldOn}{\TBD} % results/exp56_channel_count.json | told 37: cold with any_modulus | old: 0.793
+\newcommand{\ccBcarry}{\TBD} % results/exp56_channel_count.json | told 37: carry without any_modulus | old: 0.949
+\newcommand{\ccBcarryOn}{\TBD} % results/exp56_channel_count.json | told 37: carry with any_modulus | old: 0.932
+\newcommand{\ccBiou}{\TBD} % results/exp56_channel_count.json | told 37: iou without any_modulus | old: 0.891
+\newcommand{\ccBiouOn}{\TBD} % results/exp56_channel_count.json | told 37: iou with any_modulus | old: 0.914
+\newcommand{\ccCcold}{\TBD} % results/exp56_channel_count.json | told 40: cold without any_modulus | old: 0.590
+\newcommand{\ccCcoldOn}{\TBD} % results/exp56_channel_count.json | told 40: cold with any_modulus | old: 0.733
+\newcommand{\ccCcarry}{\TBD} % results/exp56_channel_count.json | told 40: carry without any_modulus | old: 0.931
+\newcommand{\ccCcarryOn}{\TBD} % results/exp56_channel_count.json | told 40: carry with any_modulus | old: 0.920
+\newcommand{\ccCiou}{\TBD} % results/exp56_channel_count.json | told 40: iou without any_modulus | old: 0.844
+\newcommand{\ccCiouOn}{\TBD} % results/exp56_channel_count.json | told 40: iou with any_modulus | old: 0.914
+\newcommand{\ccDcold}{\TBD} % results/exp56_channel_count.json | told 41: cold without any_modulus | old: 0.388
+\newcommand{\ccDcoldOn}{\TBD} % results/exp56_channel_count.json | told 41: cold with any_modulus | old: 0.746
+\newcommand{\ccDcarry}{\TBD} % results/exp56_channel_count.json | told 41: carry without any_modulus | old: 0.625
+\newcommand{\ccDcarryOn}{\TBD} % results/exp56_channel_count.json | told 41: carry with any_modulus | old: 0.896
+\newcommand{\ccDiou}{\TBD} % results/exp56_channel_count.json | told 41: iou without any_modulus | old: 0.333
+\newcommand{\ccDiouOn}{\TBD} % results/exp56_channel_count.json | told 41: iou with any_modulus | old: 0.925
+\newcommand{\ccEcold}{\TBD} % results/exp56_channel_count.json | told 48: cold without any_modulus | old: 0.386
+\newcommand{\ccEcoldOn}{\TBD} % results/exp56_channel_count.json | told 48: cold with any_modulus | old: 0.742
+\newcommand{\ccEcarry}{\TBD} % results/exp56_channel_count.json | told 48: carry without any_modulus | old: 0.644
+\newcommand{\ccEcarryOn}{\TBD} % results/exp56_channel_count.json | told 48: carry with any_modulus | old: 0.899
+\newcommand{\ccEiou}{\TBD} % results/exp56_channel_count.json | told 48: iou without any_modulus | old: 0.386
+\newcommand{\ccEiouOn}{\TBD} % results/exp56_channel_count.json | told 48: iou with any_modulus | old: 0.940
+\newcommand{\ccThirtySixCarryOff}{\TBD} % results/exp56_channel_count.json | told 36, carry, default (exp46 or exp56) | old: 0.612 (exp46: 0.605)
+\newcommand{\ccFortyOneCarryOff}{\TBD} % results/exp56_channel_count.json | told 41, carry, default | old: 0.625
+\newcommand{\ccCarryOnRange}{\TBD} % results/exp56_channel_count.json | carry with any_modulus, range over told 36-48 | old: 0.896-0.932
+\newcommand{\ccThirtySixIouOff}{\TBD} % results/exp56_channel_count.json | told 36, IoU cold, default | old: 0.289
+\newcommand{\ccThirtySixIouOn}{\TBD} % results/exp56_channel_count.json | told 36, IoU cold, any_modulus | old: 0.998
+\newcommand{\ccCostRight}{\TBD} % results/exp56_channel_count.json | carry cost when told the right count (range) | old: 0.01-0.02
+\newcommand{\shAm}{\TBD} % results/exp52_share_rate.json | alpha 0.02: segments.nodes mean | old: 0.97
+\newcommand{\shAw}{\TBD} % results/exp52_share_rate.json | alpha 0.02: nodes_min | old: 0.64
+\newcommand{\shAa}{\TBD} % results/exp52_share_rate.json | alpha 0.02: nodes_by_since 200-1000 | old: 0.56
+\newcommand{\shAb}{\TBD} % results/exp52_share_rate.json | alpha 0.02: nodes_by_since >1000 | old: 0.45
+\newcommand{\shBm}{\TBD} % results/exp52_share_rate.json | alpha 0.005: segments.nodes mean | old: 0.99
+\newcommand{\shBw}{\TBD} % results/exp52_share_rate.json | alpha 0.005: nodes_min | old: 0.68
+\newcommand{\shBa}{\TBD} % results/exp52_share_rate.json | alpha 0.005: nodes_by_since 200-1000 | old: 0.76
+\newcommand{\shBb}{\TBD} % results/exp52_share_rate.json | alpha 0.005: nodes_by_since >1000 | old: 0.45
+\newcommand{\shCm}{\TBD} % results/exp52_share_rate.json | alpha 0.002: segments.nodes mean | old: 1.00
+\newcommand{\shCw}{\TBD} % results/exp52_share_rate.json | alpha 0.002: nodes_min | old: 0.78
+\newcommand{\shCa}{\TBD} % results/exp52_share_rate.json | alpha 0.002: nodes_by_since 200-1000 | old: 1.00
+\newcommand{\shCb}{\TBD} % results/exp52_share_rate.json | alpha 0.002: nodes_by_since >1000 | old: 0.57
+\newcommand{\shDm}{\TBD} % results/exp52_share_rate.json | alpha 0.0005: segments.nodes mean | old: 1.00
+\newcommand{\shDw}{\TBD} % results/exp52_share_rate.json | alpha 0.0005: nodes_min | old: 1.00
+\newcommand{\shDa}{\TBD} % results/exp52_share_rate.json | alpha 0.0005: nodes_by_since 200-1000 | old: 1.00
+\newcommand{\shDb}{\TBD} % results/exp52_share_rate.json | alpha 0.0005: nodes_by_since >1000 | old: 1.00
+\newcommand{\shEm}{\TBD} % results/exp52_share_rate.json | alpha 0: segments.nodes mean | old: 1.00
+\newcommand{\shEw}{\TBD} % results/exp52_share_rate.json | alpha 0: nodes_min | old: 1.00
+\newcommand{\shEa}{\TBD} % results/exp52_share_rate.json | alpha 0: nodes_by_since 200-1000 | old: 1.00
+\newcommand{\shEb}{\TBD} % results/exp52_share_rate.json | alpha 0: nodes_by_since >1000 | old: 1.00
+\newcommand{\shFm}{\TBD} % results/exp52_share_rate.json | alpha 0.02 detections only: segments.nodes mean | old: 1.00
+\newcommand{\shFw}{\TBD} % results/exp52_share_rate.json | alpha 0.02 detections only: nodes_min | old: 1.00
+\newcommand{\shFa}{\TBD} % results/exp52_share_rate.json | alpha 0.02 detections only: nodes_by_since 200-1000 | old: 1.00
+\newcommand{\shFb}{\TBD} % results/exp52_share_rate.json | alpha 0.02 detections only: nodes_by_since >1000 | old: 1.00
+\newcommand{\shareDefaultDev}{\TBD} % results/exp52_share_rate.json | alpha 0.02 every slot, device segments mean | old: 0.97
+\newcommand{\shareDefaultWorst}{\TBD} % results/exp52_share_rate.json | worst device segment | old: 0.64
+\newcommand{\shareDefaultTwoHundred}{\TBD} % results/exp52_share_rate.json | after 200-1000 empty slotframes | old: 0.56
+\newcommand{\shareSmallDev}{\TBD} % results/exp52_share_rate.json | alpha 0.002 mean | old: 1.00
+\newcommand{\shareOnDetDev}{\TBD} % results/exp52_share_rate.json | on-detection mean | old: 1.00
+\newcommand{\shareOnDetWorst}{\TBD} % results/exp52_share_rate.json | on-detection worst | old: 1.00
+\newcommand{\shareOnDetTwoHundred}{\TBD} % results/exp52_share_rate.json | on-detection, 200-1000 empty | old: 1.00
+\newcommand{\misspecTopOneAtAssumed}{\TBD} % results/exp64_robustness.json | panel A: top-1 at true p_d = assumed 0.8
+\newcommand{\misspecTopOneLow}{\TBD} % results/exp64_robustness.json | panel A: top-1 at the lowest true p_d
+\newcommand{\misspecLowPd}{\TBD} % results/exp64_robustness.json | panel A: lowest true p_d in the grid
+\newcommand{\burstyTopOneDelta}{\TBD} % results/exp64_robustness.json | panel B: top-1 bursty minus i.i.d. at matched p_d
+\newcommand{\ablTopGroup}{\TBD} % B5 real-link expert ablation (new, exp61-style) | name of the expert group whose removal costs most (text)
+\newcommand{\ablTopCost}{\TBD} % B5 real-link expert ablation (new, exp61-style) | mean top-1 cost of removing it
+\newcommand{\ablUnivOnly}{\TBD} % B5 real-link expert ablation (new, exp61-style) | mean top-1, universal experts alone
+\newcommand{\diffMarginTrend}{\TBD} % B3 difficulty analysis (new) | "grows" / "does not grow" (text)
+\newcommand{\diffSlope}{\TBD} % B3 difficulty analysis (new) | slope of margin vs entropy rate
+\newcommand{\diffRho}{\TBD} % B3 difficulty analysis (new) | Spearman rho
+\newcommand{\runtimeMedian}{\TBD} % B6 runtime on real links (exp25-style) | median ms per slot, real links, full predictor | old: 3-8 (Phantom 3, exp56)
+\newcommand{\runtimePninetyfive}{\TBD} % B6 runtime on real links (exp25-style) | 95th percentile ms per slot
+\newcommand{\runtimeColdStart}{\TBD} % B6 runtime on real links (exp25-style) | ms per slot, first five hops, Phantom 3 | old: ~25
+\newcommand{\idClaimsTotal}{\TBD} % results/exp44_rfuav.json | total algebraic claims (exp44+exp47) | old: 29
+\newcommand{\idClaimsHeld}{\TBD} % results/exp44_rfuav.json | claims held | old: 26
+\newcommand{\idFailOne}{\TBD} % results/exp44_rfuav.json | failure 1 (text: family, radio, condition, held share) | old: lfsr, FlySky FS-i6X, very noisy (0.49)
+\newcommand{\idFailTwo}{\TBD} % results/exp44_rfuav.json | failure 2 | old: lcg_full, Futaba T10J, noisy (0.56)
+\newcommand{\idFailThree}{\TBD} % results/exp44_rfuav.json | failure 3 | old: lcg_full, Futaba T10J, very noisy (0.47)
+\newcommand{\idClaimTestOutcome}{\TBD} % results/exp44_rfuav.json | text: whether claim_stands refuted each failed claim, e.g. "refuted it within N hops"
+\newcommand{\idRfuavLcgClaims}{\TBD} % results/exp44_rfuav.json | RFUAV lcg_full claims | old: 20
+\newcommand{\idRfuavLcgHeld}{\TBD} % results/exp44_rfuav.json | held | old: 18
+\newcommand{\idRfuavLcgFailed}{\TBD} % results/exp44_rfuav.json | failed | old: 2
+\newcommand{\idRfuavLfsrClaims}{\TBD} % results/exp44_rfuav.json | RFUAV lfsr claims | old: 1
+\newcommand{\idRfuavLfsrHeld}{\TBD} % results/exp44_rfuav.json | held | old: 0
+\newcommand{\idRfuavLfsrFailed}{\TBD} % results/exp44_rfuav.json | failed | old: 1
+\newcommand{\switchFound}{\TBD} % results/exp44_rfuav.json | DJI table changes found | old: 13
+\newcommand{\switchTotal}{\TBD} % results/exp44_rfuav.json | DJI table changes | old: 13
+\newcommand{\switchFalseDji}{\TBD} % results/exp44_rfuav.json | false alarms on DJI radios | old: 0
+\newcommand{\switchFalseOther}{\TBD} % results/exp44_rfuav.json | false alarms on other radios | old: 7
+\newcommand{\switchFalseOtherWhere}{\TBD} % results/exp44_rfuav.json | text: where | old: FlySky EL-18 (1), Futaba T10J (6)
+\newcommand{\switchMaxDelay}{\TBD} % results/exp44_rfuav.json | max detection delay (hops) | old: 4
+\newcommand{\confRfuavCapCov}{\TBD} % results/exp44_rfuav.json | conformal coverage range, RFUAV as captured | old: 0.97-1.00
+\newcommand{\confRfuavCapSize}{\TBD} % results/exp44_rfuav.json | mean set size / M | old: 0.15
+\newcommand{\confRfuavVNCov}{\TBD} % results/exp44_rfuav.json | coverage, very noisy | old: 0.91-1.00
+\newcommand{\confRfuavVNSize}{\TBD} % results/exp44_rfuav.json | set size / M, very noisy | old: 0.26
+\newcommand{\idTampClaims}{\TBD} % results/exp47_tampere_recordings.json | Tampere algebraic claims | old: 8
+\newcommand{\idTampLcgClaims}{\TBD} % results/exp47_tampere_recordings.json | Tampere lcg_full claims | old: 8
+\newcommand{\idTampLcgHeld}{\TBD} % results/exp47_tampere_recordings.json | held | old: 8
+\newcommand{\idTampLcgFailed}{\TBD} % results/exp47_tampere_recordings.json | failed | old: 0
+\newcommand{\confTampCov}{\TBD} % results/exp47_tampere_recordings.json | conformal coverage range, Tampere | old: 0.93-1.00
+\newcommand{\confTampSize}{\TBD} % results/exp47_tampere_recordings.json | set size / M | old: 0.13
+\newcommand{\idAbstainBt}{\TBD} % results/exp54_bluetooth_rusins.json | bank abstentions / windows | old: 290/292
+\newcommand{\idAbstainLora}{\TBD} % results/exp53_lorawan_loed.json | bank abstentions / windows | old: 189/200
+\newcommand{\idAbstainBleTwo}{\TBD} % results/exp50_ble_insectt.json | bank abstentions on CSA#2 windows | old: not reported before

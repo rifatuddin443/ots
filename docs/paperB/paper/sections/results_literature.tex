@@ -1,0 +1,133 @@
+% ============================================================== Results: literature protocol
+\section{Results: The Trained Predictors Under Their Own Protocol}\label{sec:lit}
+
+\subsection{Protocol}
+The hop predictors in the literature are trained on the emitter they predict. We
+compare them under that protocol. Each recording is split in time. The networks train
+on the first half, with the reference channels as labels and the detection maps of all
+sensor conditions as inputs, and every method is scored on the second half. The
+predictor and the training-free baselines run online over the whole stream and never
+see a label. The numbers of this section are therefore not comparable with those of
+Section~\ref{sec:cold}: here the predictor has seen half a recording before it is
+scored.
+
+\subsection{The re-implemented predictors}
+We re-implement six published predictors from their papers' descriptions of inputs and
+architecture; the full texts of several are paywalled, so the implementations follow
+the abstracts and not the authors' code or hyperparameters. (i) A TCN on per-slot hop
+coordinates, after \cite{li2026uav}. (ii) A TCN-GRU on the detected hop sequence, after
+\cite{zhong2024novel}, with a search over four configurations on a held-out part of the
+training half standing in for Bayesian optimisation. (iii) A CNN-LSTM over the
+per-slot detection map, pretrained on synthetic hops from our generator library and
+fine-tuned on the link, after \cite{basak2024spectrum}. (iv) A CNN over the recent
+detection map with the last hop indices fed through self-attention, after
+\cite{li2026short}. (v) A Transformer over delay vectors of the hop sequence, after
+\cite{cao2025high}. (vi) Bluetooth LE CSA\#1 parameter recovery, after
+\cite{karoliny2023predicting}, which is training-free. The papers predict a
+time-frequency picture or a frequency. To score all methods alike, every network
+outputs a distribution over the channel raster and is trained with cross-entropy on
+the next channel. Each sees a window of 32 slots. Each network's hyperparameters were searched with the same budget; the grids and chosen settings are in the supplementary material (B4).
+
+% Table S1 (supplementary): hyperparameter search per network, macros \hp*Grid/\hp*Chosen in numbers.tex (B4).
+
+\subsection{Results}
+\paperBtable{literature}{%
+\begin{table*}[!t]
+\caption{Second half of each recording, networks trained on the first half: mean
+next-hop top-1 by link group. TCN-GRU, CNN-LSTM, CNN+att.\ (CNN with temporal attention
+and a hop prior), Transf.\ (phase-space Transformer); BLE rec.\ is BLE CSA\#1 parameter
+recovery (training-free).}\label{tab:literature}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+Data (links) & Condition & OTS & TCN & TCN-GRU & CNN-LSTM & CNN+att. & Transf. & BLE rec. & Lag & PPM-C \\
+\midrule
+RFUAV tables (9) & as captured & \lRtOts & \lRtTcn & \lRtTcngru & \lRtCnnlstm & \lRtCnnatt & \lRtTrans & \lRtBle & \lRtLag & \lRtPpm \\
+RFUAV tables (9) & very noisy & \lRtvOts & \lRtvTcn & \lRtvTcngru & \lRtvCnnlstm & \lRtvCnnatt & \lRtvTrans & \lRtvBle & \lRtvLag & \lRtvPpm \\
+RFUAV affine (7) & as captured & \lRaOts & \lRaTcn & \lRaTcngru & \lRaCnnlstm & \lRaCnnatt & \lRaTrans & \lRaBle & \lRaLag & \lRaPpm \\
+RFUAV affine (7) & very noisy & \lRavOts & \lRavTcn & \lRavTcngru & \lRavCnnlstm & \lRavCnnatt & \lRavTrans & \lRavBle & \lRavLag & \lRavPpm \\
+Tampere const.\ step (8) & as recorded & \lTcOts & \lTcTcn & \lTcTcngru & \lTcCnnlstm & \lTcCnnatt & \lTcTrans & \lTcBle & -- & \lTcPpm \\
+Tampere const.\ step (8) & contested & \lTccOts & \lTccTcn & \lTccTcngru & \lTccCnnlstm & \lTccCnnatt & \lTccTrans & \lTccBle & -- & \lTccPpm \\
+Tampere sweep (1) & contested & \lTscOts & \lTscTcn & \lTscTcngru & \lTscCnnlstm & \lTscCnnatt & \lTscTrans & \lTscBle & -- & \lTscPpm \\
+Tampere BLE (1) & contested & \lTbcOts & \lTbcTcn & \lTbcTcngru & \lTbcCnnlstm & \lTbcCnnatt & \lTbcTrans & \lTbcBle & -- & \lTbcPpm \\
+Tampere Yuneec (2) & as recorded & \lTyOts & \lTyTcn & \lTyTcngru & \lTyCnnlstm & \lTyCnnatt & \lTyTrans & \lTyBle & -- & \lTyPpm \\
+6TiSCH devices (15) & logged & \lTsOts & \lTsTcn & \lTsTcngru & \lTsCnnlstm & \lTsCnnatt & \lTsTrans & \lTsBle & -- & \lTsPpm \\
+\bottomrule
+\end{tabular}
+\end{table*}}
+
+\emph{RFUAV.} Over the 16 controllers the predictor averages \litOtsRfuav{} on the
+second halves (\litOtsRfuavVN{} very noisy), against \litBestNetRfuav{}
+(\litBestNetRfuavVN{}) for the best network, the TCN-GRU (Table~\ref{tab:literature}). On
+the affine radios the TCN and TCN-GRU match the predictor as captured (both learn a
+fixed map from a hundred examples) and fall behind it very noisy. The difference is on
+the DJI radios, whose tables change after the training half: there the predictor
+reaches \litOtsDji{} as captured, the networks \litNetDjiRange{}. A network trained on one
+table has learned that table, not how to find the next one.
+
+\emph{Tampere.} A Tampere recording gives a network only 23 to 99 labelled hops in its
+first half. The papers' protocol cannot work well on so little: on six links a quarter
+to three quarters of the test hops go to channels absent from the training half. We
+therefore also train each network on simulated hoppers of the recorded kinds at the
+link's $M$, and on simulated hoppers followed by the first half. Over the 12 links the
+predictor averages \litOtsTamp{} as recorded; the best network, the TCN trained on both
+sources, averages \litBestNetTamp{}, and on the first half alone the best is
+\litBestNetTampHalf{}. Under contested loss the predictor keeps \litOtsTampCon{} against
+\litBestNetTampCon{} for the best network, and it beats every method on
+\litOtsTampConWins{} of the 12 links.
+
+\emph{6TiSCH.} On the single devices the predictor reaches \litOtsTsch{}, against
+\litBestNetTsch{} for the best network and \litBleTsch{} for BLE parameter recovery, which
+assumes exactly the constant-step rule that a four-channel TSCH cycle is.
+
+\emph{LoRaWAN and classic Bluetooth.} Trained on the first half of 12 LoRaWAN devices,
+the best network reaches \litBestNetLora{} against the predictor's \litOtsLora{}; on 9
+Bluetooth segments the best network reaches \litBestNetBt{} against \litOtsBt{}. On keyed
+hoppers no method has much to learn from.
+
+\paperBfigwide{paperB_literature}{\textwidth}{Literature protocol, per link: OTS and
+the six re-implemented predictors on the second half of each recording. (a)~RFUAV as
+captured; (b)~Tampere as recorded and under contested loss, for the three training
+sources.}{fig:literature}
+
+\subsection{When the table changes}
+The DJI result suggests a direct test of the claim that a trained predictor does not
+survive a change of hop table. On each DJI radio we split at the first table change
+located by the switch tracker instead of at the midpoint, train on the old table and
+score on the new one. The predictor averages \tcOtsNewTable{} on the new tables and the
+networks \tcNetNewTableRange{}. A reviewer will ask whether fine-tuning fixes this, as
+transfer learning does in \cite{basak2024spectrum,zhu2023deep}. We therefore add an arm
+that fine-tunes each network on the first $k$ hops of the new table,
+$k\in\{\tcFineTuneKs\}$, and score the rest. With $k=\tcFineTuneKmid{}$ the best
+fine-tuned network reaches \tcFineTuneBest{}; the predictor needs no labels for the new
+table and reaches \tcOtsAfterK{} on the same hops (Fig.~\ref{fig:tablechange}).
+% B4 / literature_B7 action 4: the fine-tune-after-table-change arm is new; this
+% paragraph is a skeleton until the experiment exists.
+
+\paperBfig{paperB_table_change}{\columnwidth}{DJI radios: top-1 on the hops after a
+table change against the number $k$ of labelled hops of the new table used for
+fine-tuning. The predictor uses no labels.}{fig:tablechange}
+
+\subsection{Generators the networks were not trained on}
+On simulated hoppers, with the networks trained on simulated hoppers of the same kinds
+and evaluated under the contested sensor ($M=32$ and 45, 240 slots, second half), the
+predictor reaches \simLitOtsConst{} on constant steps, \simLitOtsSweep{} on reflected
+sweeps, \simLitOtsTable{} on random tables of period 20--64 and \simLitOtsBle{} on
+Bluetooth LE, against at most \simLitBestNetConst{}, \simLitBestNetSweep{},
+\simLitBestNetTable{} and \simLitBestNetBle{} for the networks. On random tables every
+network is at \simLitNetTable{}, the chance level: a new table is a generator it has not
+seen.
+
+\subsection{Where the predictor loses}
+On the Phantom 3, a TCN trained on the set-up recording reaches \phantomTcnCarry{}
+against \phantomOtsCarry{} for the predictor with state carried; CNNs trained on the link
+reach a 25\,ms IoU of \phantomCnnIou{} against \phantomOtsIou{}. The networks saw the
+identical rule in training. Y.~Li et al.\ report a label-prediction score of 0.903 on
+this dataset \cite{li2026short}; its definition and their split are not in the abstract,
+so our numbers cannot be read as beating or matching it. On the Mambo under contested
+loss a TCN trained on its own first half reaches \litMamboTcnCon{}, a follower that
+knows the Bluetooth standard \litMamboFollowerCon{}, and the predictor \litMamboOtsCon{}.
+On the Yuneec links nobody does well: as recorded PPM-C reaches \litYuneecPpm{} and the
+predictor \litYuneecOts{}; under contested loss the TCN-GRU reaches \litYuneecTcngruCon{} and
+the predictor \litYuneecOtsCon{} (chance 0.067).

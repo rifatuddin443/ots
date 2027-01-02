@@ -1,0 +1,62 @@
+% ============================================================== Identification on real links
+\section{Identification on Real Links}\label{sec:ident}
+
+\subsection{What a claim means here}
+Besides predicting, the bank names a generator family once the evidence is strong. On
+real links there is no ground-truth family: nobody published these radios' generators.
+We therefore judge a declaration by what it promises. Naming an exact family (an LFSR,
+a full-state LCG, a weak seed) is a claim that the next hops can be computed. We say a
+claim \emph{holds} when the bank's own forecast after the declaration is right on at
+least 90\,\% of the later hops. An affine map modulo $M$ is a full-state LCG, so a
+declaration of the LCG family on a constant-step or affine radio is literally correct;
+the bank reports it as an LCG, not by the radio's name.
+
+\subsection{Claims}
+Table~\ref{tab:claims} lists the declarations. Of \idClaimsTotal{} algebraic claims,
+\idClaimsHeld{} held. The failures were \idFailOne{}, \idFailTwo{} and \idFailThree{}. All
+three are in the noisy conditions, on radios whose stream is not exactly the declared
+family: the Futaba T10J inserts its fixed point once per cycle, which breaks the
+affine map on about 5\,\% of hops, and the FlySky FS-i6X cycles a 16-entry table rather
+than running an LFSR. We have not established how each false fit arose. In each case the claim test of
+Section~\ref{sec:bank} \idClaimTestOutcome{}. On the Tampere links the bank made
+\idTampClaims{} claims, all of which held.
+
+\paperBtable{claims}{%
+\begin{table}[!t]
+\caption{Algebraic claims on real links and whether they held (forecast right on at
+least 90\,\% of later hops).}\label{tab:claims}
+\centering\footnotesize
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Dataset & Family declared & Claims & Held & Failed \\
+\midrule
+RFUAV & full-state LCG & \idRfuavLcgClaims & \idRfuavLcgHeld & \idRfuavLcgFailed \\
+RFUAV & LFSR & \idRfuavLfsrClaims & \idRfuavLfsrHeld & \idRfuavLfsrFailed \\
+Tampere & full-state LCG & \idTampLcgClaims & \idTampLcgHeld & \idTampLcgFailed \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\subsection{Saying ``unknown'' on keyed hoppers}
+On the keyed controls the right answer is ``unknown''. An earlier version of the bank
+named a family on 291 of 292 Bluetooth windows and 156 of 200 LoRaWAN windows: the
+chaos and Markov experts fitted incidental low-order structure and won the posterior.
+With these two treated as floor families (Section~\ref{sec:bank}), the bank abstains
+on \idAbstainBt{} Bluetooth windows and \idAbstainLora{} LoRaWAN windows, and on
+\idAbstainBleTwo{} BLE CSA\#2 windows. Over all keyed-control windows it abstains on
+\idAbstainShare{}. Prediction is unchanged by the gate, because the gate acts only on what
+the bank declares. On the simulated generator families the gate is off, and no
+simulated identification result changes.
+
+\subsection{Switch tracking}
+The only generator changes in the real data are the DJI table changes on RFUAV and the
+Mavic Pro's step change on Tampere. A switch tracker, a run-length posterior over
+banks anchored at candidate change points, found \switchFound{} of the \switchTotal{}
+DJI table changes in the first 400 slots, with \switchFalseDji{} false alarms on the DJI
+radios and \switchFalseOther{} on the others (\switchFalseOtherWhere{}). The detection
+delay was at most \switchMaxDelay{} hops. This is a small test: \switchTotal{} changes on five radios.
+
+\emph{Conformal sets.} The predictor's 90\,\% conformal sets covered the next hop on
+\confRfuavCapCov{} of hops per RFUAV radio as captured (mean size \confRfuavCapSize{} of
+the channels), \confRfuavVNCov{} very noisy (\confRfuavVNSize{}) and \confTampCov{} on
+Tampere (\confTampSize{}). These intervals cover sensor noise only.

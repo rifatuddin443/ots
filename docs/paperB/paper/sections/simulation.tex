@@ -1,0 +1,55 @@
+% ============================================================== Simulation sanity study
+\section{Simulation Check}\label{sec:sim}
+
+Before the real data we check four properties in simulation, where the generator is
+known: how fast the bank identifies a family as $\Pd$ falls, what the sensor-aware
+likelihood buys over a naive one, whether $\Hnull$ catches a keyed generator, and what
+timing jitter costs. Simulated emitters use $M=16$ channels, windows of 100 slots and
+at least 30 seeds per condition; intervals are bootstrap 95\,\% intervals over seeds.
+
+\emph{Identification speed.} With $\Pfa=0.02$ and $\delta=0.05$, the bank identifies the
+LFSR, weak-seed and LCG families in \simHopsIdPdHigh{} hops on average at $\Pd=1$ and
+\simHopsIdPdLow{} hops at $\Pd=0.5$, with accuracy \simIdAccPdLow{} at $\Pd=0.5$. A missed
+hop removes one factor from the likelihood, so the number of hops to a fixed posterior
+threshold grows about as $1/\Pd$ (Fig.~\ref{fig:sim}a). The first-order Markov family
+needs about \simHopsIdMarkovRatio{} times as many hops, because its transition matrix has
+to be estimated from the clean hops before it predicts better than uniform.
+
+\emph{The sensor model.} The naive ablation replaces $e_t$ by a clean-match score
+(zero on detected channels, $\log\epsilon$ elsewhere) and changes nothing else. At
+$\Pfa=0.05$ and $\Pd=0.5$, the sensor-aware bank identifies correctly in
+\simAwareAccPdLow{} of episodes after \simAwareHopsPdLow{} hops, and the naive bank in
+\simNaiveAccPdLow{} after \simNaiveHopsPdLow{} hops (Fig.~\ref{fig:sim}b). At high $\Pd$ the
+two agree. As $\Pd$ falls the naive score treats a missed hop as evidence against the
+true generator and a false alarm as evidence for a wrong one. This is contribution~1
+in its simplest form.
+
+\emph{Keyed generator and $\Hnull$.} On a keyed SHA-256 counter-mode hopper with
+$\Pd=0.85$ and $\Pfa=0.02$, the bank answers ``unknown'' in \simHnullCsprng{} of episodes
+and declares an algebraic family in \simBankHardFalseIdCsprng{}. A pairwise SPRT
+without $\Hnull$ must name some family and does so wrongly in \simSprtFalseIdCsprng{} of
+episodes. The predictor's top-1 on this hopper is \simCsprngTopOne{} against a chance
+level of $1/16$. Four further generators are held out of every expert: PCG32,
+xoshiro128**, MT19937 and the Park--Miller LCG. Their next channel is not a function of
+recent channels, and the predictor stays at \simHeldOutPrngTopOne{} top-1 on them. A
+training-free predictor cannot break these within an episode; we do not claim it
+can.
+
+\emph{Timing jitter.} The pipeline assumes that hop $k$ falls in slot $k$. A real dwell
+jitters, so a long dwell is seen twice and a short one is lost, and the generator's
+output index drifts from the slot index. We simulate dwells with a standard deviation
+of $\sigma$ slots and compare the slot-synchronous bank with one whose enumeration
+experts marginalise over alignment with a banded pair-HMM forward pass. The aligned
+bank assumes a first-order drift model that differs from the renewal process that
+generates the data, and one arm of it uses a fixed generic prior (5\,\% insertions,
+5\,\% deletions) instead of the true $\sigma$. At $\sigma=\simJitterSigma{}$ the
+identification accuracy is \simJitterSync{} (synchronous), \simJitterAligned{} (aligned,
+told $\sigma$) and \simJitterGeneric{} (aligned, generic prior) (Fig.~\ref{fig:sim}c).
+The real drone links in this paper are read with the reference slot clock, so jitter
+enters them only through the front end's slot assignment.
+
+\paperBfigwide{paperB_sim}{\textwidth}{Simulation check. (a)~Hops to identify against
+$\Pd$, per family ($\Pfa=0.02$). (b)~Sensor-aware against naive likelihood: accuracy and
+hops to identify against $\Pd$ ($\Pfa=0.05$). (c)~Identification accuracy against
+timing jitter $\sigma$ for the synchronous and aligned banks. Bootstrap 95\,\% intervals
+over seeds. [exp1, exp7, exp60]}{fig:sim}

@@ -37,3 +37,6 @@ docs/paper/**/*.aux
 docs/paper/**/*.log
 docs/paper/**/*.out
 ots_conference_paper_ieee.zip
+
+# Paper B release bundle (build with: python -m scripts.paperB_release)
+release/

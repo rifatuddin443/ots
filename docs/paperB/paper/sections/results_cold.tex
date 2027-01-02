@@ -1,0 +1,140 @@
+% ============================================================== Results: cold start
+\section{Results: Online Prediction From a Cold Start}\label{sec:cold}
+
+\subsection{Protocol and baselines}
+In this section every method starts knowing nothing about the emitter and is scored on
+every hop it predicts. The engagements are 120 slots on each RFUAV radio (up to six
+disjoint ones per radio), both captures of the Mavic 3 Pro, each stretch (cold) or the
+whole recording (carry) of the Phantom 3, each whole Tampere link, 200-event windows on
+BLE, 200-slotframe windows of the 6TiSCH network listener and 1000-slotframe windows of
+single devices, 400 frame counters per LoRaWAN window and 800 slots per Bluetooth
+window. The metric is next-hop top-1: the share of scored hops whose channel equals the
+predictor's most probable channel. Chance is $1/M$. Where a stream is reported at
+``steady state'' the score is over the last 40 predictions of each window; otherwise it
+is over the whole stream. Intervals are bootstrap 95\,\% intervals over links, with
+paired bootstrap tests between the predictor and the best baseline of each row
+(Holm-corrected).
+
+The training-free baselines learn online as well: \emph{repeat the best lag} (the
+channel seen $P$ hops ago, for the lag $P$ that has matched best so far), PPM-C, a
+first-order Markov predictor, the most-used channel, the same step as the last hop,
+and stay on the last channel. Where a baseline was told more than the predictor, such
+as the link's period or an empty-slot symbol, we say so. On Bluetooth LE we also run
+parameter recovery after \cite{karoliny2023predicting}. The method we evaluate is
+labelled OTS in the tables and figures.
+
+\paperBtable{unified}{%
+\begin{table*}[!t]
+\caption{Mean next-hop top-1 per dataset and condition, cold start. ``Best free'' is the
+training-free baseline with the highest mean in that row. $\Delta$ is OTS minus the best
+free baseline with a paired bootstrap 95\,\% interval over links. Difficulty: hop-rule
+entropy rate and table-change rate of the reference stream (B3).}\label{tab:unified}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrlrrr@{}}
+\toprule
+Dataset & Condition & Links & Chance & OTS & Best free (method) & $\Delta$ [95\,\% CI] & Entropy & Changes \\
+\midrule
+RFUAV & as captured & 16 & \uRfuavChance & \uRfuavOtsCap & \uRfuavFreeCap & \uRfuavDeltaCap & \uRfuavEnt & \uRfuavChg \\
+RFUAV & very noisy & 16 & \uRfuavChance & \uRfuavOtsVN & \uRfuavFreeVN & \uRfuavDeltaVN & & \\
+Mavic 3 Pro & as captured & 1 & \uMavicChance & \uMavicOts & \uMavicFree & \uMavicDelta & \uMavicEnt & \uMavicChg \\
+Phantom 3 & carry & 1 & \uPhantomChance & \uPhantomOts & \uPhantomFree & \uPhantomDelta & \uPhantomEnt & \uPhantomChg \\
+Tampere & as recorded & 12 & \uTampChance & \uTampOtsRec & \uTampFreeRec & \uTampDeltaRec & \uTampEnt & \uTampChg \\
+Tampere & contested & 12 & \uTampChance & \uTampOtsCon & \uTampFreeCon & \uTampDeltaCon & & \\
+BLE CSA\#1 & measured sniffer & 6 & \uBleOneChance & \uBleOneOts & \uBleOneFree & \uBleOneDelta & & \\
+6TiSCH & single devices & 15 & 0.250 & \uTschDevOts & \uTschDevFree & \uTschDevDelta & & \\
+6TiSCH & network listener & 1 & 0.250 & \uTschNetOts & \uTschNetFree & \uTschNetDelta & & \\
+\midrule
+BLE CSA\#2 & keyed control & 12 & \uBleTwoChance & \uBleTwoOts & \uBleTwoFree & \uBleTwoDelta & & \\
+LoRaWAN & keyed control & 40 & \uLoraChance & \uLoraOts & \uLoraFree & \uLoraDelta & & \\
+Classic BT & keyed control & \rusinsNstreams & \uBtChance & \uBtOts & \uBtFree & \uBtDelta & & \\
+\bottomrule
+\end{tabular}
+\end{table*}}
+
+Table~\ref{tab:unified} collects the cold-start results, and Fig.~\ref{fig:unified}
+shows them per link. Over the drone links the predictor's mean top-1 is
+\unifiedOtsDroneMean{}, against \unifiedBestFreeDroneMean{} for the best training-free
+baseline. The rest of this section goes through the datasets.
+
+\paperBfigwide{paperB_unified}{\textwidth}{Cold-start next-hop top-1 per link, all
+datasets: OTS against the best training-free baseline of each dataset, with chance
+marked. Links are grouped by dataset and sorted by difficulty.}{fig:unified}
+
+\subsection{RFUAV controllers}
+As captured, the predictor averages \rfuavOtsCaptured{} over the 16 radios, against
+\rfuavBestFreeCaptured{} for repeating the best lag; very noisy, \rfuavOtsVeryNoisy{}
+against \rfuavBestFreeVeryNoisy{}. The gain comes from the seven radios with an affine
+rule (FrSky, Futaba): there the predictor reaches \rfuavOtsAffineCap{} as captured and
+\rfuavOtsAffineVN{} very noisy, against \rfuavLagAffineCap{} and \rfuavLagAffineVN{} for the
+lag repeater. Rule search locks within a few hops, while a repeater needs a whole
+period (22--47 hops) first. On the nine table radios the two are level as captured
+(\rfuavOtsTableCap{} against \rfuavLagTableCap{}) and close very noisy
+(\rfuavOtsTableVN{} against \rfuavLagTableVN{}). On a table, repeating the right lag is
+the right model; the predictor's cycle expert represents the same thing and has to find
+the period first.
+
+\subsection{DJI Mavic 3 Pro}
+The predictor reaches \mavicOtsTopOne{} top-1 (chance 0.031). PPM-C, told which slots
+were empty, reaches \mavicPpmOobTopOne{}; the difference is \mavicDiffPpm{} (Holm-corrected
+$p=\mavicDiffPpmP{}$). A repeater told the 12-slot period reaches \mavicRepeatTopOne{},
+and a TCN trained on the other capture \mavicTcnTopOne{}. Nearly all the predictor's
+errors fall in the first 24 slots after a pattern change; once a pattern has lasted
+24 slots (120\,ms) it is right on \mavicOtsLockedTopOne{} of hops. On this clean link the
+predictor is therefore not better than a good context model given the empty-slot
+symbol. Its advantage appears under noise (Section~\ref{sec:robust}).
+
+\subsection{DJI Phantom 3}
+Starting cold in every 0.1\,s stretch, the predictor reaches \phantomOtsCold{}, and a
+one-line extrapolator that repeats the last step modulo 37 reaches
+\phantomSameStepCold{}: it locks after two hops and is better cold. Carrying state
+across the gaps, the predictor reaches \phantomOtsCarry{} against \phantomSameStepCarry{}
+for the extrapolator and \phantomPpmCarry{} for PPM-C, which needs a full 36-hop cycle
+before it can predict at all. From nothing, the predictor is right on
+\phantomOtsAfterFour{} of hops once it has seen four and on \phantomOtsAfterNine{} from nine
+on. What it adds over the extrapolator is that it need not be told the kind of rule:
+the same settings handle the Mavic 3 Pro's sweeps, where a fixed step means nothing. A
+TCN trained on the set-up recording does better than both (Section~\ref{sec:lit}).
+
+\subsection{Tampere}
+As recorded, the predictor averages \tampOtsRecorded{} over the 12 links, against
+\tampSameStepRecorded{} for repeating the last step and \tampPpmRecorded{} for PPM-C. It is
+\tampOtsConstStep{} on the eight constant-step DJI links, \tampOtsMavicPro{} on the Mavic
+Pro's reflected sweep, with its misses just after the step change, and
+\tampOtsMambo{} on the Mambo. On the two Yuneec links it is \tampOtsYuneecStrong{} and
+\tampOtsYuneecWeak{}, against \tampPpmYuneecStrong{} and \tampPpmYuneecWeak{} for PPM-C
+(chance 0.067). Under contested loss the mean is \tampOtsContested{}: the constant-step
+links keep \tampOtsConstStepContested{}, while repeating the last step falls to
+\tampSameStepContested{}. The constant steps are easy when every hop is seen; they are not
+easy for a predictor that must find them among false alarms and misses.
+
+\subsection{Bluetooth LE}
+On the six CSA\#1 connections, with the measured sniffer, the predictor learns each
+connection from scratch and reaches \bleOneOtsSteady{} over the last 40 events of each
+window (\bleOneOtsWhole{} over the whole window), against \bleOnePpmSteady{} for PPM-C,
+\bleOneMarkovSteady{} for Markov-1 and \bleOneRecoverySteady{} for BLE parameter recovery
+(chance 0.055). On the twelve CSA\#2 connections every method stays at chance:
+\bleTwoOtsSteady{} for the predictor against a chance level of 0.077. This is the
+expected result for a keyed permutation.
+
+\subsection{6TiSCH}
+On single devices, heard in about 2\,\% of slotframes, the predictor reaches
+\tschDevOtsSteady{} at steady state (PPM-C \tschDevPpmSteady{}, Markov-1
+\tschDevMarkovSteady{}, chance 0.25), and \tschNetOtsSteady{} on the network listener. The
+sequence is a four-channel cycle; the difficulty is that nearly every slotframe is
+empty, which the counting baselines cannot bridge. These numbers use the default
+every-slot share; within 1000-slotframe windows the share rule makes no difference.
+Longer silences do (Section~\ref{sec:robust}).
+
+\subsection{Keyed controls: LoRaWAN and classic Bluetooth}
+On LoRaWAN the predictor reaches \loraOtsSteady{} over the second half of each window,
+against \loraPpmSteady{} for PPM-C (chance \loraChance{}). On classic Bluetooth it reaches
+\btOtsSteady{} against \btPpmSteady{} for PPM-C (chance \btChance{}). Neither rule is
+represented by any expert, and without the key most hops are not predictable. The
+protocol reference, which is given each standard's algorithm and searches its hidden
+state, reaches \loraRuleSteady{} on the \loraRuleDevices{} LoRaMac-node devices and
+\btRuleSteady{} on classic Bluetooth. Adding it to the mixture as one more expert brings
+the predictor to the same ceiling; removing it returns the predictor to its
+rule-blind score, and the bank, which never holds a protocol expert, abstains on
+\lopoAbstainLora{} LoRaWAN and \lopoAbstainBt{} Bluetooth streams. We report the protocol
+reference as an oracle, because it is told the algorithm.

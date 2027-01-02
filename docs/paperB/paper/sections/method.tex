@@ -1,0 +1,285 @@
+% ============================================================== Method
+\section{Method}\label{sec:method}
+
+The system has two parts that read the same detection stream. The \emph{predictor}
+is a Fixed-Share mixture of experts; its output is a distribution $\hat p_t$ over the
+channel of slot $t+1$. The \emph{identification bank} keeps a posterior over generator
+families and $\Hnull$ and declares a family only when the evidence is strong. The
+predictor is the main output. The bank answers a different question: whether the next
+hops can be \emph{computed} rather than only guessed.
+
+\subsection{Experts}\label{sec:experts}
+An expert $i$ reports, before slot $t$, a predictive distribution $p_{i,t}$ over $c_t$.
+After the slot it receives the reduced emission $e_t$ and, if the slot is clean, the
+detected channel. Its sensor-aware predictive log-likelihood of the observation is
+\begin{equation}\label{eq:expertll}
+\ell_t(i)=\log\sum_{s\in\mathcal C}p_{i,t}(s)\,e_t(s),
+\end{equation}
+which equals $\log P(D_t\mid D_{1:t-1},i)-\log F_t$. The term $\log F_t$ is the same for
+every expert. Table~\ref{tab:experts} lists the experts in the default predictor. They
+fall into four groups.
+
+\begin{table}[!t]
+\caption{Experts in the default predictor. ``ID'' marks the experts that also sit in
+the identification bank; \emph{floor} marks bank members that may not be declared.}
+\label{tab:experts}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.27\columnwidth}p{0.47\columnwidth}p{0.16\columnwidth}@{}}
+\toprule
+Expert & Model class and mechanism & Bank \\
+\midrule
+LFSR & Fibonacci LFSR, lengths 5--7; exact filter over register states & ID$^{a}$ \\
+Filtered LFSR & LFSR through a nonlinear combiner; filter over states (a correlation attack) & ID$^{a}$ \\
+LCG (seed) & truncated LCG; filter over seeds & ID \\
+LCG (full state) & $x\mapsto ax+c \bmod M$; algebraic recovery from 6 clean outputs & ID \\
+Weak seed & small-keyspace PRNG; filter over the keyspace & ID \\
+Chaos & logistic, tent, H\'enon maps; mixture of induced channel HMMs & floor \\
+Markov & first-order transition counts & floor \\
+\midrule
+Rule search & $\approx 10^5$ arithmetic, polynomial, affine, bilinear, lag and bitwise rules mod $M$ & -- \\
+Seed beams & weak-seed and LCG secrets in a $2^{18}$ or full-modulus keyspace & -- \\
+Wide BM & Berlekamp--Massey, lengths up to 32 & --$^{a}$ \\
+$p$-ary BM & linear recurrences over GF($p$) & -- \\
+Without replacement & per-frame permutations & -- \\
+Sub-band & two-level band prediction & -- \\
+\midrule
+Sweep & exact filter over (step, position), wrapped or reflected & -- \\
+Cycle & exact filter over tables of period $\le 128$ & -- \\
+\midrule
+Context mixing & variable-order Markov mixture, orders 0--4, gap-robust & -- \\
+Phase space & delay embedding and nearest neighbours & -- \\
+Barrage & uniform floor & -- \\
+\bottomrule
+\multicolumn{3}{@{}l}{\scriptsize $^{a}$Only when $M$ is a power of two; left out otherwise.}
+\end{tabular}
+\end{table}
+
+\emph{Algebraic and enumeration experts.} Every deterministic family with a
+finite parameter space (LFSR, filtered LFSR, truncated LCG, weak seed) is one exact
+filter. Each candidate parameter setting $j$ generates a channel trajectory
+$x_j(1),x_j(2),\dots$, and the expert keeps log-weights $\log w_j$. In slot $t$,
+\begin{equation}\label{eq:pf}
+\ell_t=\log\sum_j w_j\,e_t(x_j(t)),\qquad
+w_j\leftarrow \frac{w_j\,e_t(x_j(t))}{\sum_{j'}w_{j'}\,e_t(x_{j'}(t))},
+\end{equation}
+and the predictive for slot $t+1$ is $\sum_j w_j\,\delta_{x_j(t+1)}$. For short
+registers this enumeration is a gap-robust Berlekamp--Massey: it keeps a posterior
+across missed hops, where plain Berlekamp--Massey \cite{massey1969shift} needs $2L$
+consecutive clean outputs. The full-state LCG expert solves
+$a\equiv(x_2-x_1)(x_1-x_0)^{-1}\pmod M$ and $c\equiv x_1-ax_0$ from a run of at least six
+consecutive clean outputs, verifies the fit on the whole run, and then predicts
+exactly across gaps. An affine hop rule $x\mapsto ax+c\bmod M$, which several drone
+controllers use, is literally a full-state LCG.
+
+\emph{Rule search.} Rule search runs about $10^5$ candidate rules in parallel: affine
+maps of orders 1 and 3, bilinear maps of order 2, ``repeat the channel $k$ hops ago
+plus $b$'' for $k\le 64$, polynomial finite differences, and, for a power-of-two $M$,
+XOR and rotate-XOR rules. Each rule keeps a short history. A clean slot writes the
+detected channel; any other slot writes the rule's own prediction, so a gap is bridged
+by the rule itself. A rule that still needs a channel it has not seen predicts
+uniformly and loses nothing while it waits. Rules are weighted by their likelihood
+\eqref{eq:expertll}. Two mechanisms keep a correct lock under false alarms. First, a
+rule is dropped only if it is far behind the best rule \emph{and} its own predictions
+have cost it 12 nats against guessing uniformly; a rule that reads a channel 37 hops
+back is therefore not discarded before it can be right. Second, when a clean detection
+contradicts a rule, either the detection is a false alarm, with probability $\varepsilon$
+read off the emission, or the rule's stored history is wrong. Each rule keeps the
+log-odds that its history is right, adding $\log((1-\varepsilon)M)$ for a hit and
+$\log\varepsilon$ for a miss, capped at $-\log 0.003$. When the log-odds turn negative the
+history is overwritten with the observation. An option adds constant steps of any
+modulus between $M/2$ and $M+1$, on any block of channels, with one value optionally
+skipped; $M$ then needs to be only an upper bound on the emitter's channel count
+(Section~\ref{sec:robust}).
+
+\emph{Exact filters for sweeps and tables.} Real drone links often move by a constant
+step, either wrapping around the band or reflecting at its edges, and often cycle a
+short table. Two experts represent these exactly. The \emph{sweep} expert keeps the
+posterior over all $3M^2$ pairs of step and position on a loop of $M$ channels
+(wrapped) and on a loop of $2M$ positions folded onto the band (reflected). The
+\emph{cycle} expert keeps, for every period $P\le 128$ and every table position, a
+posterior over the channel in that table entry; a slot updates the entry it falls on.
+Periods are weighted by how well they have predicted. Both experts use the full
+emission of every slot, so they need no clean slots, and a false alarm never commits
+them to a wrong state. Each redraws its state with a small hazard per slot (0.002 for
+the sweep, 0.02 per table visit for the cycle), which lets it pick up a new step or a
+changed table within a few hops.
+
+\emph{Universal experts.} The context-mixing expert is a variable-order Markov
+mixture of orders 0 to 4, weighted by recent log-loss. It forms a context only from a
+contiguous run of clean single-detection slots ending at the last slot; a miss or a
+false-alarm slot breaks the run, and the model falls back to lower orders until a
+clean run rebuilds. Its tables are therefore not corrupted by a lossy sensor. A
+phase-space expert (delay embedding and nearest neighbours) covers chaotic dynamics
+outside the chaos grid, and a uniform \emph{barrage} expert is the floor for a stream
+with no exploitable structure. Each structured expert degrades to near-uniform on a
+stream it does not match, so the mixture simply moves its weight away.
+
+\subsection{The Fixed-Share mixture}\label{sec:fs}
+The mixture holds weights $w_t(i)$ over $N$ experts and predicts
+\begin{equation}\label{eq:mixpred}
+\hat p_t(c)=\sum_{i=1}^{N}w_t(i)\,p_{i,t}(c).
+\end{equation}
+After slot $t$ it scores each expert by the forecast that expert \emph{reported},
+$\ell_t(i)$ in \eqref{eq:expertll}, and updates
+\begin{align}
+v(i)&\propto w_t(i)\exp\bigl(\eta\,\ell_t(i)\bigr),\label{eq:mw}\\
+w_{t+1}(i)&=(1-\alpha_t)\,v(i)+\alpha_t/N,\label{eq:share}
+\end{align}
+with learning rate $\eta=1$ and share $\alpha_t$. The constant $\log F_t$ cancels in the
+normalisation of \eqref{eq:mw}, so the mixture depends on the reduced emission only.
+The share step \eqref{eq:share} gives every expert a floor of $\alpha_t/N$, so an expert
+that was wrong for a long time can take over within a few hops after the emitter
+changes its pattern \cite{herbster1998tracking}.
+
+Scoring by the reported forecast matters. Some experts change their state inside the
+update (Berlekamp--Massey and the full-state LCG expert recover their parameters
+there). If such an expert were scored with a prediction it had not reported, the
+regret bound below would not apply to it. We found this on 1 of 30 simulated LFSR
+episodes when checking the bound; the implementation now scores every expert by its
+reported forecast, and the recovering experts report their new prediction at once.
+
+\emph{Share on detection.} In the original rule the share is applied in every slot,
+$\alpha_t=\alpha=0.02$. On a sparse stream this is harmful. A 6TiSCH device is heard in
+about 2\,\% of slotframes, so thousands of empty slots can pass between two
+transmissions. On an empty slot every expert's $\ell_t(i)$ is the same, $\log\ru$
+(with no blanked channels), so \eqref{eq:mw} leaves the weights unchanged, but
+\eqref{eq:share} still moves a share $\alpha$ of a locked expert's weight to the others.
+After $n$ empty slots the locked expert's excess weight has shrunk by $(1-\alpha)^n$,
+which for $\alpha=0.02$ and $n=1000$ is about $2\times10^{-9}$. We therefore apply the share
+only on slots that carry a detection:
+\begin{equation}\label{eq:shareondet}
+\alpha_t=\alpha\,\ind[D_t\neq\emptyset].
+\end{equation}
+With \eqref{eq:shareondet} and the plain sensor model, an empty slot leaves the weights
+exactly as they were, so the mixture behaves as Fixed-Share run on the non-empty slots
+alone. Section~\ref{sec:robust} measures the effect on real 6TiSCH streams. No real
+stream we have switches generator during a long silence, so the cost of
+\eqref{eq:shareondet} after such a switch is not measured.
+
+\emph{A regret bound on the detection stream.} The textbook Fixed-Share bound controls
+the log-loss on the true sequence $c_{1:T}$. The mixture never sees that sequence, and
+its weights move on observation likelihoods, so that bound does not apply to what the
+mixture optimises; in simulation it fails on 30--47\,\% of LFSR episodes at strong and
+typical sensors. We state the following bound, proved in the supplementary theory notes, for the
+every-slot share ($\alpha_t\equiv\alpha$). Let $S_T$ be the clean slots among $1..T$, with
+detected channel $\hat c_t$, and $\mathcal M_T$ the slots with two or more detections.
+
+\begin{theorem}[Fixed-Share regret on the detection stream]\label{thm:regret}
+Let $\vartheta=(1-\Pd)\Pfa/(\Pd-\Pfa)$ and $\Lambda=\log(\rd/\ru)$. For $0<\eta\le1$, every
+observation sequence, and every comparator path of experts $i_1,\dots,i_T$ with $k$
+switches,
+\begin{multline*}
+\sum_{t\in S_T}-\log\bigl(\hat p_t(\hat c_t)+\vartheta\bigr)\le
+\sum_{t\in S_T}-\log\bigl(p_{i_t,t}(\hat c_t)+\vartheta\bigr)+\Lambda\,|\mathcal M_T|\\
++\frac1\eta\Bigl[\log N+k\log\frac N\alpha+(T-1-k)\log\frac1{1-\alpha}\Bigr].
+\end{multline*}
+Empty slots contribute nothing.
+\end{theorem}
+
+\emph{Proof sketch.} With $P_{i,t}=\sum_s p_{i,t}(s)e_t(s)$, the recursion
+\eqref{eq:mw}--\eqref{eq:share} is the forward algorithm of a hidden Markov model over
+the identity of the active expert, with transition $(1-\alpha)I+(\alpha/N)\mathbf 1\mathbf 1^\top$
+and emissions $P_{i,t}^\eta$. A path with $k$ switches has prior probability at least
+$N^{-1}(\alpha/N)^k(1-\alpha)^{T-1-k}$. For $\eta\le1$, concavity of $x\mapsto x^\eta$ bounds the
+mixture's observation log-loss by that of the comparator plus $\eta^{-1}$ times the
+negative log prior of its path. On an empty slot all $P_{i,t}$ equal $\ru$. On a clean
+slot detecting $c$, $P_t=(\rd-\ru)(p(c)+\vartheta)$, so the observation log-loss is
+$-\log(p(c)+\vartheta)$ plus a constant common to all predictives. On a slot with two or
+more detections, $P_t\in[\ru,\rd]$, so two predictives differ by at most $\Lambda$.
+Moving those terms to the right gives the bound. \hfill$\square$
+
+\begin{remark}
+If $\Pfa=0$, then $\vartheta=0$, every clean label is the true hop and $\mathcal M_T=\emptyset$:
+the bound is on the true clean-slot log-loss. Otherwise $\vartheta$ is the price of false
+alarms: a clean slot may be a phantom, so no predictive is charged more than
+$-\log\vartheta$ on it. The regret term grows with the full horizon $T$, while the loss is
+summed over the clean slots only, so a low $\Pd$ dilutes the guarantee per observed
+slot. In a simulation check (6 hopper families, 3 sensors, 30 episodes each, comparator
+optimised by dynamic programming) the bound held in every episode. We have not written
+out the corresponding bound for the share-on-detection rule \eqref{eq:shareondet}; the
+theorem as stated covers the every-slot share.
+\end{remark}
+
+\subsection{Identification bank and the none-of-the-above class}\label{sec:bank}
+The bank holds the identification experts of Table~\ref{tab:experts}, one per family,
+and $\Hnull$. It keeps the cumulative reduced log-likelihoods
+$L_t(k)=\sum_{\tau\le t}\ell_\tau(k)$ and the posterior
+\begin{equation}\label{eq:bankpost}
+\pi_t(k)\propto\pi_0(k)\exp L_t(k),\qquad k\in\{0,1,\dots,K\}.
+\end{equation}
+$\Hnull$ is a fitted order-0 (channel occupancy) model. It absorbs weak generic
+structure, so that a flexible family does not win on a stream that merely favours
+some channels. Its prior is floored at $\pi_0(0)=0.15$, so $\Hnull$ wins a tie when there
+is no evidence.
+
+\emph{Stopping.} The bank declares $k^\star=\argmax_k\pi_t(k)$ at the first slot where
+$\pi_t(k^\star)\ge1-\delta$, with $\delta=0.05$ (a mixture SPRT). If $k^\star=0$ the outcome is
+``unknown''. An alternative anytime-valid rule declares $k$ when
+$E_t(k)=P(D_{1:t}\mid H_k)/\max_{j\neq k}P(D_{1:t}\mid H_j)\ge1/\beta$. If the truth is an
+in-bank $H_j$, $E_t(k)$ is at most a likelihood ratio that is a mean-one martingale under
+$H_j$, so by Ville's inequality the probability of ever declaring $k$ over $j$ is at
+most $\beta$. The bound covers in-bank truths only; protection against out-of-bank
+streams rests on $\Hnull$ and is measured, not proved.
+
+\emph{Floor families.} On keyed hoppers the chaos and Markov experts can fit
+incidental low-order structure, such as the short-period low bits of a PRNG or the
+same-channel repeats of Bluetooth adaptive hopping, and win the posterior. We treat
+these two as part of the none-of-the-above floor: they stay in the bank and take
+posterior mass, but a declaration of either is reported as ``unknown''. A family is
+thus declared only when an exact-recovery expert matches.
+
+\emph{Claim test.} A declaration of an exact family is a claim that the next hops can
+be computed. After a declaration the bank tests the claim against its own promise. On
+a clean slot an exact claim can be wrong only through a false alarm, with probability
+$\varepsilon$. The average likelihood ratio of ``right except on a share $\rho$ of hops'',
+$\rho\in\{0.03,0.1,0.25,0.5\}$, against ``right'' is a non-negative martingale with mean
+one if the claim is true. By Ville's inequality a true claim is ever refuted with
+probability at most 0.01, provided $(\Pd,\Pfa)$ are right. Two details avoid known
+false claims: a constant step fits a full-state LCG with multiplier 1 and, until it
+meets a band edge, a reflected sweep, so the bank does not declare the LCG before a
+clean hop has confirmed a wrap-around.
+
+\subsection{The engagement loop}
+Algorithm~\ref{alg:loop} gives one slot of the whole system. The predictor and the bank
+share the experts' per-slot work where they hold the same expert.
+
+\begin{algorithm}[!t]
+\caption{One slot of the predictor and the identification bank}\label{alg:loop}
+\small
+\begin{algorithmic}[1]
+\Require channel set $\mathcal C$, sensor $(\Pd,\Pfa)$, experts $1..N$, bank members
+$0..K$ with prior $\pi_0$, rates $\eta,\alpha$, threshold $\delta$
+\State \textbf{state:} forecasts $p_{i,t}$, weights $w_t$, bank log-likelihoods $L(k)$
+\State $D_t\gets$ detections of slot $t$ \Comment{front end}
+\State $e_t(s)\gets\rd$ if $s\in D_t$, else $\ru$ \Comment{blanked channels: 1}
+\State $\hat c\gets$ the channel in $D_t$ if $|D_t|=1$, else none
+\For{$i=1..N$}
+  \State $\ell_t(i)\gets\log\sum_s p_{i,t}(s)e_t(s)$ \Comment{score reported forecast}
+  \State expert $i$: filter update with $e_t$; if $\hat c$: update history
+  \State $p_{i,t+1}\gets$ expert $i$'s next-slot predictive
+\EndFor
+\State $v(i)\gets w_t(i)\,e^{\eta\ell_t(i)}$; normalise $v$
+\If{$D_t\neq\emptyset$} $w_{t+1}\gets(1-\alpha)v+\alpha/N$ \Comment{share on detection}
+\Else\ $w_{t+1}\gets v$
+\EndIf
+\State $\hat p_{t+1}\gets\sum_i w_{t+1}(i)\,p_{i,t+1}$ \Comment{output: next-hop distribution}
+\For{$k=0..K$} $L(k)\gets L(k)+\ell_t(k)$ \EndFor
+\State $\pi(k)\propto\pi_0(k)\,e^{L(k)}$; $k^\star\gets\argmax_k\pi(k)$
+\If{no declaration yet \textbf{and} $\pi(k^\star)\ge1-\delta$}
+  \State declare $k^\star$, or ``unknown'' if $k^\star=0$ or a floor family
+\EndIf
+\If{a family is declared} update its claim test; report whether it stands \EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\emph{Defaults.} Every result in this paper uses $\eta=1$, $\alpha=0.02$, context orders
+up to 4, rule lags up to 64, cycle periods up to 128, $\pi_0(0)=0.15$ and $\delta=0.05$. The
+share-on-detection rule is used on the streams where it is stated. None of these was
+tuned on the real data, but some experts were added after first runs on real links
+(Section~\ref{sec:limits}).
+
+\emph{Outputs.} Besides the top-1 guess, $\hat p_t$ gives top-$k$ shortlists, a
+predictability score $\kappa_t=1-H(\hat p_t)/\log M$ and conformal prediction sets. Top-1
+is the headline metric because the trained predictors in the literature report it or
+an equivalent.
