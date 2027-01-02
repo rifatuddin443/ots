@@ -333,66 +333,86 @@ def join() -> tuple[list[dict], dict]:
     """Per link x condition x protocol: OTS, per-link best baseline of a family, margin."""
     from experiments.paperB_tables import NETS
     rows, skipped = [], {}
-    d = _load("exp44_rfuav")
-    if d is None:
-        skipped["exp44"] = "results/exp44_rfuav.json not there yet"
-    else:
-        for n, v in d["models"].items():
-            for s, c in v.get("sensors", {}).items():
-                _entry(rows, "rfuav", n, "exp44", s, "cold start", _v(c["ots"]), "free",
-                       _best(c, ("repeat", "ppm", "markov1", "stay", "occupancy")))
-            for s, c in v.get("literature", {}).get("sensors", {}).items():
-                _entry(rows, "rfuav", n, "exp44", s, "train-then-predict", _v(c["ots"]),
-                       "trained", _best(c, NETS))
-                _entry(rows, "rfuav", n, "exp44", s, "train-then-predict", _v(c["ots"]),
-                       "free", _best(c, ("ble_recovery", "repeat", "ppm")))
-    d = _load("exp45_real_mavic3pro")
-    if d is None:
-        skipped["exp45"] = "results/exp45_real_mavic3pro.json not there yet"
-    else:
-        nh = d["next_hop"]
-        for cap in nh["ots"]["per_capture"]:
-            pc = {m: nh[m]["per_capture"][cap] for m in nh}
-            _entry(rows, "mavic3pro", cap, "exp45", "native", "cold start", pc["ots"], "free",
-                   _best(pc, ("ppm", "markov1", "modal", "repeat12")))
-            _entry(rows, "mavic3pro", cap, "exp45", "native", "cold start (cross-capture "
-                   "net)", pc["ots"], "trained", _best(pc, ("tcn",)))
-    d = _load("exp46_real_phantom3")
-    if d is None:
-        skipped["exp46"] = "results/exp46_real_phantom3.json not there yet"
-    else:
-        nh = d["next_hop"]
-        for lab in ("cold", "carry"):
-            pc = {m.split(" | ")[0]: v["top1"] for m, v in nh.items() if m.endswith(f"| {lab}")}
-            _entry(rows, "phantom3", "DJI Phantom 3", "exp46", lab, "cold start"
-                   if lab == "cold" else "carry", pc.get("ots", np.nan), "free",
-                   _best(pc, ("ppm", "markov1", "modal", "same step")))
-            if lab == "carry":
-                _entry(rows, "phantom3", "DJI Phantom 3", "exp46", lab, "carry (net trained "
-                       "on other distances)", pc.get("ots", np.nan), "trained",
-                       _best(pc, ("tcn",)))
-    d = _load("exp47_tampere_recordings")
-    if d is None:
-        skipped["exp47"] = "results/exp47_tampere_recordings.json not there yet"
-    else:
-        for r in d.get("recordings", []):
-            _entry(rows, "tampere", r["name"], "exp47", "measured", "cold start",
-                   _v(r["measured"]["ots"]), "free",
-                   _best(r["measured"], ("same_step", "ppm", "markov1", "unigram")))
-            for cond, c in r.get("lossy", {}).items():
-                _entry(rows, "tampere", r["name"], "exp47", cond, "cold start", _v(c["ots"]),
-                       "free", _best(c, ("same_step", "ppm")))
-    d = _load("exp49_tampere_literature")
-    if d is None:
-        skipped["exp49"] = "results/exp49_tampere_literature.json not there yet"
-    else:
-        nets = [f"{n}/{p}" for n in d["meta"]["nets"] for p in ("half", "sim", "tuned")]
-        for link in d.get("links", []):
-            for cond, c in link["conditions"].items():
-                _entry(rows, "tampere", link["name"], "exp49", cond, "train-then-predict",
-                       _v(c["ots"]), "trained", _best(c, nets))
-                _entry(rows, "tampere", link["name"], "exp49", cond, "train-then-predict",
-                       _v(c["ots"]), "free", _best(c, ("same_step", "ppm", "ble_recovery")))
+    try:
+        d = _load("exp44_rfuav")
+        if d is None:
+            skipped["exp44"] = "results/exp44_rfuav.json not there yet"
+        else:
+            for n, v in d["models"].items():
+                for s, c in v.get("sensors", {}).items():
+                    _entry(rows, "rfuav", n, "exp44", s, "cold start", _v(c["ots"]), "free",
+                           _best(c, ("repeat", "ppm", "markov1", "stay", "occupancy")))
+                for s, c in v.get("literature", {}).get("sensors", {}).items():
+                    _entry(rows, "rfuav", n, "exp44", s, "train-then-predict", _v(c["ots"]),
+                           "trained", _best(c, NETS))
+                    _entry(rows, "rfuav", n, "exp44", s, "train-then-predict", _v(c["ots"]),
+                           "free", _best(c, ("ble_recovery", "repeat", "ppm")))
+    except (KeyError, TypeError, ValueError, IndexError) as e:   # unknown schema
+        rows[:] = [r for r in rows if r["experiment"] != "exp44"]
+        skipped["exp44"] = f"schema not understood ({type(e).__name__}: {e})"
+    try:
+        d = _load("exp45_real_mavic3pro")
+        if d is None:
+            skipped["exp45"] = "results/exp45_real_mavic3pro.json not there yet"
+        else:
+            nh = d["next_hop"]
+            for cap in nh["ots"]["per_capture"]:
+                pc = {m: nh[m]["per_capture"][cap] for m in nh}
+                _entry(rows, "mavic3pro", cap, "exp45", "native", "cold start", pc["ots"], "free",
+                       _best(pc, ("ppm", "markov1", "modal", "repeat12")))
+                _entry(rows, "mavic3pro", cap, "exp45", "native", "cold start (cross-capture "
+                       "net)", pc["ots"], "trained", _best(pc, ("tcn",)))
+    except (KeyError, TypeError, ValueError, IndexError) as e:   # unknown schema
+        rows[:] = [r for r in rows if r["experiment"] != "exp45"]
+        skipped["exp45"] = f"schema not understood ({type(e).__name__}: {e})"
+    try:
+        d = _load("exp46_real_phantom3")
+        if d is None:
+            skipped["exp46"] = "results/exp46_real_phantom3.json not there yet"
+        else:
+            nh = d["next_hop"]
+            for lab in ("cold", "carry"):
+                pc = {m.split(" | ")[0]: v["top1"] for m, v in nh.items() if m.endswith(f"| {lab}")}
+                _entry(rows, "phantom3", "DJI Phantom 3", "exp46", lab, "cold start"
+                       if lab == "cold" else "carry", pc.get("ots", np.nan), "free",
+                       _best(pc, ("ppm", "markov1", "modal", "same step")))
+                if lab == "carry":
+                    _entry(rows, "phantom3", "DJI Phantom 3", "exp46", lab, "carry (net trained "
+                           "on other distances)", pc.get("ots", np.nan), "trained",
+                           _best(pc, ("tcn",)))
+    except (KeyError, TypeError, ValueError, IndexError) as e:   # unknown schema
+        rows[:] = [r for r in rows if r["experiment"] != "exp46"]
+        skipped["exp46"] = f"schema not understood ({type(e).__name__}: {e})"
+    try:
+        d = _load("exp47_tampere_recordings")
+        if d is None:
+            skipped["exp47"] = "results/exp47_tampere_recordings.json not there yet"
+        else:
+            for r in d.get("recordings", []):
+                _entry(rows, "tampere", r["name"], "exp47", "measured", "cold start",
+                       _v(r["measured"]["ots"]), "free",
+                       _best(r["measured"], ("same_step", "ppm", "markov1", "unigram")))
+                for cond, c in r.get("lossy", {}).items():
+                    _entry(rows, "tampere", r["name"], "exp47", cond, "cold start", _v(c["ots"]),
+                           "free", _best(c, ("same_step", "ppm")))
+    except (KeyError, TypeError, ValueError, IndexError) as e:   # unknown schema
+        rows[:] = [r for r in rows if r["experiment"] != "exp47"]
+        skipped["exp47"] = f"schema not understood ({type(e).__name__}: {e})"
+    try:
+        d = _load("exp49_tampere_literature")
+        if d is None:
+            skipped["exp49"] = "results/exp49_tampere_literature.json not there yet"
+        else:
+            nets = [f"{n}/{p}" for n in d["meta"]["nets"] for p in ("half", "sim", "tuned")]
+            for link in d.get("links", []):
+                for cond, c in link["conditions"].items():
+                    _entry(rows, "tampere", link["name"], "exp49", cond, "train-then-predict",
+                           _v(c["ots"]), "trained", _best(c, nets))
+                    _entry(rows, "tampere", link["name"], "exp49", cond, "train-then-predict",
+                           _v(c["ots"]), "free", _best(c, ("same_step", "ppm", "ble_recovery")))
+    except (KeyError, TypeError, ValueError, IndexError) as e:   # unknown schema
+        rows[:] = [r for r in rows if r["experiment"] != "exp49"]
+        skipped["exp49"] = f"schema not understood ({type(e).__name__}: {e})"
     return rows, skipped
 
 
@@ -400,7 +420,7 @@ def pclass(r: dict) -> str:
     """Panel protocol: trained-net margins are pooled whatever the training protocol."""
     if r["family"] == "trained":
         return "trained nets"
-    return "cold start" if r["protocol"].startswith(("cold start", "carry")) else r["protocol"]
+    return "cold start" if r["protocol"].startswith("cold start") else r["protocol"]
 
 
 def correlate(rows: list[dict], desc: dict) -> dict:

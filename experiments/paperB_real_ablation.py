@@ -275,8 +275,31 @@ JOBS = {"rfuav": rfuav_job, "tampere": tampere_job, "mavic3pro": mavic_job,
         "phantom3": phantom_job}
 
 
+CACHE_DIR = Path("results/cache") / NAME
+
+
+def _cache_path(job) -> Path:
+    import hashlib
+    import json
+    key = json.dumps([job[0], job[1], job[2], sorted(job[3]), job[4]])
+    tag = hashlib.sha1(key.encode()).hexdigest()[:12]
+    safe = "".join(c if c.isalnum() else "_" for c in f"{job[0]}_{job[1]}_{job[2]}")
+    return CACHE_DIR / f"{safe}_{tag}.json"
+
+
 def _run(job):
-    return JOBS[job[0]](job[1:])
+    """Run one job, or read it from the per-link cache (so a killed run resumes)."""
+    path = _cache_path(job)
+    if path.exists():
+        return load_json(path)
+    t0 = time.time()
+    out = JOBS[job[0]](job[1:])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    save_json(out, tmp)
+    tmp.replace(path)
+    print(f"[{NAME}] done {job[0]}/{job[1]}/{job[2]} in {time.time() - t0:.0f}s", flush=True)
+    return out
 
 
 def make_jobs(datasets, arms, *, n_seeds: int, max_windows: int, quick: bool) -> list:

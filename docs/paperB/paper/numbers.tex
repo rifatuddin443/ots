@@ -9,9 +9,9 @@
 % ---------------------------------------------------------------- fixed wording
 % CHECK: literature_B7.md recommends "8 public datasets"; Table I lists 7 distinct
 % datasets. Set to the verified count.
-\newcommand{\ndatasets}{8}
+\newcommand{\ndatasets}{7}
 
-\newcommand{\nlinks}{\TBD} % B1 link count | count of distinct real links over all datasets (count links, not recordings) | old: 16+1+1+12+18+15+40+Rusins; report says 64 on exp44-52
+\newcommand{\nlinks}{\TBD} % RULE (decided): count distinct physical emitters only; the Mavic 3 Pro long captures are NOT counted apart from the RFUAV Mavic 3 Pro pack, and the 6TiSCH network listener is NOT a link. B1 link count | count of distinct real links over all datasets (count links, not recordings) | old: 16+1+1+12+18+15+40+Rusins; report says 64 on exp44-52
 \newcommand{\rusinsNstreams}{\TBD} % results/exp54_bluetooth_rusins.json | number of piconet streams scored (groups.all n) | old: 100 (README)
 \newcommand{\unifiedOtsDroneMean}{\TBD} % B2 unified table (scripts: one statistics pipeline) | mean cold-start OTS top-1 over all drone links (RFUAV as captured, Mavic 3 Pro, Phantom 3 carry, Tampere as recorded) | old: not computed before
 \newcommand{\unifiedBestFreeDroneMean}{\TBD} % B2 unified table (scripts: one statistics pipeline) | same links, best training-free baseline per link | old: not computed before
