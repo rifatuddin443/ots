@@ -1,0 +1,6 @@
+M=2: min OPT/floor for eps<=1/2 = 1.0313; first failing eps (empty sets allowed) = 0.56
+M=3: min OPT/floor for eps<=1/2 = 1.0452; first failing eps (empty sets allowed) = 0.58
+M=4: min OPT/floor for eps<=1/2 = 1.0504; first failing eps (empty sets allowed) = 0.62
+M=8: min OPT/floor for eps<=1/2 = 1.0872; first failing eps (empty sets allowed) = 0.74
+M=16: min OPT/floor for eps<=1/2 = 1.1195; first failing eps (empty sets allowed) = 0.78
+M=32: min OPT/floor for eps<=1/2 = 1.1585; first failing eps (empty sets allowed) = 0.86

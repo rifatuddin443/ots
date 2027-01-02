@@ -1,0 +1,7 @@
+identifiable cases 328, non-identifiable 72
+max |E[e_hat|c]-phi(c)| (exact)          = 7.46e-14
+max |Var exact - variance_by_hop|         = 4.66e-10
+max |lo/hi - exact min/max over patterns| = 1.14e-13
+min residual of best 'unbiased' h in non-identifiable cases = 0.707 (>0 => none exists)
+e_hat takes negative values: True
+M=16,|S|=4,(0.8,0.02): min e_hat = -0.3076923076923077  (= -A f/Delta = -0.30769230769230765 )

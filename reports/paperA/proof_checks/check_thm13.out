@@ -1,0 +1,12 @@
+Lemma: max [H - bound] over 20000 random cases = 2.42e-15 (<=0 required)
+eps<=1/2, empty allowed               : min over cases of OPT/floor = 1.0054 (>=1 required)  at (2, 0.0)
+eps<=1/2, |S|>=1                      : min over cases of OPT/floor = 1.0096 (>=1 required)  at (2, 0.002)
+1/2<eps<=M/(M+1), empty allowed       : min over cases of OPT/floor = 0.4844 (>=1 required)  at (7, 0.873)
+eps in (M/(M+1),1), empty allowed     : min over cases of OPT/floor = 0.0000 (>=1 required)  at (6, 1.0)
+empty-set step: log 0 = -inf vs h - h_b(1) - log M = 0.0
+M=2: argmax g = 0.6667, M/(M+1) = 0.6667
+M=16: argmax g = 0.9412, M/(M+1) = 0.9412
+M=32: argmax g = 0.9697, M/(M+1) = 0.9697
+eps=0.1, M=32, L=8: OPT=7.2000 (=(1-eps)L=7.2000), OPT/floor=1.7617, formula=1.7617
+eps=0.1, M=32, L=32: OPT=28.8000 (=(1-eps)L=28.8000), OPT/floor=1.7617, formula=1.7617
+eps=0.3, M=32, L=16: OPT=11.2000 (=(1-eps)L=11.2000), OPT/floor=3.6470, formula=3.6470

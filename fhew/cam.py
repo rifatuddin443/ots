@@ -510,6 +510,8 @@ class CaMCalibrator:
         separation ``Delta_lo`` -- centred at ``f_lo`` where the weight is positive and
         ``f_hi`` where it is negative, so its mean errs *upward* (it over-counts misses
         by at most ``Delta_hi / Delta_lo`` on miss slots instead of adding a constant).
+        ``beta_t = 0`` for this design holds under binary blanking; under
+        self-interference ``measure`` still computes and adds a positive ``beta_t``.
         """
         st = self.nominal.channel_state(power)
         if not self.corners or self.design == "nominal":

@@ -1,0 +1,10 @@
+M=8, (P_d,P_fa)=(0.8,0.02), alpha=0.1, gamma=0.05, delta=0.1
+strategy              CS-violation-rate(anytime)  max[(1/T)sum e_hat - bound(i)]  mean miss  mean CS bound  min alpha_t(end)
+always_miss                0.0008  (delta=0.1)   -0.0076 (<=0 required)        0.0998    0.1158    +0.072
+react_to_past_ehat         0.0000  (delta=0.1)   -0.0075 (<=0 required)        0.0967    0.1447    +0.068
+react_to_alpha             0.0008  (delta=0.1)   -0.0076 (<=0 required)        0.0998    0.1158    +0.072
+coin                       0.0000  (delta=0.1)   -0.0075 (<=0 required)        0.0998    0.1218    +0.068
+late_burst                 0.0000  (delta=0.1)   -0.0192 (<=0 required)        0.0613    0.1056    +0.067
+vectorised CS == CaMConfidenceSequence on 300 random updates: OK
+max over (A, class, lambda) of log E e^(lam X) - v psi(lam,b): -1.125e-11 (<=0 required)
+self-interference (fa_rise=0.1, acr=10dB), adaptive emitter: CS violation rate 0.000 over 300 runs (delta=0.1); skipped non-identifiable slots 0

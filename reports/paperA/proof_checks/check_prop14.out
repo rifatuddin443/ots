@@ -1,0 +1,15 @@
+(a) sensor map affine in (P_d,P_fa): max deviation = 3.33e-16
+  beta_grid_gap            +2.22e-16
+  min_cons                 +6.999e-05
+  var_viol                 -6.702e-05
+  range_viol               -0.003269
+  corner_binary_beta_max   +0
+  corner_si_beta_max       +0.2258
+  mean_sup_max             +2.903
+  b_minus_1ml_max          +1.903
+  legend: beta_grid_gap  = |beta(corners) - beta(21x21 grid)| (0 => corner argument exact)
+          min_cons       = min_theta,c E_theta[u|c]-phi(c) (>=0 required)
+          var_viol       = max_theta,c Var_theta(u|c) - v_t (<=0 required)
+          range_viol     = max_theta,c,x (E[u|c] - u(x)) - b_t (<=0 required)
+          mean_sup_max   = max over slots of sup_{theta,c} E[e_hat|c] (>1 => 1 - l_t is NOT a valid range)
+          b_minus_1ml    = max over slots of b_t - (1 - l_t)

@@ -1,0 +1,12 @@
+|S|>=1, exact eps, any eps in [0,1)       : min OPT/floor = 1.0106
+|S|>=1, eps upper bound, eps <= M/(M+1)   : min OPT/floor = 1.0010
+M=2: G'(1/2) = log M - 2 = -1.307
+M=3: G'(1/2) = log M - 2 = -0.901
+M=4: G'(1/2) = log M - 2 = -0.614
+M=5: G'(1/2) = log M - 2 = -0.391
+M=6: G'(1/2) = log M - 2 = -0.208
+M=7: G'(1/2) = log M - 2 = -0.054
+M=8: G'(1/2) = log M - 2 = +0.079
+M=9: G'(1/2) = log M - 2 = +0.197
+M=10: G'(1/2) = log M - 2 = +0.303
+M=11: G'(1/2) = log M - 2 = +0.398
