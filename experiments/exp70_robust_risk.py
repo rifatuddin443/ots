@@ -80,7 +80,7 @@ def price_sweep(n_seeds: int, window: int) -> dict:
     return price
 
 
-def compute(*, n_seeds=10, quick=False, **_) -> dict:
+def compute(*, n_seeds=30, quick=False, **_) -> dict:
     window = 400
     if quick:
         n_seeds, window = 3, 240
@@ -150,7 +150,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=10)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--quick", action="store_true")
     p.add_argument("--plot-only", action="store_true")
     p.add_argument("--price-only", action="store_true",

@@ -297,3 +297,69 @@ def test_cam_requires_conformal_aci():
     with pytest.raises(ValueError):
         run_duel(em, jam, sensor, ch, rng, window=10, calibrate_on="cam",
                  self_interference=SelfInterferenceModel.binary(0.8, 0.02))
+
+
+# ------------------------------------------- Theorem 11 (ii'): realised variance
+def test_knapsack_max_fractional():
+    from fhew.cam import _knapsack_max
+    assert _knapsack_max(np.array([-1.0, 2.0, 3.0]), 1.5) == pytest.approx(2 + 0.5 / 3)
+    assert _knapsack_max(np.array([1.0, 1.0]), 5.0) == 2.0
+    assert _knapsack_max(np.array([2.0]), -1.0) == 0.0
+
+
+def test_realised_cs_never_looser_and_valid():
+    from fhew.cam import RealisedVarianceCS
+    k, d, f = 4, 0.8, 0.02
+    A, D = M - k, d - f
+    vh = A * f * (1 - f) / D ** 2
+    vm = vh + (d - f) * (1 - d - f) / D ** 2
+    b = 1 + A * f / D
+    rng = np.random.default_rng(3)
+    viol = 0
+    for _ in range(60):
+        cs, cr = CaMConfidenceSequence(0.05), RealisedVarianceCS(0.05)
+        misses = []
+        for t in range(300):
+            miss = rng.random() < 0.1
+            Dm = rng.random(A) < f
+            if miss:
+                Dm[0] = rng.random() < d
+            e = float(np.sum((Dm - f) / D))
+            cs.update(e, vm, b)
+            cr.update(e, vm, b, v_hit=vh, v_miss=vm)
+            misses.append(miss)
+            assert cr.upper() <= cs.upper() + 1e-9
+        viol += np.mean(misses) > cr.upper()
+        assert cr.upper_worst_case() == pytest.approx(cs.upper())
+    assert viol <= 6          # delta = 0.05 anytime; a loose check on 60 runs
+
+
+# ----------------------------------------------------- reweighting baselines (A2)
+def test_reweighting_is_biased_upward_under_blanking():
+    """IPW / DR with a MAR propensity read every blanked hit as missing data and
+    over-count misses; CaM does not (the A2 baselines)."""
+    from fhew.cam import binary_family
+    from fhew.reweight import ReweightCalibrator
+    rng = np.random.default_rng(0)
+    S = [0, 1, 2, 3]
+    power = np.zeros(M)
+    power[S] = 1.0
+    d, f = _blanked(S)
+    cals = {m: ReweightCalibrator(M, m, (0.8, 0.02), family=binary_family)
+            for m in ("ipw", "dr", "ipw_sensor")}
+    cam = CaMCalibrator(M, (0.8, 0.02))
+    est = {m: [] for m in list(cals) + ["cam"]}
+    truth = []
+    for _ in range(6000):
+        c = int(rng.integers(0, M)) if rng.random() < 0.2 else int(rng.integers(0, 4))
+        q = f.copy()
+        q[c] = d[c]
+        det = rng.random(M) < q
+        truth.append(float(c not in S))
+        for m, cal in cals.items():
+            est[m].append(cal.measure(det, power, S)["e_hat"])
+        est["cam"].append(cam.measure(det, power, S)["e_hat"])
+    p = np.mean(truth)
+    assert abs(np.mean(est["cam"]) - p) < 0.03
+    for m in ("ipw", "dr", "ipw_sensor"):
+        assert np.mean(est[m]) > p + 0.03, m

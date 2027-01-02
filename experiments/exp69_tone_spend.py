@@ -90,7 +90,7 @@ def run_condition(L_seq, seed, predictor, *, T, warmup):
             "OTS predictor + ACI": _score(ps_ots, clean, tru, L_seq, warmup)}
 
 
-def compute(*, n_seeds=6, quick=False, **_) -> dict:
+def compute(*, n_seeds=30, quick=False, **_) -> dict:
     T, warmup = 4000, 1500
     if quick:
         n_seeds, T, warmup = 2, 2000, 800
@@ -149,7 +149,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=6)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--quick", action="store_true")
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)

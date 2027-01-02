@@ -58,6 +58,12 @@ GENS = {"lfsr": ("lfsr", {"length": 7}, False),
 ARMS_A = {"ideal (no blanking)": {},
           "naive": {"si": {"kind": "binary"}, "calibrate_on": "clean"},
           "look-through 1/5": {"look_through": 5, "calibrate_on": "look_through"},
+          # reweighting baselines (task A2, fhew.reweight): MAR corrections of the
+          # clean labels, with an estimated or a sensor-derived propensity
+          "IPW (est. propensity)": {"si": {"kind": "binary"}, "calibrate_on": "ipw"},
+          "DR (est. propensity)": {"si": {"kind": "binary"}, "calibrate_on": "dr"},
+          "IPW (sensor propensity)": {"si": {"kind": "binary"},
+                                      "calibrate_on": "ipw_sensor"},
           "CaM": {"si": {"kind": "binary"}, "calibrate_on": "cam"}}
 
 
@@ -195,14 +201,14 @@ def panel_d(n_seeds, window) -> dict:
     return {"rates": [str(k) for k in LT_RATES], "results": out}
 
 
-def compute(*, n_seeds=10, quick=False, **_) -> dict:
+def compute(*, n_seeds=30, quick=False, **_) -> dict:
     window = 400
     if quick:
         n_seeds, window = 3, 240
     return {"meta": {"M": M, "alpha": ALPHA, "n_seeds": n_seeds, "window": window},
             "panelA": panel_a(n_seeds, window), "panelB": panel_b(),
-            "panelC": panel_c(max(3, n_seeds // 2), window),
-            "panelD": panel_d(max(3, n_seeds // 2), window)}
+            "panelC": panel_c(n_seeds, window),
+            "panelD": panel_d(n_seeds, window)}
 
 
 # ----------------------------------------------------------------------- plot
@@ -211,7 +217,9 @@ def plot(results: dict, path: str | Path) -> Path:
 
     P = style.PALETTE
     acol = {"ideal (no blanking)": P["grey"], "naive": P["vermillion"],
-            "look-through 1/5": P["orange"], "CaM": P["blue"]}
+            "look-through 1/5": P["orange"], "IPW (est. propensity)": P["purple"],
+            "DR (est. propensity)": P["sky"], "IPW (sensor propensity)": P["green"],
+            "CaM": P["blue"]}
     fig, axes = plt.subplots(2, 3, figsize=(18, 10))
     # A1: full-stream coverage (typical sensor) per generator, labels = tones
     A = results["panelA"]
@@ -302,7 +310,7 @@ def plot(results: dict, path: str | Path) -> Path:
 def main(argv=None):
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--n-seeds", type=int, default=10)
+    p.add_argument("--n-seeds", type=int, default=30)
     p.add_argument("--quick", action="store_true")
     p.add_argument("--plot-only", action="store_true")
     args = p.parse_args(argv)
@@ -318,7 +326,8 @@ def main(argv=None):
             print(f"  A {sname:9s} {g:14s} " + " | ".join(
                 f"{a}: deny={r['denied_frac']:.3f} cov={r['coverage']:.3f} "
                 f"ww={r['worst_window_coverage']:.2f} tones={r['set_size']:.2f}"
-                + (f" bound={r['cam_bound_final']:.3f} viol={r['cam_cs_violated']:.2f}"
+                + (f" bound={r['cam_bound_final']:.3f} real={r['cam_bound_real_final']:.3f}"
+                   f" viol={r['cam_cs_violated']:.2f}/{r['cam_cs_real_violated']:.2f}"
                    if a == "CaM" else "") for a, r in rows.items()))
 
 

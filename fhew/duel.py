@@ -270,6 +270,7 @@ class DuelSlot:
     covered: bool = False          # was THIS slot's hop inside the set committed for it?
     e_hat: float = float("nan")    # CaM measurement of THIS slot's miss bit (cam mode)
     cam_bound: float = float("nan")  # anytime upper bound on the running miss rate (cam)
+    cam_bound_real: float = float("nan")  # same, realised-variance form (Thm 11 ii')
 
 
 @dataclass
@@ -422,7 +423,8 @@ def run_duel(emitter: AdaptiveEvasionGenerator, jammer: OTSJammer,
             set_size=0 if set_now is None else len(set_now),
             covered=bool(set_now is not None and int(c_cur) in set_now),
             e_hat=float(cam_m.get("e_hat", float("nan"))),
-            cam_bound=float(cam_m.get("bound", float("nan")))))
+            cam_bound=float(cam_m.get("bound", float("nan"))),
+            cam_bound_real=float(cam_m.get("bound_real", float("nan")))))
 
         power_cur = power_next
         c_cur = c_next if c_next is not None else c_cur

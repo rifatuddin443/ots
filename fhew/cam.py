@@ -369,6 +369,85 @@ class CaMConfidenceSequence:
         return float(min(1.0, (self.sum_u + self.margin()) / self.t))
 
 
+def _knapsack_max(a: np.ndarray, R: float) -> float:
+    """``max { sum x_s : x in [0,1]^n, sum a_s x_s <= R }`` (fractional knapsack).
+
+    Items with ``a_s <= 0`` are free (they loosen the constraint); the rest are taken
+    cheapest-first. Returns ``0`` if even the best point violates the constraint
+    (which cannot happen on the event the confidence sequence controls).
+    """
+    a = np.sort(np.asarray(a, dtype=np.float64))
+    if a.size == 0:
+        return 0.0
+    cs = np.cumsum(a)
+    ok = np.nonzero(cs <= R + 1e-12)[0]
+    if ok.size == 0:
+        return 0.0
+    n = int(ok[-1]) + 1            # cs is minimal at the last non-positive item, then rises
+    if n >= a.size:
+        return float(a.size)
+    nxt = a[n]
+    frac = (R - cs[n - 1]) / nxt if nxt > 0 else 0.0
+    return float(n + min(max(frac, 0.0), 1.0))
+
+
+class RealisedVarianceCS(CaMConfidenceSequence):
+    r"""Theorem 11 (ii'): the confidence sequence with the *realised* predictable variance.
+
+    Given ``G_s`` (which contains the hop ``c_s``) the measurement's conditional
+    variance is ``v_hit,s`` on a covered slot and ``v_miss,s`` on a missed one, so
+    ``E[X_s^2 | G_s] <= v_hit,s + e_s dv_s`` with ``dv_s = v_miss,s - v_hit,s`` -- a
+    ``G_s``-measurable bound that depends on the unobserved miss bit ``e_s``. Bennett
+    and Ville still apply (the bound only has to be predictable, not observed), and
+    on the ``1 - delta`` event, for every ``lambda_k`` and every ``t``,
+
+        sum_s e_s (lambda_k - psi_ks dv_s)  <=  lambda_k sum_s u_s + sum_s psi_ks v_hit,s
+                                                + log(1 / (w_k delta)).
+
+    The bound on the running miss count is the largest ``sum e_s`` any ``e in [0,1]^t``
+    can have under these constraints; each constraint alone is a fractional knapsack
+    (:func:`_knapsack_max`) and the minimum over ``k`` is reported. Because
+    ``e_s dv_s <= max(dv_s, 0)``, this is never larger than the worst-case bound of
+    Theorem 11 (ii), and it is smaller by roughly the factor ``v_hit / v_miss`` under
+    the variance term when the jam mostly succeeds.
+    """
+
+    def reset(self) -> None:
+        super().reset()
+        self.Psi_hit = np.zeros(self.lambdas.size)
+        self._psi: list[np.ndarray] = []
+        self._dv: list[float] = []
+
+    def update(self, u: float, v: float, b: float, *, v_hit: float | None = None,
+               v_miss: float | None = None) -> float:
+        if v_hit is None or v_miss is None or not (np.isfinite(v_hit)
+                                                   and np.isfinite(v_miss)):
+            v_hit = v_miss = float(v)       # no class split: fall back to worst case
+        v_hit, v_miss = float(v_hit), float(v_miss)
+        psi = bennett_psi(self.lambdas, max(float(b), 0.0))
+        self.t += 1
+        self.sum_u += float(u)
+        self.Psi += max(v_hit, v_miss) * psi
+        self.Psi_hit += v_hit * psi
+        self._psi.append(psi)
+        self._dv.append(v_miss - v_hit)
+        return self.upper()
+
+    def upper(self) -> float:
+        if self.t == 0:
+            return 1.0
+        P = np.array(self._psi)            # t x K
+        dv = np.array(self._dv)
+        R = (self.lambdas * self.sum_u + self.Psi_hit - self.logw
+             + math.log(1.0 / self.delta))
+        best = min(_knapsack_max(self.lambdas[k] - P[:, k] * dv, float(R[k]))
+                   for k in range(self.lambdas.size))
+        return float(min(1.0, best / self.t))
+
+    def upper_worst_case(self) -> float:
+        return CaMConfidenceSequence.upper(self)
+
+
 # =================================================================== the calibrator
 #: ``(p_d, p_fa) -> SelfInterferenceModel`` (or anything with ``channel_state(power)``)
 SensorFamily = Callable[[float, float], object]
@@ -397,7 +476,7 @@ class CaMCalibrator:
 
     def __init__(self, M: int, theta0: tuple[float, float], *,
                  family: SensorFamily = binary_family, box=None, delta: float = 0.05,
-                 design: str = "corner"):
+                 design: str = "corner", realised_cs: bool = True):
         if design not in ("corner", "nominal"):
             raise ValueError("design must be 'corner' or 'nominal'")
         self.M = int(M)
@@ -409,9 +488,13 @@ class CaMCalibrator:
         self.corners = ([family(a, b) for a in box[0] for b in box[1]]
                         if box is not None else [])
         self.cs = CaMConfidenceSequence(delta)
+        # Theorem 11 (ii') runs alongside the worst-case sequence of Theorem 11 (ii)
+        self.cs_real = RealisedVarianceCS(delta) if realised_cs else None
 
     def reset(self) -> None:
         self.cs.reset()
+        if self.cs_real is not None:
+            self.cs_real.reset()
         for m in [self.nominal] + self.corners:
             if hasattr(m, "reset"):
                 m.reset()
@@ -480,7 +563,10 @@ class CaMCalibrator:
             ds, fs = np.array(ds), np.array(fs)
             vf = _interval_qvar(fs.min(0), fs.max(0))
             vd = _interval_qvar(ds.min(0), ds.max(0))
-            var = float((np.sum(w * w * vf) + w * w * (vd - vf)).max())
+            vrob = np.sum(w * w * vf) + w * w * (vd - vf)
+            var = float(vrob.max())
+            v_hit = float(vrob[in_set].max()) if in_set.any() else float("nan")
+            v_miss = float(vrob[~in_set].max()) if (~in_set).any() else float("nan")
         u = e_hat + beta
         # X = E[u | c] - u <= (mean_sup + beta) - (lo + beta): Bennett's range bound
         b = max(mean_sup - lo, 0.0)
@@ -490,7 +576,15 @@ class CaMCalibrator:
     def book(self, m: dict) -> float:
         """Feed one measurement to the anytime confidence sequence; returns the bound."""
         if not m.get("ok"):
+            if self.cs_real is not None:
+                m["bound_real"] = self.cs_real.upper()
             return self.cs.upper()
+        if self.cs_real is not None:
+            # a class with no hop in it cannot occur, so its variance does not count
+            vh = m["v_hit"] if np.isfinite(m["v_hit"]) else m["v_miss"]
+            vm = m["v_miss"] if np.isfinite(m["v_miss"]) else m["v_hit"]
+            m["bound_real"] = self.cs_real.update(m["u"], m["v"], m["b"], v_hit=vh,
+                                                  v_miss=vm)
         return self.cs.update(m["u"], m["v"], m["b"])
 
 

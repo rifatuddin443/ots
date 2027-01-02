@@ -18,6 +18,8 @@ from fhew.config import prediction_expert_specs
 from fhew.duel import OTSJammer, run_duel
 from fhew.evasion import NO_EVASION_CFG, AdaptiveEvasionGenerator, EvasionConfig
 from fhew.online_conformal import worst_window
+from fhew.reweight import MODES as REWEIGHT_MODES
+from fhew.reweight import ReweightCalibrator
 from fhew.selfint import SelfInterferenceModel, SensorFamily
 from fhew.sensor import SensorModel
 
@@ -47,7 +49,8 @@ def duel_job(job: dict) -> dict:
     ``gen, params, evade, M, seed, window, alpha, gamma, budget_tones``;
     ``true_sensor (p_d, p_fa)`` and ``believed_sensor`` (default: true);
     ``si`` (true self-interference spec), ``si_believed`` (default: ``si``);
-    ``calibrate_on`` ('clean' | 'look_through' | 'cam'), ``look_through``;
+    ``calibrate_on`` ('clean' | 'look_through' | 'cam' | 'ipw' | 'dr' | 'ipw_sensor'),
+    ``look_through``;
     ``robust_box`` ((pd_lo, pd_hi), (pfa_lo, pfa_hi)) and ``cam_robust``.
     """
     M = int(job.get("M", 16))
@@ -63,7 +66,13 @@ def duel_job(job: dict) -> dict:
     if si_bel is not None:
         si_bel = si_bel.memoryless()
     cam = None
-    if job.get("calibrate_on") == "cam":
+    calibrate_on = job.get("calibrate_on", "clean")
+    if calibrate_on in REWEIGHT_MODES:
+        fam = (binary_family if si_bel_spec is None or si_bel_spec.get("kind") == "binary"
+               else SensorFamily(si_bel))
+        cam = ReweightCalibrator(M, calibrate_on, (bpd, bpfa), family=fam)
+        calibrate_on = "cam"          # same ACI-on-a-measurement step as CaM
+    elif calibrate_on == "cam":
         if si_bel_spec is None or si_bel_spec.get("kind") == "binary":
             fam = binary_family
         else:
@@ -82,7 +91,7 @@ def duel_job(job: dict) -> dict:
                                               config=cfg)
     res = run_duel(em, jam, believed_sensor, ch, rng, window=int(job.get("window", 400)),
                    look_through=job.get("look_through"),
-                   calibrate_on=job.get("calibrate_on", "clean"),
+                   calibrate_on=calibrate_on,
                    self_interference=si_true, believed_interference=si_bel)
     sl = [r for r in res.slots if r.slot >= WARMUP and r.set_size > 0]
     cov = np.array([r.covered for r in sl], dtype=float)
@@ -95,11 +104,19 @@ def duel_job(job: dict) -> dict:
     }
     # CaM diagnostics: the measurements, their variance, and the anytime bound
     booked = [r for r in res.slots if np.isfinite(r.e_hat)]
-    if booked:
+    if booked and job.get("calibrate_on") in REWEIGHT_MODES:
+        miss = np.array([0.0 if r.covered else 1.0 for r in booked])
+        out.update({"cam_mean_e_hat": float(np.mean([r.e_hat for r in booked])),
+                    "cam_true_miss": float(miss.mean())})
+    elif booked:
         miss = np.array([0.0 if r.covered else 1.0 for r in booked])
         run_miss = np.cumsum(miss) / np.arange(1, miss.size + 1)
         bound = np.array([r.cam_bound for r in booked])
+        bound_r = np.array([r.cam_bound_real for r in booked])
         log = jam.cam_log
+        if np.isfinite(bound_r).any():
+            out.update({"cam_bound_real_final": float(bound_r[-1]),
+                        "cam_cs_real_violated": bool(np.any(run_miss > bound_r + 1e-12))})
         out.update({
             "cam_mean_e_hat": float(np.mean([r.e_hat for r in booked])),
             "cam_true_miss": float(miss.mean()),
@@ -121,16 +138,33 @@ def run_jobs(jobs: list[dict], processes: int | None = None) -> list[dict]:
         return pool.map(duel_job, jobs, chunksize=1)
 
 
-def mean_rows(rows: list[dict]) -> dict:
+def mean_rows(rows: list[dict], *, n_boot: int = 2000, seed: int = 0) -> dict:
+    """Mean and standard error of every metric over seeds, plus a percentile-bootstrap
+    95% CI (``<key>_ci``) and the per-seed values (``<key>_raw``, in seed order, so
+    arms run on the same seeds can be compared pairwise -- :mod:`experiments.paperA_stats`).
+    """
     keys = rows[0].keys()
     out = {}
+    rng = np.random.default_rng(seed)
     for k in keys:
-        vals = [r[k] for r in rows if k in r]
+        vals = [r.get(k, float("nan")) for r in rows]
         if isinstance(vals[0], bool):
             out[k] = float(np.mean(vals))
+            out[k + "_raw"] = [float(v) for v in vals]
+            continue
+        v = np.array(vals, dtype=float)
+        fin = np.isfinite(v)
+        out[k + "_raw"] = [float(x) for x in v]
+        if not fin.any():
+            out[k] = out[k + "_se"] = float("nan")
+            out[k + "_ci"] = [float("nan"), float("nan")]
+            continue
+        vf = v[fin]
+        out[k] = float(vf.mean())
+        out[k + "_se"] = float(vf.std() / np.sqrt(max(1, vf.size)))
+        if vf.size > 1:
+            boots = vf[rng.integers(0, vf.size, size=(n_boot, vf.size))].mean(1)
+            out[k + "_ci"] = [float(x) for x in np.quantile(boots, [0.025, 0.975])]
         else:
-            v = np.array(vals, dtype=float)
-            out[k] = float(np.nanmean(v)) if np.isfinite(v).any() else float("nan")
-            out[k + "_se"] = (float(np.nanstd(v) / np.sqrt(max(1, np.isfinite(v).sum())))
-                              if np.isfinite(v).any() else float("nan"))
+            out[k + "_ci"] = [float(vf[0]), float(vf[0])]
     return out

@@ -736,6 +736,33 @@ Proposition 10, `X_t = e_t − ê_t` has `E[X_t | G_t] = 0`, `E[X_t² | G_t] ≤
 `w`-mixture, and Ville's inequality bounds the probability that it ever exceeds
 `1/δ`. Rearranging on the complement gives (ii). ∎
 
+**(ii') Realised-variance form (task A7).** The certificate in (ii) charges every slot
+the worst-case variance `v_t = max_c Var(ê_t | c)`, which is the miss-slot variance
+even when the jam succeeds. That is not forced: `c_t ∈ G_t`, so the *exact*
+conditional variance `Var(ê_t | G_t) = v^hit_t + e_t (v^miss_t − v^hit_t)` (with
+`v^hit_t = max_{c ∈ S_t} Var(ê_t | c)`, `v^miss_t = max_{c ∉ S_t} Var(ê_t | c)`, both
+computable from `S_t, x_t`) is itself `G_t`-measurable and may be used in Bennett's
+inequality although it depends on the unobserved `e_t`. Writing `Δv_s = v^miss_s − v^hit_s`
+and `ψ_ks = ψ(λ_k, 1 − ℓ_s)`, with probability `≥ 1 − δ`, simultaneously for all `t` and `k`,
+
+    Σ_{s≤t} e_s (λ_k − ψ_ks Δv_s)  ≤  λ_k Σ_{s≤t} ê_s + Σ_{s≤t} ψ_ks v^hit_s + log(1/(w_k δ)),
+
+so `Σ_{s≤t} e_s ≤ min_k K_k(t)`, `K_k(t)` the value of the fractional knapsack
+`max{Σ x_s : x ∈ [0,1]^t, Σ a_ks x_s ≤ R_k}` with `a_ks`, `R_k` the two sides above
+(solved exactly by sorting; `RealisedVarianceCS`). The bound is never looser than (ii)
+(because `e_s Δv_s ≤ (Δv_s)^+`), and where the jam mostly succeeds the variance charge
+falls from `v^miss` towards `v^hit + ē Δv`.
+
+*Proof.* As in (ii), with `E[X_t² | G_t] = Var(ê_t | c_t)` in place of its maximum
+over `c`: Bennett's bound needs only a `G_t`-measurable variance proxy, so
+`exp(λ_k Σ X_s − Σ ψ_ks (v^hit_s + e_s Δv_s))` is a non-negative supermartingale;
+the `w`-mixture and Ville give, on one event of probability `≥ 1 − δ`, the displayed
+inequality for every `k` and `t` at once (each mixture term is at most the mixture).
+The true miss vector is feasible for every constraint, so its sum is at most each
+knapsack value. ∎ At `M = 16`, `|S| = 4`, `(P_d, P_fa) = (0.8, 0.02)` and a 10% miss
+rate, 400 slots, the margin above the empirical mean falls from 0.151 to 0.129
+(about 15%); exp68 reports both bounds.
+
 *Why this is new relative to the MAR fix.* Corollary 1 needs the clean-slot
 probability to be independent of coverage; here the "propensity" is `1[c_t ∉ S_t]`
 itself, so re-weighting is impossible -- CaM replaces re-weighting by measurement and
