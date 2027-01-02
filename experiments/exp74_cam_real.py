@@ -17,11 +17,14 @@ with the rates measured against the reference (oracle).
 * ``Mavic Pro (sweep)`` -- the Tampere DJI Mavic Pro link (200 hops).
 * ``RFUAV DJI (changing tables)`` -- the five RFUAV DJI records of exp44.
 * ``Futaba (affine)`` -- the four RFUAV Futaba records (an exact affine map mod M).
-* ``BLE CSA#2 (keyed)`` -- the CSPRNG-like control. **Not a recording**: the InSecTT
-  traces of exp50 are on Zenodo, which this run could not reach, so the hops are
-  generated from the Bluetooth CSA#2 rule (:func:`experiments.ble_insectt.csa2_channels`)
-  with random access addresses, and the detector is simulated (``BLE_SENSOR``). exp50's
-  sniffer saw one channel, so even the recorded traces carry no full-band detections.
+* ``BLE CSA#2 (keyed)`` -- the CSPRNG-like control. With ``--ble-data`` (the InSecTT
+  v1.1.1 zip, Zenodo 7152044) these are the 12 recorded CSA#2 connections of exp50, first
+  ``BLE_EVENTS`` events each: hops rebuilt from the channel-22 sightings, the mask's
+  channel-22 column the sniffer's own, and the other channels simulated at each
+  connection's measured rates (the sniffer never listened there). Without it, the hops are
+  generated from the CSA#2 rule (:func:`experiments.ble_insectt.csa2_channels`) with random
+  access addresses and a simulated detector (``BLE_SENSOR``). Either way BLE stays out of
+  the pooled real-detector statistics.
 
 A replayed recording does not react to the jam. The adaptive case stays with exp68's
 simulated reactive LFSR.
@@ -134,6 +137,8 @@ class Link:
     tape: np.ndarray                                   # channel per slot, -1 = out of band
     masks: dict[str, np.ndarray] = field(default_factory=dict)  # condition -> detections
     simulated_sensor: tuple[float, float] | None = None  # BLE: detections drawn per seed
+    #: BLE recorded: ``(channel, detected per slot)``, the sniffer's own column of the mask
+    real_column: tuple[int, np.ndarray] | None = None
 
 
 # ------------------------------------------------------------------ loading
@@ -189,9 +194,57 @@ def ble_links(n_links: int = BLE_LINKS, n_events: int = BLE_EVENTS) -> list[Link
     return out
 
 
-def load_links(groups=GROUPS) -> list[Link]:
-    links = tampere_links() + rfuav_links() + ble_links()
+#: InSecTT v1.1.1 (Zenodo record 7152044), the archive exp50 reads
+INSECTT_MD5 = "7c3b781528f0c792df174dcf5838fb9b"
+SNIFF_CHANNEL = 22
+
+
+def ble_recorded_links(archive: str | Path, n_events: int = BLE_EVENTS) -> list[Link]:
+    """The CSA#2 connections of the InSecTT capture, first ``n_events`` events each.
+
+    The hop sequence is exp50's reconstruction from the channel-22 sightings (checked: it
+    must explain at least 95 % of them). The detection mask's channel-22 column is the
+    sniffer's own (real sightings, misses and strays); the other 36 channels were never
+    recorded, so they are simulated at the connection's measured rates (``p_d`` on channel
+    22 and strays per event).
+    """
+    from concurrent.futures import ProcessPoolExecutor
+
+    from experiments import ble_insectt as B
+    traces = B.load_traces(archive)
+    with ProcessPoolExecutor() as pool:
+        conns = list(pool.map(B.reconstruct, traces))
+    out = []
+    for c in conns:
+        if c.csa != 2:
+            continue
+        seq = np.asarray(c.sequences()[0][1][:n_events], dtype=np.int64)
+        idx = np.asarray(c.timing.n, dtype=np.int64)
+        col = np.zeros(seq.size, dtype=bool)
+        col[idx[idx < seq.size]] = True
+        rates_ = (float(min(c.fit.p_d, 1.0)), float(c.fit.strays / c.n_events))
+        out.append(Link("BLE CSA#2 (keyed)", f"BLE {c.trace.name}", B.N_DATA_CHANNELS, seq,
+                        {"ch22 real": None}, simulated_sensor=rates_,
+                        real_column=(SNIFF_CHANNEL, col)))
+    return out
+
+
+def load_links(groups=GROUPS, ble_data: str | Path | None = None) -> list[Link]:
+    ble = ble_recorded_links(ble_data) if ble_data else ble_links()
+    links = tampere_links() + rfuav_links() + ble
     return [lk for lk in links if lk.group in groups]
+
+
+def link_mask(link: Link, tape: np.ndarray, cond: str, seed_index: int) -> np.ndarray:
+    """The detection mask of one run: recorded, or simulated (BLE) with its real column."""
+    if link.simulated_sensor is None:
+        return link.masks[cond][:tape.size]
+    rng = np.random.default_rng([74, seed_index, sum(map(ord, link.name))])
+    mask = simulate_mask(tape, link.M, link.simulated_sensor, rng)
+    if link.real_column is not None:
+        ch, col = link.real_column
+        mask[:, ch] = col[:tape.size]
+    return mask
 
 
 def simulate_mask(tape: np.ndarray, M: int, sensor, rng: np.random.Generator) -> np.ndarray:
@@ -315,11 +368,7 @@ def unit_setup(link: Link, cond: str, seed_index: int, n_seeds: int,
                length: int | None = None) -> dict:
     """The held-out estimate, box, oracle and rotated engagement stretch of one run."""
     tape = link.tape if length is None else link.tape[:length]
-    if link.simulated_sensor is not None:
-        rng = np.random.default_rng([74, seed_index, sum(map(ord, link.name))])
-        mask = simulate_mask(tape, link.M, link.simulated_sensor, rng)
-    else:
-        mask = link.masks[cond][:tape.size]
+    mask = link_mask(link, tape, cond, seed_index)
     h = split(tape.size)
     held = counts(tape[:h], mask[:h])
     ev_tape, ev_mask = tape[h:], mask[h:]
@@ -517,11 +566,11 @@ def summarise(results: dict) -> dict:
 
 
 def compute(*, n_seeds: int = N_SEEDS, quick: bool = False, groups=GROUPS,
-            processes: int | None = None, **_) -> dict:
+            processes: int | None = None, ble_data: str | Path | None = None, **_) -> dict:
     length = None
     if quick:
         n_seeds, length = 3, 200
-    links = load_links(groups)
+    links = load_links(groups, ble_data)
     jobs = build_jobs(links, n_seeds, length)
     t0 = time.time()
     rows = run_all(jobs, processes)
@@ -537,9 +586,7 @@ def compute(*, n_seeds: int = N_SEEDS, quick: bool = False, groups=GROUPS,
         conds = {}
         for cond in lk.masks:
             u = unit_setup(lk, cond, 0, n_seeds, length)
-            full_mask = (simulate_mask(tape, lk.M, lk.simulated_sensor,
-                                       np.random.default_rng([74, 0, sum(map(ord, lk.name))]))
-                         if lk.simulated_sensor is not None else lk.masks[cond][:tape.size])
+            full_mask = link_mask(lk, tape, cond, 0)
             inside = [unit_setup(lk, cond, s, n_seeds, length)["box_contains_truth"]
                       for s in range(n_seeds)] if lk.simulated_sensor is not None else (
                 [u["box_contains_truth"]] * n_seeds)
@@ -556,6 +603,7 @@ def compute(*, n_seeds: int = N_SEEDS, quick: bool = False, groups=GROUPS,
                  "holdout_min": HOLDOUT_MIN, "box_delta": BOX_DELTA, "ble_sensor": BLE_SENSOR,
                  "arms": list(ARMS), "reference_arm": REFERENCE_ARM, "quick": quick,
                  "length_cap": length, "n_jobs": len(jobs), "a1_flag": A1_FLAG,
+                 "ble_source": ble_source(ble_data),
                  "exp64_reference": exp64_reference()},
         "links": lmeta,
         "units": [{"link": name, "condition": cond,
@@ -565,6 +613,35 @@ def compute(*, n_seeds: int = N_SEEDS, quick: bool = False, groups=GROUPS,
     }
     results["summary"] = summarise(results)
     results["meta"]["seconds"] = round(time.time() - t0, 1)
+    return results
+
+
+def ble_source(ble_data) -> dict:
+    if not ble_data:
+        return {"kind": "generated", "what": "CSA#2 rule, random access addresses, "
+                f"simulated detector {BLE_SENSOR}, {BLE_LINKS} links of {BLE_EVENTS} events"}
+    import hashlib
+    md5 = hashlib.md5(Path(ble_data).read_bytes()).hexdigest()
+    return {"kind": "recorded", "archive": Path(ble_data).name, "md5": md5,
+            "md5_matches_zenodo": md5 == INSECTT_MD5,
+            "what": "InSecTT BLE Channel Sniff Dataset v1.1.1 (Zenodo 7152044, CC-BY 4.0): "
+                    f"the CSA#2 connections, first {BLE_EVENTS} events each; hops rebuilt "
+                    f"from the channel-{SNIFF_CHANNEL} sightings (exp50); channel "
+                    f"{SNIFF_CHANNEL} of the mask is the sniffer's, the other channels are "
+                    "simulated at each connection's measured rates"}
+
+
+def merge_group(results: dict, new: dict, group: str) -> dict:
+    """Replace one link family of stored ``results`` with a fresh run of it."""
+    keep = {n for n, L in results["links"].items() if L["group"] != group}
+    results["links"] = {**{n: results["links"][n] for n in keep}, **new["links"]}
+    results["units"] = ([u for u in results["units"] if u["link"] in keep]
+                        + new["units"])
+    results["meta"]["ble_source"] = new["meta"]["ble_source"]
+    results["meta"].setdefault("reruns", []).append(
+        {"group": group, "n_jobs": new["meta"]["n_jobs"], "seconds": new["meta"]["seconds"]})
+    results["meta"]["n_jobs"] = int(results["meta"]["n_jobs"])
+    results["summary"] = summarise(results)
     return results
 
 
@@ -647,8 +724,11 @@ def report(results: dict) -> str:
            f"{m['n_seeds']} start offsets per link and detector condition, alpha = "
            f"{m['alpha']}, gamma = {m['gamma']}, held-out share {m['holdout']} "
            f"(at least {m['holdout_min']} slots), box level 1 - {m['box_delta']}. "
-           "Means over links with 95% bootstrap CIs; the BLE rows are a spec-generated "
-           "sequence with a simulated detector.", ""]
+           "Means over links with 95% bootstrap CIs.", "",
+           f"BLE rows: {m.get('ble_source', {}).get('what', 'spec-generated CSA#2, simulated detector')}."
+           + (f" Archive MD5 {m['ble_source']['md5']} (matches Zenodo: "
+              f"{m['ble_source']['md5_matches_zenodo']})." if m.get('ble_source', {}).get('md5')
+              else ""), ""]
     # 1. by group x condition
     out += ["### By link family and detector condition", "",
             "| Family | Detector | Arm | Links | In-band coverage | Full-stream coverage | "
@@ -750,9 +830,20 @@ def main(argv=None):
     p.add_argument("--report", default=None, help="write the Markdown tables here")
     p.add_argument("--followup", action="store_true",
                    help="run the in-band P_fa follow-up on the stored results")
+    p.add_argument("--ble-data", default=None,
+                   help="InSecTT v1.1.1 zip (Zenodo 7152044): recorded CSA#2 links")
+    p.add_argument("--merge-ble", action="store_true",
+                   help="rerun only the BLE family and merge it into the stored results")
     args = p.parse_args(argv)
     jpath = C.RESULTS_DIR / f"{NAME}.json"
-    if args.plot_only or args.followup:
+    if args.merge_ble:
+        g = "BLE CSA#2 (keyed)"
+        results = load_json(jpath)
+        new = compute(n_seeds=int(results["meta"]["n_seeds"]), groups=(g,),
+                      processes=args.processes, ble_data=args.ble_data)
+        results = merge_group(results, new, g)
+        save_json(results, jpath)
+    elif args.plot_only or args.followup:
         results = load_json(jpath)
         results["summary"] = summarise(results)   # re-derived from the stored runs
         if args.followup:

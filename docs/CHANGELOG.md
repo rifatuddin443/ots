@@ -26,17 +26,23 @@ the README; this file is the index to it.
   in-band coverage, the out-of-band share, and CaM's anytime bound checked against both the
   in-band and the full-stream miss rate.
 - **`exp74`**: 18 recorded links (Tampere DJI, the Mavic Pro sweep, RFUAV DJI, Futaba) plus
-  a spec-generated CSA#2 control, with real detection masks and sensor rates estimated on a
+  a keyed CSA#2 control, with real detection masks and sensor rates estimated on a
   held-out first quarter. Seven arms, including CaM nominal, robust (the Proposition 14 box)
   and oracle; 30 start offsets; bootstrap CIs and Holm-corrected paired tests. The in-band
-  bound was violated in 167 of 1,170 runs for CaM nominal and 7 of 1,170 for CaM robust. A
+  bound was violated in 167 of 1,440 runs for CaM nominal and 7 of 1,440 for CaM robust. A
   follow-up showed that the oracle's failures come from unlabelled hops in the reference's
   empty slots (78 to 8 of 450 RFUAV DJI runs with `P_fa` measured on in-band slots).
   Results and caveats: the README section and `docs/cam_real/exp74_results.md` (generated).
+- **BLE on the recorded InSecTT connections** (Zenodo 7152044, MD5 checked): the generated
+  CSA#2 control was replaced by the 12 recorded CSA#2 connections (first 400 events each,
+  channel 22 of the mask the sniffer's, the rest simulated at measured rates), with only the
+  BLE family rerun (`--merge-ble --ble-data`). Coverage held (CaM robust 0.910, no bound
+  violation in 360 runs). On the 10-channel maps CaM funds 22-24 of 37 channels against the
+  ideal arm's 10.5-11.
 - The first exp74 design, superseded before it was reported, replayed the hops through
   simulated sensors. Its prediction for out-of-band hops carried over. The denial test was
   added to the family after the full run, and the follow-up was designed after it.
-- Tests: `tests/test_replay.py` (10 tests). Mutation checks: 11 of 11 mutations caught.
+- Tests: `tests/test_replay.py` (11 tests). Mutation checks: 12 of 12 mutations caught.
   exp74 is opt-in in `scripts/run_all.py`.
 
 ## 2027-01-01 — Published RL frequency hoppers at their papers' parameters (`exp72`, `exp73`)

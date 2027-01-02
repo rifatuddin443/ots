@@ -211,3 +211,21 @@ def test_exp74_tiny_run():
     assert by_arm["CaM nominal"]["coverage_inband"] > 0.8
     assert not by_arm["CaM nominal"]["cam_cs_violated_inband"]
     assert by_arm["naive"]["set_size"] > by_arm["CaM nominal"]["set_size"]
+
+
+def test_exp74_recorded_ble_keeps_the_sniffers_column():
+    from experiments import exp74_cam_real as E
+
+    tape = np.array([22, 3, 22, 5, 22, 7] * 20)
+    col = np.zeros(tape.size, dtype=bool)
+    col[[0, 4, 6, 9]] = True                      # three sightings of hops on 22, one stray
+    lk = E.Link("BLE CSA#2 (keyed)", "BLE toy", 37, tape, {"ch22 real": None},
+                simulated_sensor=(0.9, 0.0), real_column=(22, col))
+    m0 = E.link_mask(lk, tape, "ch22 real", 0)
+    m1 = E.link_mask(lk, tape, "ch22 real", 1)
+    assert np.array_equal(m0[:, 22], col) and np.array_equal(m1[:, 22], col)
+    off = np.ones(37, dtype=bool)
+    off[22] = False
+    assert not np.array_equal(m0[:, off], m1[:, off])   # the other channels are redrawn
+    inb = tape != 22
+    assert m0[np.flatnonzero(inb), tape[inb]].mean() == pytest.approx(0.9, abs=0.1)

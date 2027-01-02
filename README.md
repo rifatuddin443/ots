@@ -211,7 +211,7 @@ the exp6/exp7 protocols with the same seeds.
 | `exp70_robust_risk` | theory, Proposition 14 (new) | **Robust risk control** when the sensor model is wrong |
 | `exp72_rl_paper_protocol` | RL literature (new) | **Eleven published RL FH schemes at their papers' parameters**: reproduction of each paper's metric, then OTS prediction and closed loop |
 | `exp73_rl_literature` | RL literature (new) | Published RL / deep-RL hoppers on a common 16 channels: passive prediction, scaling, closed loop, learning phase |
-| `exp74_cam_real` | theory, Proposition 14 (new) | **CaM on real hop sequences and real detectors**, self-blanking emulated in software: nominal, robust (Proposition 14 box) and oracle CaM against ideal, naive, look-through and IPW on 18 recorded links and a keyed control |
+| `exp74_cam_real` | theory, Proposition 14 (new) | **CaM on real hop sequences and real detectors**, self-blanking emulated in software: nominal, robust (Proposition 14 box) and oracle CaM against ideal, naive, look-through and IPW on 18 recorded links and 12 recorded CSA#2 connections |
 | `exp28_psro_exploitability` | thesis §9 / §13 (new) | **Exploitability certificate**: double-oracle PSRO with an exact LP meta-Nash and a library-augmented best-response oracle; exploitability (a *lower bound*, re-measured on held-out seeds) vs iteration, the final denial payoff game, the CSPRNG value and the random-barrage floor; the value settles at the uniform rate (~0.12) |
 | `exp29_rl_jammer` | thesis §12 (new) | **End-to-end learned jammer** (policy-gradient, no identify/predict stage), trained on one key and scored on that key and on held-out keys: learns one Markov key's statistics but not the family, cannot crack the LFSR, floors on CSPRNG; learning curves |
 | `exp50_ble_insectt` | real data (new) | **Next-channel prediction on real BLE hopping**: the InSecTT single-channel sniff dataset (18 connections, HackRF + Ubertooth on BLE channel 22); each connection's full hop sequence is rebuilt with the Bluetooth CSA#1/CSA#2 algorithms from its channel-22 sightings, then the predictor and the bank run on it (ideal and measured sensor). Needs the release zip: `python -m experiments.exp50_ble_insectt --data <InSecTT zip>` |
@@ -1025,14 +1025,17 @@ from the blanking model, not from the air.
 - **Emitters** (`fhew/replay.py`, `TapeEmitter`): recovered hop sequences, replayed slot
   for slot. Tampere DJI, constant step (8 links, 48-72 hops). Tampere DJI Mavic Pro, sweep
   (200 hops). RFUAV DJI, changing tables (5 records). RFUAV Futaba, an exact affine map
-  (4 records). BLE CSA#2, keyed, as the CSPRNG-like control. A replay does not react to the
+  (4 records). BLE CSA#2, keyed, as the CSPRNG-like control (12 recorded InSecTT
+  connections). A replay does not react to the
   jam, so the adaptive case stays with `exp68`'s simulated reactive LFSR.
 - **Detections**: each recording's own per-slot mask: the `exp44` front end for RFUAV at
   its three noise conditions, `fhew/recordings.py` for Tampere. `RecordedReceiver` applies
-  the blanking. **The BLE control is not a recording.** The InSecTT traces are on Zenodo,
-  which this session could not reach, so its hops come from the CSA#2 rule with random
-  access addresses, and its detector is simulated at `(0.9, 0.01)`. exp50's sniffer saw one
-  channel, so the recorded traces carry no full-band detections either.
+  the blanking. **The BLE rows' detector is mostly simulated.** Their hops are the 12 CSA#2
+  connections of the InSecTT capture (Zenodo 7152044, first 400 events each), rebuilt from
+  the channel-22 sightings as in exp50. The sniffer listened only on channel 22, so that
+  column of the mask is the sniffer's and the other 36 are simulated at each connection's
+  measured rates (`P_d` 0.89-1.00, strays near zero). Only 13-47 of each link's 400 hops land
+  on channel 22.
 - **Sensor parameters are estimated.** The first quarter of each recording (at least 12
   slots) is held out and never jammed. `P_d` and `P_fa` are measured there against the
   reference. CaM runs three ways: *nominal* (that point estimate), *robust* (the
@@ -1044,7 +1047,9 @@ from the blanking model, not from the air.
   correction, `OTSJammer._ipw_step`), CaM nominal, CaM robust, CaM oracle.
 - **Seeds**: the jammer has no internal randomisation, so each of the 30 seeds per link is
   a start offset: the engagement stretch is rotated cyclically, with one splice per run.
-  For BLE the seed also redraws the simulated detections. That gives 8,190 runs.
+  For BLE the seed also redraws the simulated detections. That gives 10,080 runs. The BLE
+  family was rerun on the recorded connections after the first full run, which had used a
+  generated CSA#2 control; the other families were not rerun.
 - **Statistics**: per link, then the mean over links with a 95 % bootstrap CI. Paired
   Wilcoxon tests against CaM robust use the 18 recorded links, with each RFUAV link's three
   conditions averaged so the link counts once. Holm adjusts over all 30 tests
@@ -1063,15 +1068,15 @@ from the blanking model, not from the air.
 | naive | 0.976 [0.966, 0.985] | 0.934 [0.907, 0.957] | 0.86 [0.81, 0.92] | -- |
 | look-through 1/5 | 0.958 [0.946, 0.969] | 0.730 [0.700, 0.756] | 0.33 [0.23, 0.43] | -- |
 | IPW | 0.993 [0.993, 0.994] | 0.952 [0.920, 0.980] | 0.97 [0.97, 0.98] | -- |
-| CaM nominal | 0.916 [0.895, 0.936] | 0.880 [0.836, 0.919] | 0.46 [0.38, 0.54] | 167 / 1,170 |
-| CaM robust | 0.933 [0.918, 0.946] | 0.895 [0.855, 0.931] | 0.54 [0.45, 0.63] | 7 / 1,170 |
-| CaM oracle | 0.926 [0.909, 0.942] | 0.890 [0.847, 0.927] | 0.48 [0.39, 0.57] | 78 / 1,170 |
+| CaM nominal | 0.916 [0.895, 0.936] | 0.880 [0.836, 0.919] | 0.46 [0.38, 0.54] | 167 / 1,440 |
+| CaM robust | 0.933 [0.918, 0.946] | 0.895 [0.855, 0.931] | 0.54 [0.45, 0.63] | 7 / 1,440 |
+| CaM oracle | 0.926 [0.909, 0.942] | 0.890 [0.847, 0.927] | 0.48 [0.39, 0.57] | 78 / 1,440 |
 
-The violation counts cover all five families, the BLE control included (1,170 runs per arm).
+The violation counts cover all five families, BLE included (1,440 runs per arm); the other columns pool the 18 recorded links only.
 
 - **On real detectors the nominal design fails; the robust design holds on all but one unit.** CaM nominal's
-  anytime bound on the in-band miss rate was violated in 167 of 1,170 runs: 133 of 450 on
-  RFUAV DJI and 34 of 360 on Futaba. CaM robust's was violated in 7 of 1,170 (7 of 450 on
+  anytime bound on the in-band miss rate was violated in 167 of 1,440 runs: 133 of 450 on
+  RFUAV DJI and 34 of 360 on Futaba. CaM robust's was violated in 7 of 1,440 (7 of 450 on
   RFUAV DJI, inside the bound's 5 % level; none elsewhere). The nominal design covers less
   than the robust one (in-band coverage −0.017 [−0.027, −0.008], Holm p = 0.008) and
   spends fewer tones (−0.084 of the band, Holm p = 0.0002). The largest nominal failures
@@ -1095,9 +1100,14 @@ The violation counts cover all five families, the BLE control included (1,170 ru
   clean, so this cost tones (0.40 → 0.46 of the band), not coverage. With under 70 slots,
   the worst 50-slot window is the whole stream. (2) *`P_fa` far from 0.01*: Futaba T10J
   captured (held-out `P_fa` 0.049) pays 0.79 of the band robust against 0.40 nominal.
-  Futaba very_noisy robust spends 0.87. (3) *The keyed link*: coverage 0.90-0.92 with 0.90-0.92
-  of the band funded, the same as the ideal arm's 0.90. Nothing can be predicted, so that
-  spend is correct. Naive and IPW saturate at the whole band.
+  Futaba very_noisy robust spends 0.87. (3) *The keyed link* (12 recorded CSA#2 connections):
+  coverage holds (CaM robust 0.910 [0.908, 0.912], nominal 0.904; no bound violation in 360
+  runs per CaM arm). The spend is correct only on the two full 37-channel maps: CaM funds
+  33.7 channels, the ideal arm 33.4-33.6. On the eight 10-channel maps CaM funds 22-24 of the
+  37 channels, about twice the ideal arm's 10.5-11. Our reading, not measured separately: a
+  blanked jammer never hears the hops it covers, so its predictor learns slowly which
+  channels the map leaves out. That is a cost of blanking on the predictor, not on the
+  calibrator. Naive and IPW fund 0.99 of the band.
 - **Failure modes that were not on the list.** (4) *Out-of-band hops*: up to 22 % of the
   RFUAV DJI slots have no in-band reference. CaM reads such a slot as covered (`fhew/replay.py`;
   Proposition 10 with one more unobservable state). Full-stream denial on RFUAV DJI is
@@ -1128,12 +1138,15 @@ The violation counts cover all five families, the BLE control included (1,170 ru
   after Holm (largest adjusted p = 0.034, CaM oracle's coverage).
 
 Not claimed: the self-blanking is modelled, not measured; a replay is non-reactive; the BLE
-row is simulated; 18 recorded links from two datasets are not a population of radios; and the
-follow-up was designed after the first run had shown the oracle failure.
+rows' detector is simulated except on channel 22; 18 recorded links from two datasets are not
+a population of radios; and the follow-up was designed after the first run had shown the
+oracle failure.
 
 ```bash
 python -m experiments.exp74_cam_real                  # ~70 min on 4 cores
 python -m experiments.exp74_cam_real --followup       # ~6 min: the in-band P_fa follow-up
+# BLE on the recorded InSecTT connections (zip from Zenodo record 7152044), merged in place
+python -m experiments.exp74_cam_real --merge-ble --ble-data InSecTT_BLE_Channel_Sniff_Dataset-v1.1.1.zip
 python -m experiments.exp74_cam_real --plot-only --report docs/cam_real/exp74_results.md
 ```
 
@@ -1241,7 +1254,7 @@ write-up is `docs/reports/OTS_real_data_results.docx`, with every number in
 | `exp52` | LOG-a-TEC | Fixed-Share share rate between switch recovery and silence | `exp52_share_rate` | archive needed (`--data`) | `exp30`, `vibrant-dirac-22pndv-qnhnkp` |
 | `exp53` | LoED, LoRaWAN at the Edge (Zenodo 4121430), 40 devices | real uplink channel choice with real misses; LoRaMac-node rule recovery; literature panel | `exp53_lorawan_loed` | archive needed (`--data`) | new, `clever-volta-3wv11t` |
 | `exp54` | Rusins wearable Bluetooth (Data 2024), 113 piconets | classic-Bluetooth hops, every hop observed; hop-kernel check; literature panel | `exp54_bluetooth_rusins` | decoded bursts needed (`--data`); addresses in `data/rusins_devices.json` | new, `clever-volta-3wv11t` |
-| `exp74` | RFUAV and Tampere (bundled), plus a spec-generated CSA#2 control | CaM under self-blanking emulated on the recorded detections; Proposition 14 on estimated sensor rates | `exp74_cam_real` | `data/rfuav_hops/`, `data/tampere/hops/` | new |
+| `exp74` | RFUAV and Tampere (bundled), plus 12 InSecTT CSA#2 connections (Zenodo) | CaM under self-blanking emulated on the recorded detections; Proposition 14 on estimated sensor rates | `exp74_cam_real` | `data/rfuav_hops/`, `data/tampere/hops/`; InSecTT archive for BLE (`--ble-data`) | new |
 
 The Word reports those sessions wrote (`docs/OTS_full_results.docx`,
 `docs/OTS_drone_results.docx`, `docs/Tampere_drone_dataset.docx`,

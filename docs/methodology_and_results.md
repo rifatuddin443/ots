@@ -1439,8 +1439,9 @@ The hops and the detections are the recordings'. The jammer's self-blanking is a
 software, because no dataset contains a jammer. 18 recorded links (8 Tampere DJI
 constant-step links, the Tampere Mavic Pro sweep, 5 RFUAV DJI and 4 RFUAV Futaba records,
 the RFUAV ones at three noise conditions) are replayed through `run_duel`
-(`fhew/replay.py`). A CSA#2 sequence generated from the Bluetooth rule, with a simulated
-detector, serves as the keyed control. The sensor rates are estimated on a held-out first
+(`fhew/replay.py`). Twelve recorded BLE CSA#2 connections (InSecTT, Zenodo 7152044) serve as
+the keyed control; their sniffer listened only on channel 22, so the rest of their detection
+mask is simulated at its measured rates. The sensor rates are estimated on a held-out first
 quarter, and CaM runs with the point estimate, with the Proposition 14 box built from its
 Clopper-Pearson intervals, and with the rates measured on the engagement stretch. Against
 ideal, naive, look-through 1/5 and IPW, over 30 start offsets per link, it is a test of
