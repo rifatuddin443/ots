@@ -1,0 +1,15 @@
+A jammer that follows a frequency hopper cannot hear the channels it is jamming.
+Its feedback is therefore censored exactly when the jam succeeds: the probability
+of observing the hop is $\Pd\,\ind{c_t\notin S_t}$, zero on every covered slot, so
+inverse-propensity and doubly robust calibration cannot be applied. We treat each
+silent slot as a measurement rather than a missing label. Through the known
+detection and false-alarm probabilities, a function of the hop has an
+unbiased estimator if and only if it is constant on the channels that carry no
+information, and the miss bit is such a function. Adaptive conformal inference
+driven by this measurement keeps the full-stream miss rate at target against an
+adaptive emitter, deterministically in the measured quantity and
+anytime-valid in the true miss rate. We prove a Hammersley--Chapman--Robbins floor
+that the estimator attains on covered slots and meets within a factor of two
+overall, and a minimax lower bound on the number of tones any jammer must spend. A
+corner design keeps the guarantee over a box of sensor operating points and shows
+that false-alarm uncertainty, not detection uncertainty, sets the price.

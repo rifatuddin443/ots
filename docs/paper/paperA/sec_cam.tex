@@ -1,0 +1,165 @@
+\section{Identifiability and the CaM Estimator}\label{sec:cam}
+
+\subsection{What self-blanking leaves observable}
+Fix a slot and drop the index $t$. Under Assumption~A1, given the past and the jam
+plan, the law of the detection vector when the hop is $c$ is the product law
+\begin{equation}\label{eq:Pc}
+  P_c=\Bern(d_c)\otimes\bigotimes_{j\ne c}\Bern(f_j).
+\end{equation}
+Its marginal means are
+\begin{equation}\label{eq:mean}
+  \E[D_j\mid c]=f_j+\Delta_j\,\ind{c=j}.
+\end{equation}
+An \emph{estimator} of a target $\varphi(c)$ is any measurable function of the
+slot's detections $D$, of the past, and of independent auxiliary randomisation. It
+is \emph{unbiased} if its conditional mean equals $\varphi(c)$ for every possible
+hop $c\in[M]$.
+
+\begin{proposition}[Identification]\label{prop:ident}
+Let $\varphi:[M]\to\R$ be a function of the hop, fixed given the past and the jam
+plan.
+\begin{enumerate}
+\item[(i)] If $\varphi(c)\ne\varphi(c')$ for some $c,c'\in Z$, no estimator of
+  $\varphi(c_t)$ is unbiased.
+\item[(ii)] If $\varphi\equiv\kappa$ on $Z$, then
+  \begin{equation}\label{eq:cam}
+    \hat\varphi=\kappa+\sum_{j\notin Z}w_j\,(D_j-f_j),\qquad
+    w_j=\frac{\varphi(j)-\kappa}{\Delta_j},
+  \end{equation}
+  satisfies $\E[\hat\varphi\mid c]=\varphi(c)$ for every $c\in[M]$. If $Z=\emptyset$,
+  this holds for every $\kappa\in\R$.
+\end{enumerate}
+\end{proposition}
+
+The proof is in Appendix~\ref{app:ident}. Part~(i) says that no amount of
+processing, and no use of the past, separates two hops on which the receiver is
+blind. Part~(ii) gives the linear unbiased estimator. It uses only the marginal
+means~\eqref{eq:mean}; independence across channels is needed only for the variance
+formula below. When $Z=\emptyset$, $\kappa$ is free. We choose it to minimise
+$\max_c\Var(\hat\varphi\mid c)$, which is a minimax choice among \emph{linear}
+unbiased estimators. That objective is convex in $\kappa$ and its minimiser lies in
+$[\min\varphi,\max\varphi]$, so a ternary search finds it.
+
+\emph{Consequences.} The miss bit $\varphi_t(c)=\ind{c\notin S_t}$ is zero on
+$S_t$, so under Assumption~A2 it is constant on $\Zt$ and identifiable on every
+slot: \emph{coverage survives binary blanking}. Other targets need not be. A loss
+that varies across the funded channels, for example the effect forgone
+$1-g(x_{t,c})$ when the jamming effect $g$ depends on the power, is not identifiable
+under binary blanking. Partial desensitisation, which leaves $\Delta_{t,j}>0$ on the
+transmit channels and makes $\Zt=\emptyset$, makes every target identifiable. The
+proposition also gives a design rule for look-through gating. If leakage gates a
+channel outside $S_t$ while a funded channel is also gated, then $\Zt$ meets both
+$S_t$ and its complement, and the miss bit itself is no longer identifiable.
+
+\subsection{The CaM measurement of the miss bit}
+Apply Proposition~\ref{prop:ident}(ii) to $\varphi_t(c)=\ind{c\notin S_t}$. When
+$\Zt\ne\emptyset$, Assumption~A2 forces $\kappa_t=0$ and
+\begin{equation}\label{eq:camhit}
+  \eh_t=\sum_{j\notin S_t}\frac{D_{t,j}-f_{t,j}}{\Delta_{t,j}} .
+\end{equation}
+When $\Zt=\emptyset$, $\kappa_t$ is the minimax choice above. In both cases
+$\eh_t=\kappa_t+\sum_{j\notin\Zt}w_{t,j}(D_{t,j}-f_{t,j})$ and
+\begin{equation}\label{eq:unbiased}
+  \E[\eh_t\mid\G_t]=e_t .
+\end{equation}
+When $S_t=[M]$ the target is identically zero, so $\kappa_t=0$, $w_t=0$ and
+$\eh_t=0$. The measurement can be negative and can exceed one; only its conditional
+mean is a probability.
+
+\emph{Variance.} Under Assumption~A1, for a hop $c$,
+\begin{multline}\label{eq:varc}
+  V_t(c)=\Var(\eh_t\mid c)\\
+  =\sum_{j\ne c}w_{t,j}^2f_{t,j}(1-f_{t,j})+w_{t,c}^2\,d_{t,c}(1-d_{t,c}).
+\end{multline}
+We use three summaries, all computable from $(S_t,x_t)$ before the hop:
+\begin{equation}\label{eq:vsum}
+  v_t=\max_{c}V_t(c),\quad \vhit_t=\max_{c\in S_t}V_t(c),\quad
+  \vmiss_t=\max_{c\notin S_t}V_t(c),
+\end{equation}
+with $\vmiss_t=0$ when $S_t=[M]$.
+
+\emph{Range.} Since $D_{t,j}\in\{0,1\}$, the measurement lies in $[\ell_t,
+\hat e_{\max,t}]$ with
+\begin{align}
+  \ell_t&=\kappa_t+\textstyle\sum_{j\notin\Zt}\min\{-w_{t,j}f_{t,j},\,w_{t,j}(1-f_{t,j})\},\\
+  \hat e_{\max,t}&=\kappa_t+\textstyle\sum_{j\notin\Zt}\max\{-w_{t,j}f_{t,j},\,w_{t,j}(1-f_{t,j})\}.
+\end{align}
+We write $\ehmax\ge\sup_t\hat e_{\max,t}$. Under the separation
+floor~\eqref{eq:dmin}, $|w_{t,j}|\le1/\Dmin$ because $\varphi_t$ and $\kappa_t$ lie
+in $[0,1]$, so $\ehmax\le1+M/\Dmin$ and $\ell_t\ge-M/\Dmin$. Without a floor,
+$\ehmax$ grows like $1/\min_j|\Delta_{t,j}|$.
+
+\emph{Binary blanking.} With the set fully funded, $A_t=M-|S_t|\ge1$ and
+$\Delta=\Pd-\Pfa$, let $N_t=\sum_{j\notin S_t}D_{t,j}$ count the detections on the
+uncovered channels. Then $\eh_t=(N_t-A_t\Pfa)/\Delta$, $\ell_t=-A_t\Pfa/\Delta$,
+$\hat e_{\max,t}=A_t(1-\Pfa)/\Delta$, and
+\begin{align}
+  \Var(\eh_t\mid\text{hit})&=\frac{A_t\Pfa(1-\Pfa)}{\Delta^2},\label{eq:varhit}\\
+  \Var(\eh_t\mid\text{miss})&=\frac{\Pd(1-\Pd)+(A_t-1)\Pfa(1-\Pfa)}{\Delta^2}.\label{eq:varmiss}
+\end{align}
+For example, at $M=16$, $|S_t|=4$ and $(\Pd,\Pfa)=(0.8,0.02)$, an all-silent covered
+slot gives $\eh_t=\ell_t=-0.308$.
+
+Fig.~\ref{fig:hcr} compares these variances with the floor of
+Theorem~\ref{thm:floor}.
+
+\begin{figure}[t]
+\centering
+\IfFileExists{figures/fig2_floor.pdf}{%
+  \includegraphics[width=\columnwidth]{figures/fig2_floor.pdf}}{%
+  \fbox{\parbox[c][0.16\textheight][c]{0.9\columnwidth}{\centering
+  placeholder: figures/fig2\_floor.pdf}}}
+\caption{Variance of the CaM measurement of the miss bit and the HCR floor of
+Theorem~\ref{thm:floor} against the separation $\Delta=\Pd-\Pfa$ under binary
+blanking, at $M=16$, $|S|=4$ and $\Pfa=0.02$. On covered (hit) slots CaM equals the
+floor; on miss slots it stays within a factor of two of the largest floor. Markers
+are Monte Carlo estimates. All curves grow like $1/\Delta^2$ as $\Delta\to0$.}
+\label{fig:hcr}
+\end{figure}
+
+\subsection{The CaM-ACI algorithm}
+Algorithm~\ref{alg:cam} runs ACI on the measurement~\eqref{eq:camhit} on every
+slot, jammed or not, and maintains the confidence sequence of
+Theorem~\ref{thm:coverage}. The set is built by the adaptive prediction set
+rule: channels are added in decreasing predicted probability until their mass
+reaches the level $1-\alpha_t$, with at least one channel. When $\alpha_t\le0$ the
+set is the whole band. The predictor can be any next-hop predictor; it sees only
+the jammer's detections.
+
+\begin{algorithm}[t]
+\caption{CaM-ACI with an anytime confidence sequence}\label{alg:cam}
+\begin{algorithmic}[1]
+\Require target $\alpha\in(0,1)$, step $\gamma>0$, next-hop predictor, sensor map,
+  power budget, $\delta\in(0,1)$, grid $\lambda_1,\dots,\lambda_K>0$ with weights
+  $w_k>0$, $\sum_kw_k\le1$
+\State $\alpha_1\gets\alpha$; \ $\Sigma_{\hat e}\gets0$; \ $\Sigma_k\gets0$ for all $k$
+\For{$t=1,2,\dots$}
+  \State $p_t\gets$ predictor's next-hop distribution
+  \If{$\alpha_t\le0$} $S_t\gets[M]$
+  \Else\ $S_t\gets$ top-ranked set of $p_t$-mass $\ge1-\alpha_t$
+  \EndIf
+  \State fund $S_t$ under the budget $\to x_t$; \ transmit; \ record $D_t$
+  \State $(d_{t,j},f_{t,j})_j\gets$ sensor map at $x_t$; \ $\Zt\gets\{j:\Delta_{t,j}=0\}$
+  \If{$\Zt\subseteq S_t$} \Comment{A2}
+    \State $(\kappa_t,w_t)\gets$ weights of~\eqref{eq:cam} for $\varphi_t=\ind{\cdot\notin S_t}$
+    \State $\eh_t\gets\kappa_t+\sum_{j\notin\Zt}w_{t,j}(D_{t,j}-f_{t,j})$
+    \State compute $v_t$ (or $\vhit_t,\vmiss_t$) by~\eqref{eq:vsum} and $\ell_t$
+    \State $\alpha_{t+1}\gets\min\{\alpha_t+\gamma(\alpha-\eh_t),\,1\}$
+    \State $\Sigma_{\hat e}\gets\Sigma_{\hat e}+\eh_t$; \
+      $\Sigma_k\gets\Sigma_k+v_t\,\psi(\lambda_k,1-\ell_t)$ for all $k$
+    \State $U_t\gets\frac1{n_t}\bigl[\Sigma_{\hat e}+\min_k\frac{\log(1/(w_k\delta))+\Sigma_k}{\lambda_k}\bigr]$
+  \Else\ $\alpha_{t+1}\gets\alpha_t$
+  \EndIf
+  \State update the predictor with $D_t$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+The confidence bound $U_t$ in Algorithm~\ref{alg:cam} is the right side
+of~\eqref{eq:cs}, with $n_t$ the number of identifiable slots so far. It uses the
+worst-case variance $v_t$. The realised-variance bound of Theorem~\ref{thm:coverage}(ii') replaces the
+last two steps by a fractional knapsack over the running sums and is never looser.
+When Assumption~A2 fails on a slot, the algorithm skips it. Whether a slot is skipped
+is decided before the slot's noise, so the guarantees of
+Section~\ref{sec:coverage} hold on the sub-stream of identifiable slots; the number
+of skipped slots should be reported.

@@ -1,0 +1,106 @@
+\section{Model}\label{sec:model}
+
+\subsection{Slots, jam sets and the miss bit}
+The band has $M$ channels, $[M]=\{1,\dots,M\}$. Time is divided into slots
+$t=1,2,\dots$. On slot $t$ three things happen in order.
+\begin{enumerate}
+\item The jammer commits a \emph{jam set} $S_t\subseteq[M]$ with $|S_t|\ge 1$ and a
+  power vector $x_t\in\R_{\ge0}^M$ that is non-zero only on $S_t$. Both are
+  functions of the jammer's past observations and its own randomisation. In our
+  design $S_t$ is a conformal prediction set for the next hop and each channel in
+  $S_t$ is funded up to a denial threshold, as far as a power budget allows.
+\item The emitter hops to channel $c_t\in[M]$. The emitter may be arbitrarily
+  adaptive: $c_t$ may depend on every past jam set, power vector, hop and denial,
+  and even on $S_t$ and $x_t$.
+\item The jammer's receiver returns a detection vector
+  $D_t=(D_{t,1},\dots,D_{t,M})\in\{0,1\}^M$. The jammer never sees $c_t$.
+\end{enumerate}
+The quantity to control is the \emph{miss bit}
+\begin{equation}\label{eq:missbit}
+  e_t = \ind{c_t\notin S_t}.
+\end{equation}
+Given a target $\alpha\in(0,1)$, the jammer wants the full-stream miss rate
+$\frac1T\sum_{t\le T}e_t$ to be at most $\alpha$, with as few funded channels
+(tones) as possible. A hop is \emph{denied} when it lands on a channel whose power
+reaches the denial threshold; we write $\mathcal D_t\subseteq S_t$ for this set of
+channels. When the budget funds the whole set, $\mathcal D_t=S_t$ and the denial
+rate equals the coverage rate.
+
+\subsection{The sensor map}
+On slot $t$, channel $j$ has a detection probability $d_{t,j}$ (the probability of
+$D_{t,j}=1$ when $c_t=j$) and a false-alarm probability $f_{t,j}$ (the probability
+of $D_{t,j}=1$ when $c_t\ne j$). The pair $(d_{t,j},f_{t,j})$ is a known function of
+the power vector $x_t$ and of the receiver's nominal operating point
+$\theta=(\Pd,\Pfa)$; we call this function the \emph{sensor map}. We write
+\begin{equation}
+  \Delta_{t,j}=d_{t,j}-f_{t,j},\qquad
+  \Zt=\{j\in[M]:\Delta_{t,j}=0\}.
+\end{equation}
+The channels in $\Zt$ carry no information about the hop on slot $t$. We drop the
+index $t$ when the slot is clear from context.
+
+\emph{Binary blanking.} The receiver is blind on every channel it transmits on and
+nominal elsewhere: $d_{t,j}=f_{t,j}=0$ if $x_{t,j}>0$, and
+$(d_{t,j},f_{t,j})=(\Pd,\Pfa)$ otherwise. Then $\Zt$ is the set of funded channels.
+When every channel of $S_t$ is funded, $\Zt=S_t$, a covered hop is never heard, and
+the $A_t=M-|S_t|$ uncovered channels are the only observable ones.
+
+\emph{Self-interference.} A softer model lets the transmitted power leak into the
+receiver. With own-channel isolation $L(0)$ and adjacent-channel rejection $L(n)$ for
+channels $n\ge1$ apart, the leaked power on channel $j$ is
+$z_j=\sum_k (x_k/x_{\mathrm{ref}})10^{-L(|j-k|)/10}$. The receiver sensitivity is
+$s_j=1/(1+z_j^{\beta})\in(0,1]$, and
+\begin{equation}\label{eq:selfint}
+  f_j=\Pfa+\rho_{fa}(1-s_j),\qquad d_j=f_j+(\Pd-\Pfa)s_j ,
+\end{equation}
+so that $\Delta_j=(\Pd-\Pfa)s_j$ falls smoothly to zero as the leak grows. Here
+$\rho_{fa}\ge0$ is a fixed constant: $\rho_{fa}=0$ models a CFAR receiver, which
+holds its false-alarm rate, and $\rho_{fa}>0$ a fixed-threshold receiver. A channel
+whose sensitivity falls below a gate threshold may be discarded (gated), in which
+case $d_j=f_j=0$. Binary blanking is the limit of full gating on transmit channels
+with infinite adjacent-channel rejection.
+
+For a fixed power vector, both maps are affine in $\theta=(\Pd,\Pfa)$ on each
+channel, or constant at $(0,0)$ on gated channels, because $s_j$ and the gating
+decision depend on the power only. Proposition~\ref{prop:robust} uses this.
+
+\subsection{Assumptions}
+Let $\Hc_t$ be the $\sigma$-field of everything that happened before slot $t$ on
+both sides (all past hops, jam sets, powers, detections and denials, and the
+jammer's randomisation), and let
+\begin{equation}
+  \G_t=\sigma(\Hc_t,S_t,x_t,c_t).
+\end{equation}
+$\G_t$ contains everything up to and including the choice of the hop, but not the
+slot-$t$ sensor noise. The filtration is increasing, $\G_t\subseteq\G_{t+1}$.
+
+\begin{assumption}[A1: fresh, known sensor noise]\label{ass:A1}
+Conditional on $\G_t$, the detections $D_{t,1},\dots,D_{t,M}$ are independent, with
+$D_{t,j}\sim\Bern(d_{t,j})$ if $j=c_t$ and $D_{t,j}\sim\Bern(f_{t,j})$ otherwise,
+where $(d_{t,j},f_{t,j})$ is given by the believed sensor map at $x_t$.
+\end{assumption}
+
+\begin{assumption}[A2: blind channels are covered]\label{ass:A2}
+$\Zt\subseteq S_t$ on every slot.
+\end{assumption}
+
+Assumption~A1 rules out receiver memory; Section~\ref{sec:limits} reports what
+happens when it fails. Assumption~A2 holds under binary blanking, where $\Zt$ is the
+funded part of $S_t$, and under self-interference whenever leakage does not blind a
+channel outside the set. For the rates we also assume a \emph{separation floor}:
+\begin{equation}\label{eq:dmin}
+  |\Delta_{t,j}|\ge\Dmin>0\qquad\text{for all } t \text{ and } j\notin\Zt .
+\end{equation}
+
+\subsection{Why the clean labels are censored on success}
+A slot yields a \emph{clean label} when exactly one channel reports a detection; the
+label is that channel. Under binary blanking with the set fully funded, a covered hop
+produces no detection on its own channel. A clean label that is the true hop can
+occur only on a miss slot, with probability $\Pd(1-\Pfa)^{A_t-1}\ind{c_t\notin S_t}$.
+The probability of observing the true label is therefore a function of the miss bit
+itself, and it is zero on every covered slot. This is hidden-on-success, or
+self-masking MNAR, feedback. ACI on the clean labels reads almost every usable slot
+as a miss. IPW and DR corrections divide by a propensity that is zero exactly where
+the jam succeeds. Even the best reweighting with the known sensor propensity stays
+biased, because a lone false alarm outside the set on a covered slot also produces a
+clean label, and that label reads as a miss.

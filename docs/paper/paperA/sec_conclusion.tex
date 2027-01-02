@@ -1,0 +1,15 @@
+\section{Conclusion}\label{sec:conclusion}
+
+A jammer that cannot hear its own target loses its feedback exactly when it
+succeeds. The probability of observing the label is zero on every covered slot, so
+reweighting cannot repair the feedback. The jammer's sensor still carries
+information on every slot. Read through the known detection and false-alarm
+probabilities, each slot gives an unbiased measurement of the miss bit whenever the
+miss bit is constant on the blind channels, and no unbiased measurement otherwise.
+Driving adaptive conformal inference with this measurement keeps the full-stream
+miss rate at target against an adaptive emitter, with an anytime-valid certificate
+in the true miss rate. The measurement is optimal on covered slots and within a
+factor of two overall, every bound scales as $1/(\Pd-\Pfa)^2$, and no jammer can
+reach a given miss rate with fewer tones than an entropy floor allows. When the
+sensor is known only to lie in a box, a corner design keeps the guarantee, and
+false-alarm uncertainty, not detection uncertainty, sets the price.

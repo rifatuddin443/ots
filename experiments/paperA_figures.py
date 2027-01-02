@@ -128,8 +128,8 @@ def fig3(J):
     sup = max(B["vs_set"][B["set_size"] - 1]["cam_hit"],
               B["vs_set"][B["set_size"] - 1]["cam_miss"])
     fig, ax = plt.subplots(figsize=(COL1, 2.3))
-    ax.plot(r, v, color="#0072B2", label="realised variance (used by Thm 11 ii')")
-    ax.axhline(sup, color="#D55E00", ls="--", label="worst case (used by Thm 11 ii)")
+    ax.plot(r, v, color="#0072B2", label="realised variance (Theorem 1 (ii'))")
+    ax.axhline(sup, color="#D55E00", ls="--", label="worst case (Theorem 1 (ii))")
     ax.set_xlabel("denial (coverage) rate $p$")
     ax.set_ylabel("per-slot variance of CaM")
     ax.set_title("The band narrows as the jam succeeds ($P_d+P_{fa}<1$)")
@@ -147,7 +147,7 @@ def fig4(J):
     h = np.log(Ls)
     fig, ax = plt.subplots(figsize=(COL1, 2.4))
     ax.semilogy(h, [R[k]["oracle law + ACI"]["floor"] for k in keys], color=INK,
-                label="Theorem 13 floor (any jammer)")
+                label="Theorem 3 floor (any jammer)")
     for m, col, mk in (("oracle law + ACI", "#009E73", "s"),
                        ("OTS predictor + ACI", "#0072B2", "o")):
         ax.semilogy(h, [R[k][m]["set_size"] for k in keys], color=col, marker=mk,
@@ -214,7 +214,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     J68, J69, J70 = _load("exp68_cam"), _load("exp69_tone_spend"), _load("exp70_robust_risk")
     jobs = [("fig1_arms", fig1, J68), ("fig2_floor", fig2, J68), ("fig3_variance", fig3, J68),
-            ("fig4_tonespend", fig4, J69), ("fig5_robust", fig5, J70)]
+            ("fig4_tones", fig4, J69), ("fig5_robust", fig5, J70)]
     for name, fn, J in jobs:
         if J is None:
             print(f"skip {name}: results missing")

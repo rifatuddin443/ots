@@ -1,0 +1,112 @@
+\section{Robust Risk Control}\label{sec:robust}
+
+Theorem~\ref{thm:coverage} assumes that the jammer knows its sensor. In practice
+$(\Pd,\Pfa)$ is estimated, and the estimate is uncertain. Suppose only that the
+true operating point lies in a box
+\begin{equation}
+  \Theta=[\Pd^-,\Pd^+]\times[\Pfa^-,\Pfa^+],\qquad \Pfa^+<\Pd^-,
+\end{equation}
+and, for the self-interference model, $\rho_{fa}\le1-\Pfa^+$. Write $d_j(\theta)$
+and $f_j(\theta)$ for the sensor map at $\theta\in\Theta$ and the slot's power.
+
+Fix, for the slot, weights $w$, a centring vector $\tilde f$ and a constant
+$\kappa$, all functions of $(S_t,x_t,\Theta)$, and consider the measurement
+$\eh_t=\kappa+\sum_jw_j(D_{t,j}-\tilde f_j)$. Its conditional mean when the hop is
+$c$ and the sensor is at $\theta$ is
+\begin{equation}\label{eq:mutheta}
+  \mu_c(\theta)=\kappa+\sum_jw_j\bigl(f_j(\theta)-\tilde f_j\bigr)+w_c\Delta_c(\theta).
+\end{equation}
+Let $I^f_j$ and $I^d_j$ be the intervals spanned by $f_j(\theta)$ and $d_j(\theta)$
+over the four corners of $\Theta$, and let
+$\bar q(I)=\max_{q\in I}q(1-q)$.
+
+\begin{proposition}[Risk control that survives a wrong sensor model]\label{prop:robust}
+Let Assumption~A1 hold with the sensor at some unknown $\theta_t\in\Theta$ on slot
+$t$, where $\theta_t$ may vary in time and be chosen adversarially as long as it is
+$\G_t$-measurable.
+\begin{enumerate}
+\item[(i)] $\mu_c(\theta)$ is affine in $\theta$. With
+  $\beta_t=\max_{\theta\in\mathrm{corners}(\Theta),\,c\in[M]}(\varphi_t(c)-\mu_c(\theta))^+$,
+  the shifted measurement $u_t=\eh_t+\beta_t$ satisfies
+  $\E_\theta[u_t\mid c]\ge\varphi_t(c)$ for every $\theta\in\Theta$ and every $c$.
+\item[(ii)] For every $\theta\in\Theta$ and $c$,
+  $\Var_\theta(u_t\mid c)\le v^{\mathrm{rob}}_t(c)=\sum_{j\ne c}w_j^2\,\bar q(I^f_j)
+  +w_c^2\,\bar q(I^d_c)$. Let $v^{\mathrm{rob}}_t=\max_cv^{\mathrm{rob}}_t(c)$.
+\item[(iii)] Theorem~\ref{thm:coverage}(i) holds with $u_t$ in place of $\eh_t$ and
+  $u_{\max}\ge\sup_tu_t$ in place of $\ehmax$, when ACI is driven by $u_t$.
+  Theorem~\ref{thm:coverage}(ii) holds with $u_t$ in place of $\eh_t$,
+  $v^{\mathrm{rob}}_t$ in place of $v_t$, and the range
+  \begin{equation}\label{eq:brob}
+    b_t=\max_{\theta\in\mathrm{corners}(\Theta),\,c\in[M]}\mu_c(\theta)-\ell_t
+  \end{equation}
+  in place of $1-\ell_t$, where $\ell_t$ is the minimum of $\eh_t$ over detection
+  patterns. Both hold uniformly over all sequences $(\theta_t)$ in $\Theta$.
+\end{enumerate}
+\end{proposition}
+
+The proof is in Appendix~\ref{app:robust}. Two details differ from
+Theorem~\ref{thm:coverage}. The range in~\eqref{eq:brob} is not $1-\ell_t$, because
+the corner means can exceed one; in our checks the largest corner mean reaches
+$2.9$. And Bennett's inequality is applied to the centred variable
+$Y_t=\E_{\theta_t}[u_t\mid\G_t]-u_t$, not to $e_t-u_t$: since the conditional mean
+dominates $e_t$, the misses are bounded by the centred sum, whose conditional
+second moment is at most $v^{\mathrm{rob}}_t$.
+
+\subsection{The least-favourable-corner design}
+Under binary blanking all observable channels share the operating point. Build the
+weights at the smallest separation $\Delta^-=\Pd^--\Pfa^+$ and centre at the
+smallest false-alarm rate $\Pfa^-$: $w_j=1/\Delta^-$ and $\tilde f_j=\Pfa^-$ for
+$j\notin S_t$, and $\kappa=0$. The design sensor $(\Pd^-,\Pfa^+)$ for $\Delta^-$ and
+$\Pfa^-$ for the centring come from different corners; only $\Delta$ enters the
+weights, so this is allowed. Then
+\begin{equation}\label{eq:corner}
+  \mu_c(\theta)=\frac{\Delta(\theta)}{\Delta^-}\,\ind{c\notin S_t}
+  +\frac{A_t\,(\Pfa(\theta)-\Pfa^-)}{\Delta^-}\ \ge\ \varphi_t(c),
+\end{equation}
+so $\beta_t=0$: the design is conservative by itself. It over-counts misses by the
+factor $\Delta(\theta)/\Delta^-\le\Delta^+/\Delta^-$, where
+$\Delta^+=\Pd^+-\Pfa^-$, and adds the bias $A_t(\Pfa(\theta)-\Pfa^-)/\Delta^-$ on
+every slot. The statement $\beta_t=0$ is specific to binary blanking. Under
+self-interference $\Zt=\emptyset$, some weights are negative, and $\beta_t$ is
+positive; in our checks it reaches $0.23$. The robust variant of
+Algorithm~\ref{alg:cam} therefore computes $\beta_t$ on every slot and adds it,
+and it replaces $v_t$ and $1-\ell_t$ by $v^{\mathrm{rob}}_t$ and~\eqref{eq:brob}.
+
+\subsection{False-alarm uncertainty sets the price}
+Equation~\eqref{eq:corner} separates the two kinds of uncertainty. Uncertainty in
+$\Pd$ enters only through the factor $\Delta(\theta)/\Delta^-$ on miss slots. It
+makes the controller count each miss as slightly more than one, so the true miss
+rate is held below $\alpha$ by at most that factor. Uncertainty in $\Pfa$ enters
+through the additive bias $A_t(\Pfa(\theta)-\Pfa^-)/\Delta^-$. This term is
+multiplied by the number $A_t$ of observable channels, and it is paid on every slot,
+covered or not. Since ACI holds the average of $u_t$ near $\alpha$, a set that
+leaves $A_t\ge\alpha\Delta^-/(\Pfa(\theta)-\Pfa^-)$ channels observable cannot meet
+the target, even with no misses at all. ACI then grows the set, which shrinks $A_t$,
+until the bias falls below $\alpha$. In the worst case over the box,
+$\Pfa(\theta)=\Pfa^+$, the controller must fund more than
+$M-\alpha\Delta^-/(\Pfa^+-\Pfa^-)$ channels. For a wide false-alarm interval this
+is close to the whole band.
+
+\begin{remark}[CFAR detection]
+A constant-false-alarm-rate detector fixes $\Pfa$ by design, so $\Pfa^+-\Pfa^-$ is
+small and the additive bias vanishes. What remains is the multiplicative cost of
+detection uncertainty. This is why robust risk control is cheap with CFAR detection
+and expensive with a fixed threshold. It is also why, when the sensor must be
+estimated, effort is better spent on the false-alarm rate than on the detection
+probability.
+\end{remark}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{figures/fig5_robust.pdf}{%
+  \includegraphics[width=\columnwidth]{figures/fig5_robust.pdf}}{%
+  \fbox{\parbox[c][0.16\textheight][c]{0.9\columnwidth}{\centering
+  placeholder: figures/fig5\_robust.pdf}}}
+\caption{Robust risk control over the sensor box $\Theta$. Full-stream coverage and
+mean tones of the nominal CaM design and of the corner design of
+Proposition~\ref{prop:robust}, as the width of the $\Pd$ interval and of the $\Pfa$
+interval grows. The nominal design loses coverage when the true sensor is off its
+assumed point; the corner design holds coverage, and its tone cost grows with the
+$\Pfa$ width much faster than with the $\Pd$ width.}
+\label{fig:robust}
+\end{figure}

@@ -1,0 +1,86 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[cmex10]{amsmath}
+\usepackage{amssymb,amsthm}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\input{macros}
+
+\begin{document}
+
+\title{Online Risk Control for a Self-Blinding Jammer:\\
+Censoring as Measurement}
+
+\author{Author names withheld for review%
+\thanks{Manuscript submitted to IEEE Transactions on Signal Processing.}}
+
+\markboth{IEEE Transactions on Signal Processing (submitted)}%
+{Online Risk Control for a Self-Blinding Jammer}
+
+\maketitle
+
+\begin{abstract}
+\input{sec_abstract}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Online conformal prediction, adaptive conformal inference, censored feedback,
+missing not at random, confidence sequences, Hammersley--Chapman--Robbins bound,
+frequency-hopping jamming, look-through, electronic warfare.
+\end{IEEEkeywords}
+
+\input{sec_intro}
+\input{sec_related}
+\input{sec_model}
+\input{sec_cam}
+\input{sec_coverage}
+\input{sec_lower}
+\input{sec_robust}
+
+\input{sec_sim}
+
+
+\input{sec_real}
+
+% Figure 6 belongs to the real-data section. Move it into sec_real.tex once that
+% section is written.
+\begin{figure}[t]
+\centering
+\IfFileExists{figures/fig6_real.pdf}{%
+  \includegraphics[width=\columnwidth]{figures/fig6_real.pdf}}{%
+  \fbox{\parbox[c][0.18\textheight][c]{0.9\columnwidth}{\centering
+  placeholder: figures/fig6\_real.pdf}}}
+\caption{Recorded hop sequences with real detections and emulated self-blanking.
+Per link: full-stream coverage and mean tones for CaM with the point estimate of
+$(P_d,P_{fa})$, CaM with the sensor box of Proposition~\ref{prop:robust} built from
+its confidence interval, and the baselines. Error bars are bootstrap 95\%
+confidence intervals over jammer seeds.}
+\label{fig:real}
+\end{figure}
+
+\input{sec_limits}
+\input{sec_conclusion}
+
+\appendices
+\input{app_proofs}
+
+% ---------------------------------------------------------------------------
+% Use of AI tools. TO BE FILLED BY THE AUTHORS according to the IEEE policy on
+% AI-generated content (disclose in the acknowledgment section which tools were
+% used, for which parts, and that the authors checked the output).
+% \section*{Acknowledgment}
+% The authors used ... to ... . The authors reviewed and take full responsibility
+% for the content.
+% ---------------------------------------------------------------------------
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,136 @@
+\section{Lower Bounds}\label{sec:lower}
+
+This section gives two floors. The first bounds the variance of any unbiased
+estimator of the miss bit and shows that CaM is close to it. The second bounds the
+number of tones that any jammer, however it computes its sets, must spend to reach a
+given miss rate.
+
+\subsection{The observability floor}
+Fix a slot and a binary target $\varphi:[M]\to\{0,1\}$. For a hop $c$, let
+$\mathrm{Opp}(c)=\{a:\varphi(a)\ne\varphi(c)\}$, and let $\mathcal Q_c$ be the set
+of mixtures $Q=\sum_{a\in\mathrm{Opp}(c)}\pi_aP_a$ with $\pi$ in the probability
+simplex, where $P_a$ is the law~\eqref{eq:Pc}. Write
+$\chisq(Q\|P)=\E_P[(dQ/dP)^2]-1$.
+
+\begin{theorem}[Observability floor and the optimality of CaM]\label{thm:floor}
+Let Assumption~A1 hold on the slot.
+\begin{enumerate}
+\item[(i)] Every unbiased estimator $h$ of $\varphi$ satisfies, for every hop $c$,
+  \begin{equation}\label{eq:hcr}
+    \Var_c(h)\ge\frac1{\min_{Q\in\mathcal Q_c}\chisq(Q\|P_c)} .
+  \end{equation}
+\item[(ii)] Under binary blanking with the set $S$ fully funded,
+  $A=M-|S|\ge1$, $\Pd,\Pfa\in(0,1)$ and $\Delta=\Pd-\Pfa\ne0$, every unbiased
+  estimator $h$ of the miss bit satisfies
+  \begin{align}
+    \Var_c(h)&\ge\frac{A\Pfa(1-\Pfa)}{\Delta^2}=\Var_c(\eh),&& c\in S,\label{eq:floorhit}\\
+    \Var_c(h)&\ge\frac{\Pd(1-\Pd)}{\Delta^2},&& c\notin S,\label{eq:floormiss}
+  \end{align}
+  while CaM has $\Var_c(\eh)=[\Pd(1-\Pd)+(A-1)\Pfa(1-\Pfa)]/\Delta^2$ for
+  $c\notin S$. Hence CaM attains the floor on every covered slot, and
+  $\max_c\Var_c(\eh)\le2\max_c\,\mathrm{floor}_c\le2\min_h\max_c\Var_c(h)$, the
+  minimum being over unbiased estimators.
+\item[(iii)] Suppose the hop is in $S$ with probability $p$, uniform within $S$,
+  and otherwise uniform on $S^c$, independently across $T$ slots. The count $N$ of
+  detections on $S^c$ is sufficient for $p$, with $N\mid\text{hit}\sim\Bin(A,\Pfa)$
+  and $N\mid\text{miss}\sim\Bern(\Pd)+\Bin(A-1,\Pfa)$ (independent summands). Its
+  per-slot Fisher information is
+  \begin{equation}\label{eq:fisher}
+    I(p)=\sum_{n=0}^{A}\frac{\bigl(P_{\mathrm{in}}(n)-P_{\mathrm{out}}(n)\bigr)^2}
+    {pP_{\mathrm{in}}(n)+(1-p)P_{\mathrm{out}}(n)},
+  \end{equation}
+  and the local asymptotic minimax floor for any regular estimator of $p$ is
+  $1/(TI(p))$~\cite{hajek1972lam,lecam1986asymptotic}.
+\end{enumerate}
+\end{theorem}
+
+The proof is in Appendix~\ref{app:floor}. The mixtures in~\eqref{eq:hcr} make the
+bound computable: only channels $a$, $b$ and $c$ differ between $P_a$, $P_b$ and
+$P_c$, so the Gram matrix $G_{ab}=\E_{P_c}[(dP_a/dP_c)(dP_b/dP_c)]$ is a product of
+at most three per-channel factors, and $\min_Q\chisq(Q\|P_c)=\min_\pi\pi^\top
+G\pi-1$ is a quadratic program on the simplex. When some $P_a$ with $a\in
+\mathrm{Opp}(c)$ equals $P_c$, the floor is infinite, which is
+Proposition~\ref{prop:ident}(i) again.
+
+\emph{Numbers.} CaM's coverage-rate estimator $1-\frac1T\sum_t\eh_t$ has per-slot
+variance $p\Var(\eh\mid\text{hit})+(1-p)\Var(\eh\mid\text{miss})+p(1-p)$. Its
+efficiency $I(p)^{-1}/\text{(that variance)}$ is $0.977$ at $M=16$, $|S|=4$,
+$(\Pd,\Pfa)=(0.8,0.02)$ and $p=0.9$, and it falls to $0.84$ at $p=0.5$.
+Brute-force enumeration at $M=4,5,6$, over every set size and over sensors including
+$\Pd<\Pfa$ and $\Pd+\Pfa>1$, confirms the closed forms. There, the largest ratio of
+CaM's worst-case variance to the floor is $1.79$, and to the exact minimax unbiased
+variance $1.44$. The factor two in~(ii) therefore holds with room, but CaM is not
+exactly minimax. The miss-slot floor~\eqref{eq:floormiss} is valid but can be
+loose. Every floor scales as $1/\Delta^2$ and diverges as $\Pd\to\Pfa$: no method can
+certify its own success when the sensor's separation vanishes. Fig.~\ref{fig:hcr}
+shows the floors and CaM's variance against $\Delta$.
+
+The Fisher floor in~(iii) assumes an i.i.d.\ hop model that is uniform within each
+class. It is a benchmark for efficiency, not a guarantee against the adaptive
+emitters of Theorem~\ref{thm:coverage}.
+
+
+\subsection{The tone-spend converse}
+Let $\F_t$ be any $\sigma$-field such that the jam set $S_t$ is $\F_t$-measurable,
+for example everything the jammer knows before hop $c_t$ is drawn, including its
+own randomisation. Entropy is in nats and $\hb(x)=-x\log x-(1-x)\log(1-x)$.
+
+\begin{lemma}\label{lem:list}
+Let $X$ take values in $[M]$ and put mass $1-\varepsilon$ on a set of size $k$.
+Then $H(X)\le\hb(\varepsilon)+(1-\varepsilon)\log k+\varepsilon\log(M-k)$, with
+$0\log0=0$.
+\end{lemma}
+
+\begin{theorem}[Minimax tone spend]\label{thm:tones}
+Suppose $H(c_t\mid\F_t)\ge h_t$ almost surely, let $\bar h=\frac1T\sum_t\E h_t$,
+let the sets be non-empty, $|S_t|\ge1$, and let
+$\bar\varepsilon=\frac1T\sum_t\Pr(c_t\notin S_t)$. Then every jammer, adaptive,
+learned or randomised, satisfies
+\begin{equation}\label{eq:tones}
+  \frac1T\sum_{t=1}^T\E|S_t|\ge\exp\bigl(\bar h-\hb(\bar\varepsilon)-\bar\varepsilon\log M\bigr).
+\end{equation}
+\end{theorem}
+
+The proof is in Appendix~\ref{app:tones}. The lemma is a standard list-size bound
+of the Fano and guessing type~\cite{arikan1996guessing,cover2006elements}; the
+contribution is the minimax converse for set-valued jamming against any adaptive
+jammer. No condition on $\bar\varepsilon$ is needed once the sets are non-empty. The
+non-emptiness hypothesis is not cosmetic. If $S_t=\emptyset$ is allowed, the bound
+fails for large miss rates: the exact optimum, a linear program over randomised
+sets, falls below~\eqref{eq:tones} from $\bar\varepsilon=0.56$ at $M=2$. The
+conformal sets of Algorithm~\ref{alg:cam} have at least one channel.
+
+\begin{corollary}[Tones]\label{cor:tones}
+Let $n_t$ be the number of funded channels on slot $t$ and let the denied set
+$\mathcal D_t$ be $\F_t$-measurable. If the average denial rate is at least
+$1-\varepsilon$ with $\varepsilon\le M/(M+1)$, then
+$\frac1T\sum_t\E\max\{n_t,1\}\ge\exp(\bar h-\hb(\varepsilon)-\varepsilon\log M)$.
+\end{corollary}
+
+The left side is the average number of tones plus at most the fraction of silent
+slots. The proof applies Theorem~\ref{thm:tones} to $\mathcal D_t$, replaced by a
+single fixed channel when it is empty, and uses the fact that
+$\hb(x)+x\log M$ is increasing on $[0,M/(M+1)]$.
+
+\emph{Achievability.} Against a hopper that is uniform on a support of size $L$
+known to the jammer ($h_t=\log L$), the randomised oracle set, a uniformly random
+subset of the support with mean size $(1-\varepsilon)L$, misses at rate
+$\varepsilon$. It exceeds the floor by the factor
+$(1-\varepsilon)e^{\hb(\varepsilon)}M^{\varepsilon}$, which is $1.76$ at
+$\varepsilon=0.1$ and $M=32$ and does not depend on $L$. The converse is therefore
+matched up to a constant for fixed $\varepsilon$ and $M$. Two caveats apply: $h_t$ is
+the emitter's entropy given everything in $\F_t$, and the factor $M^{\varepsilon}$
+grows slowly with $M$. Fig.~\ref{fig:tones} compares the oracle and a training-free
+predictor with the floor.
+
+\begin{figure}[t]
+\centering
+\IfFileExists{figures/fig4_tones.pdf}{%
+  \includegraphics[width=\columnwidth]{figures/fig4_tones.pdf}}{%
+  \fbox{\parbox[c][0.16\textheight][c]{0.9\columnwidth}{\centering
+  placeholder: figures/fig4\_tones.pdf}}}
+\caption{Average tone spend against the miss rate for hoppers of known entropy:
+the floor of Theorem~\ref{thm:tones} (solid), the randomised oracle set (dashed) and
+a training-free next-hop predictor with CaM-ACI (markers).}
+\label{fig:tones}
+\end{figure}

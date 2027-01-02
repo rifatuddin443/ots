@@ -1,0 +1,139 @@
+\section{Coverage Guarantee}\label{sec:coverage}
+
+The ACI recursion in Algorithm~\ref{alg:cam} is
+\begin{equation}\label{eq:aci}
+  \alpha_{t+1}=\min\{\alpha_t+\gamma(\alpha-\eh_t),\,1\},
+\end{equation}
+with $S_t=[M]$ whenever $\alpha_t\le0$. For the confidence sequence we use the
+Bennett exponent
+\begin{equation}\label{eq:psi}
+  \psi(\lambda,b)=\frac{e^{\lambda b}-1-\lambda b}{b^2}\quad(b>0),\qquad
+  \psi(\lambda,0)=\frac{\lambda^2}{2},
+\end{equation}
+and the range $b_t=1-\ell_t$. Because the miss bit is zero somewhere on the non-empty
+set $S_t$, $\ell_t\le0$ and $b_t\ge1$.
+
+\begin{theorem}[Full-stream coverage under hidden-on-success censoring]
+\label{thm:coverage}
+Let Assumptions~A1 and~A2 hold on every slot, and let the separation
+floor~\eqref{eq:dmin} hold, so that $\ehmax<\infty$. Let the emitter be arbitrarily
+adaptive. Run Algorithm~\ref{alg:cam} with $\alpha_1\in[0,1]$, and let
+$\lambda_1,\dots,\lambda_K>0$ and $w_1,\dots,w_K>0$ with $\sum_kw_k\le1$.
+\begin{enumerate}
+\item[(i)] Deterministically, for every $T\ge1$,
+  \begin{equation}\label{eq:det}
+    \frac1T\sum_{t=1}^T\eh_t\le\alpha+\frac{\alpha_1+\gamma(\ehmax-\alpha)^+}{\gamma T}.
+  \end{equation}
+\item[(ii)] With probability at least $1-\delta$, simultaneously for all $t\ge1$,
+  \begin{multline}\label{eq:cs}
+    \frac1t\sum_{s\le t}e_s\le\frac1t\Bigl[\sum_{s\le t}\eh_s\\
+    +\min_k\frac{\log\frac1{w_k\delta}+\sum_{s\le t}v_s\,\psi(\lambda_k,b_s)}{\lambda_k}\Bigr].
+  \end{multline}
+\item[(ii')] \emph{(Realised-variance form.)} Let
+  $\Delta v_s=\vmiss_s-\vhit_s$ and $\psi_{ks}=\psi(\lambda_k,b_s)$. With probability
+  at least $1-\delta$, simultaneously for all $t\ge1$ and all $k$,
+  \begin{multline}\label{eq:csreal}
+    \sum_{s\le t}e_s\,(\lambda_k-\psi_{ks}\Delta v_s)\\
+    \le\lambda_k\sum_{s\le t}\eh_s+\sum_{s\le t}\psi_{ks}\vhit_s
+    +\log\frac1{w_k\delta}.
+  \end{multline}
+  Hence $\sum_{s\le t}e_s\le\min_kK_k(t)$, where $K_k(t)$ is the value of the
+  fractional knapsack
+  \begin{equation}\label{eq:knap}
+    K_k(t)=\max_{x\in[0,1]^t}\Bigl\{\sum_{s\le t}x_s:\sum_{s\le t}a_{ks}x_s\le R_k(t)\Bigr\},
+  \end{equation}
+  with $a_{ks}=\lambda_k-\psi_{ks}\Delta v_s$ and $R_k(t)$ the right side
+  of~\eqref{eq:csreal}. The bound $\min_kK_k(t)$ is never larger than $t$ times
+  the right side of~\eqref{eq:cs}.
+\end{enumerate}
+\end{theorem}
+
+The proof is in Appendix~\ref{app:coverage}. Part~(i) is the telescoping argument of
+Gibbs and Cand\`es~\cite{gibbs2021aci}, applied to the measurement instead of the
+observed bit. The only change is the lower barrier on $\alpha_t$: if $\alpha_t\le0$
+then $S_t=[M]$, so the target is identically zero, $\eh_t=0$, and $\alpha_t$ rises
+by $\gamma\alpha$. Part~(ii) is a mixture-supermartingale confidence sequence in the
+sense of Howard et~al.~\cite{howard2021timeuniform}. Two features are specific to
+this setting. First, the hop $c_t$ is in $\G_t$, so the emitter may choose it after
+seeing $S_t$ and $x_t$; the conditional unbiasedness~\eqref{eq:unbiased} holds all
+the same. Second, the variance proxy $v_t$ and the range $b_t$ are computed from the
+sensor map before the slot's noise, so they are predictable. Part~(ii') goes further.
+The exact conditional variance $\Var(\eh_t\mid\G_t)=V_t(c_t)$ is at most
+$\vhit_t+e_t\Delta v_t$. This bound depends on the unobserved miss bit, but it is
+$\G_t$-measurable, and that is all Bennett's inequality needs. The unknown $e_s$
+then appear on both sides, and the knapsack~\eqref{eq:knap}, solved exactly by
+sorting, returns the largest miss count consistent with the constraints.
+
+Part~(ii) bounds the realised count of true misses, not an expectation, and it holds
+at every $t$ at once. Part~(i) is stated in the measured quantity; (ii) transfers it
+to the true miss rate. For a rate we fix the horizon.
+
+\begin{corollary}[Rate at a fixed horizon]\label{cor:rate}
+In addition, let $v_t\le\bar v$ and $b_t\le\bar b$ for all $t$. Fix $T$, use uniform
+weights $w_k=1/K$, write $L=\log(K/\delta)$, and let the grid contain
+$\lambda^\star=\sqrt{2L/(T\bar v)}$. If $\lambda^\star\bar b\le1$, then with
+probability at least $1-\delta$,
+\begin{equation}\label{eq:rate}
+  \frac1T\sum_{t\le T}e_t\le\alpha+\frac{\alpha_1+\gamma(\ehmax-\alpha)^+}{\gamma T}
+  +\sqrt{\frac{2\bar vL}{T}}+\frac{2\bar bL}{T}.
+\end{equation}
+\end{corollary}
+
+Under the separation floor one may take $\bar v=M/(4\Dmin^2)$ and
+$\bar b=1+M/\Dmin$, although the sensor-map values are usually much smaller. The
+grid must depend on $T$: with a fixed finite grid the best margin for large $t$ is
+about $\lambda_{\min}\bar v/2$, and no fixed finite mixture gives the
+$O(t^{-1/2})$ rate at all $t$. A geometric grid between $T^{-1/2}$ and $1$ keeps
+$\log K=O(\log\log T)$ at the cost of a constant factor. With $\Delta$ near zero,
+$\ehmax$ grows like $1/\Delta$ and the bound~\eqref{eq:det} becomes vacuous; this is
+the price of a sensor that cannot separate its own success from failure, and
+Theorem~\ref{thm:floor} shows that no estimator avoids it.
+
+\begin{remark}[Skipped slots]
+If Assumption~A2 fails on a slot, no unbiased measurement of the miss bit exists
+(Proposition~\ref{prop:ident}(i)). Algorithm~\ref{alg:cam} skips the slot. The skip
+decision depends only on $(S_t,x_t)$, so it is predictable, and
+Theorem~\ref{thm:coverage} holds on the sub-stream of identifiable slots. The
+full-stream statement needs Assumption~A2 on every slot.
+\end{remark}
+
+\begin{remark}[Why reweighting cannot do this]
+IPW and DR calibration need the probability of a clean slot to be positive and
+independent of coverage given the history. Here that probability is
+$\Pd\prod_{j\ne c_t}(1-f_{t,j})\ind{c_t\notin S_t}$ under binary blanking. It is a
+function of the miss bit and vanishes on every covered slot. CaM replaces
+reweighting by measurement and needs no assumption on how the emitter chooses its
+hops.
+\end{remark}
+
+\subsection{The band narrows as the jam succeeds}
+Under binary blanking with a fully funded set, let $p$ be the fraction of covered
+slots. By~\eqref{eq:varhit}--\eqref{eq:varmiss}, the average conditional variance of
+the measurement is
+\begin{align}
+  &p\Var(\eh\mid\text{hit})+(1-p)\Var(\eh\mid\text{miss})\notag\\
+  &\qquad=\Var(\eh\mid\text{miss})-p\,\frac{(\Pd-\Pfa)(1-\Pd-\Pfa)}{\Delta^2}.
+\end{align}
+It decreases in $p$ if and only if $\Pd+\Pfa<1$, and both terms fall as the set
+grows, because $A_t$ shrinks. The certificate~\eqref{eq:cs} uses the worst case
+$v_t=\max\{\Var(\eh\mid\text{hit}),\Var(\eh\mid\text{miss})\}$. This equals the miss
+variance when $\Pd+\Pfa<1$, and in general it does not fall with $p$. The
+realised-variance form~(ii') charges $\vhit_s+e_s\Delta v_s$ instead, so where the
+jam mostly succeeds its variance term falls from $\vmiss$ towards
+$\vhit+\bar e\,\Delta v$. At $M=16$, $|S_t|=4$, $(\Pd,\Pfa)=(0.8,0.02)$, a $10\%$
+miss rate and $400$ slots, the margin above the empirical mean of $\eh$ falls from
+$0.151$ to $0.129$, about $15\%$. Fig.~\ref{fig:denial} shows the variance against
+the denial rate.
+
+\begin{figure}[t]
+\centering
+\IfFileExists{figures/fig3_variance.pdf}{%
+  \includegraphics[width=\columnwidth]{figures/fig3_variance.pdf}}{%
+  \fbox{\parbox[c][0.16\textheight][c]{0.9\columnwidth}{\centering
+  placeholder: figures/fig3\_variance.pdf}}}
+\caption{Per-slot variance of the CaM measurement against the denial (coverage)
+rate $p$ under binary blanking with $\Pd+\Pfa<1$. The realised variance used by
+Theorem~\ref{thm:coverage}(ii') falls as the jam succeeds; the worst-case proxy $v_t$
+used by~\eqref{eq:cs} (dashed) does not.}
+\label{fig:denial}
+\end{figure}

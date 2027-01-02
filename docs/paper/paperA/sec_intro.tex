@@ -1,0 +1,134 @@
+\section{Introduction}\label{sec:intro}
+
+\IEEEPARstart{A}{} reactive jammer that follows a frequency-hopping emitter must
+decide, slot by slot, which channels to jam. A natural design commits a conformal
+prediction set $S_t$ of channels for the next hop $c_t$ and funds a tone on each
+channel of the set. Adaptive conformal inference
+(ACI)~\cite{gibbs2021aci,gibbs2024dtaci} then tunes the set size online so that the
+long-run miss rate $\frac1T\sum_t \ind{c_t\notin S_t}$ stays at a target $\alpha$,
+under arbitrary distribution shift. ACI needs one bit per slot: was the hop
+covered?
+
+The jammer cannot observe this bit. Its receiver shares the antenna and the band
+with its own transmitter, so it is desensitised, or blanked, on the channels it is
+jamming~\cite{poisel2011jamming,adamy2001ew101}. When the hop lands in $S_t$, it
+lands on a jammed channel and is not heard. When the hop lands outside $S_t$, it is
+heard with probability $\Pd$. The clean label that ACI needs is therefore censored
+exactly when the jam succeeds. This is self-masking missingness in the sense of
+Mohan and Pearl~\cite{mohan2021graphical}: the probability of seeing the label is a
+function of the label itself, $\Pd\,\ind{c_t\notin S_t}$.
+
+Two obvious fixes fail. The first runs ACI on the slots that return a clean label.
+Almost all of those slots are misses, so ACI reads a stream of failures and grows
+the set towards the whole band. In our simulations with $M=16$ channels the naive
+arm lights $15.6$ to $16$ tones in eleven of twelve sensor--hopper cells, including
+against a linear-feedback hopper that a calibrated jammer covers with two to five
+tones (Section~\ref{sec:sim}, Fig.~\ref{fig:arms}).
+% NUMBERS: exp68 panel A, 3 seeds (reports/paperA/stats_exp68.md); update from the
+% 30-seed rerun. The second fix is look-through: the jammer
+stays silent on a fraction of slots and calibrates on those
+only~\cite{adamy2001ew101}. This is unbiased, but it gives up the silent slots. At a
+look-through rate of one slot in five the full-stream denial rate falls to between
+$0.70$ and $0.80$, because a silent slot denies nothing. Reweighting methods do not help either. Inverse propensity weighting
+(IPW) and the doubly robust (DR) estimator~\cite{robins1994aipw,kang2007demystifying}
+need the observation propensity to be bounded away from zero given the
+history~\cite{little2019missing}. Here the propensity is zero on every covered
+slot.
+
+% Figure 1 (results of the simulation study, Section VIII) is placed here so that
+% it is numbered first.
+\begin{figure*}[t]
+\centering
+\IfFileExists{figures/fig1_arms.pdf}{%
+  \includegraphics[width=\textwidth]{figures/fig1_arms.pdf}}{%
+  \fbox{\parbox[c][0.22\textheight][c]{0.95\textwidth}{\centering
+  placeholder: figures/fig1\_arms.pdf}}}
+\caption{Full-stream denial (top) and mean number of tones out of $M=16$ (bottom)
+by calibration arm and hopper under binary blanking, for the typical
+($(\Pd,\Pfa)=(0.8,0.02)$) and contested ($(0.6,0.05)$) sensors. The dotted line is
+the target $1-\alpha=0.9$. Denial equals coverage except on the silent look-through
+slots. Arms: ideal (no blanking, clean labels), naive (ACI on the clean labels that
+survive blanking), look-through (ACI on every fifth, silent, slot), IPW and DR with
+an estimated propensity, IPW with the sensor propensity, and CaM. Hoppers: LFSR,
+Markov, CSPRNG and a reactive LFSR that moves away from the channels it was jammed
+on. Bars are 95\% bootstrap confidence intervals over seeds.}
+\label{fig:arms}
+\end{figure*}
+
+This paper treats every slot, jammed or silent, as a noisy measurement of the miss
+bit through the jammer's own sensor. The sensor's per-channel detection and
+false-alarm probabilities in force on the slot are a known function of the jamming
+power. We call the approach \emph{censoring as measurement} (CaM). Our
+contributions are as follows.
+\begin{enumerate}
+\item \emph{The censoring model.} We formalise hidden-on-success feedback, a form of
+  self-masking missing-not-at-random (MNAR) feedback in which the probability of
+  observing the label is $\Pd\,\ind{c_t\notin S_t}$. Positivity fails on every
+  covered slot, so the IPW and DR online calibrators of Qiao
+  et~al.~\cite{qiao2026counterfactualocp} and the mirror-descent calibrator of
+  Wang et~al.~\cite{wang2025mirror} cannot be applied. Unlike semi-bandit
+  feedback~\cite{ge2025semibandit,yang2026advsemibandit}, where the miss indicator
+  is always observed, the miss indicator itself is unobserved here: silence is
+  consistent with a hit and with a missed detection. Unlike survival and
+  clipped-outcome conformal
+  prediction~\cite{candes2023survival,sesia2026clipped}, the setting is online and
+  the emitter is adaptive.
+\item \emph{An identification result.} We characterise which functions of the hop
+  can be estimated without bias from one slot's detections
+  (Proposition~\ref{prop:ident}). A function that varies on the set $\Zt$ of
+  zero-information channels has no unbiased estimator. A function that is constant
+  on $\Zt$ has an explicit linear unbiased estimator. The miss bit is in the second
+  class, so it stays identifiable under binary blanking. The estimator generalises
+  the known-channel corrections of Natarajan et~al.~\cite{natarajan2013noisy}, Xi
+  et~al.~\cite{xi2025nrocp} and Wang et~al.~\cite{wang2026corrupted} to a channel
+  that depends on the committed set and power and that can degenerate.
+\item \emph{A full-stream coverage guarantee.} ACI driven by the CaM measurement
+  keeps the average measured miss rate at $\alpha$ deterministically
+  (Theorem~\ref{thm:coverage}). A mixture-supermartingale confidence sequence in the
+  style of Howard et~al.~\cite{howard2021timeuniform} makes the guarantee
+  anytime-valid in the true miss rate. The telescoping argument is that of Gibbs and
+  Cand\`es~\cite{gibbs2021aci}. The parts that are specific to this setting are an
+  arbitrarily adaptive emitter, a per-slot variance proxy computed from the sensor
+  map, and a sharper form that uses the realised variance. The resulting rate is
+  $O(T^{-1/2})$ with high probability, in contrast to the $O(T^{-1/3})$ expected
+  coverage of query-based calibration against an oblivious
+  adversary~\cite{skalse2026ocpq}, and it needs no training phase.
+\item \emph{Estimator lower bounds.} A Hammersley--Chapman--Robbins (HCR)
+  bound~\cite{hammersley1950,chapman1951} gives a floor on the variance of any
+  unbiased estimator of the miss bit (Theorem~\ref{thm:floor}). CaM attains it on
+  covered slots and is within a factor of two overall. For the coverage rate, its
+  Fisher efficiency is $0.977$ at $M=16$, $|S_t|=4$, $(\Pd,\Pfa)=(0.8,0.02)$ and
+coverage $0.9$, and $0.84$ at coverage $0.5$. Every floor scales as
+  $1/(\Pd-\Pfa)^2$. These are per-slot estimator bounds; they are not minimax
+  bounds on the coverage rate, which Qiao et~al.~\cite{qiao2026counterfactualocp}
+  give for IPW.
+\item \emph{A converse on tone spend.} Any jammer, adaptive or randomised, must
+  spend on average at least $\exp(\bar h-\hb(\bar\varepsilon)-\bar\varepsilon\log
+  M)$ tones to miss at rate $\bar\varepsilon$ against an emitter with conditional
+  entropy $\bar h$ (Theorem~\ref{thm:tones}). The bound is a minimax converse
+  obtained from an entropy list-size bound (cf.\ Ar{\i}kan~\cite{arikan1996guessing});
+  we claim the application, not the inequality. It is matched up to a constant.
+\item \emph{Robustness to a wrong sensor model.} A corner design keeps the
+  guarantee over a box of sensor operating points
+  (Proposition~\ref{prop:robust}). It shows that false-alarm uncertainty, not
+  detection uncertainty, sets the price, which favours constant-false-alarm-rate
+  (CFAR) detection. Feldman, Bates and Romano~\cite{feldman2025corrupted} give a
+  batch analogue of robustness over an uncertainty set.
+\item \emph{Validation} in simulation with four hoppers, including a reactive one,
+  and on recorded hop sequences with real detectors and emulated self-blanking
+  (Sections~\ref{sec:sim} and~\ref{sec:real}).
+\end{enumerate}
+
+To our knowledge, this is the first online coverage guarantee for feedback that is
+censored by the learner's own success and identified through a known sensor. The
+guarantee does not depend on how the prediction set is produced: the predictor can
+be any next-hop predictor. The one used in our experiments is a training-free
+predictor described elsewhere~\cite{TODO-paperB}.
+
+\emph{Organisation.} Section~\ref{sec:related} reviews related work.
+Section~\ref{sec:model} states the model. Section~\ref{sec:cam} gives the
+identification result and the CaM estimator. Section~\ref{sec:coverage} proves the
+coverage guarantee, Section~\ref{sec:lower} the lower bounds and
+Section~\ref{sec:robust} the robust design. Sections~\ref{sec:sim}
+and~\ref{sec:real} report experiments, and Section~\ref{sec:limits} states the
+limitations. Proofs are in the appendices.

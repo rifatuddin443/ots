@@ -1,0 +1,257 @@
+\section{Proof of Proposition~\ref{prop:ident}}\label{app:ident}
+
+Let $\F^-=\sigma(\Hc_t,S_t,x_t)$ hold the past and the jam plan, and let $U$ be
+auxiliary randomisation independent of everything else. An estimator is
+$h=h(D,\omega,U)$ with $\omega$ an $\F^-$-measurable record. By Assumption~A1,
+conditional on $\F^-$ and $c_t=c$, the detection vector has law $P_c$
+in~\eqref{eq:Pc} and is independent of $U$.
+
+(i) For $c\in Z$ we have $d_c=f_c$, so $P_c=\bigotimes_j\Bern(f_j)=:P_0$, the same
+law for every $c\in Z$. Hence $\E[h\mid\F^-,c_t=c]=\int h\,d(P_0\otimes P_U)$ takes the
+same value for all $c\in Z$. It cannot equal both $\varphi(c)$ and $\varphi(c')$
+when these differ. The argument covers estimators that use the past and independent
+randomisation, which is what Theorem~\ref{thm:coverage} allows.
+
+(ii) By~\eqref{eq:mean},
+$\E[\hat\varphi\mid c]=\kappa+\sum_{j\notin Z}w_j\Delta_j\ind{c=j}
+=\kappa+(\varphi(c)-\kappa)\ind{c\notin Z}$. This equals $\varphi(c)$ for $c\notin
+Z$, and equals $\kappa=\varphi(c)$ for $c\in Z$. If $Z=\emptyset$, the indicator is
+always one and $\kappa$ cancels.
+
+\emph{The choice of $\kappa$ when $Z=\emptyset$.} By~\eqref{eq:varc},
+$\Var(\hat\varphi\mid c)=\sum_j(\varphi(j)-\kappa)^2q_j(1-q_j)/\Delta_j^2$ with
+$q_j\in\{d_j,f_j\}$. Each term is a non-negative multiple of a convex quadratic in
+$\kappa$, non-increasing for $\kappa\le\min\varphi$ and non-decreasing for
+$\kappa\ge\max\varphi$. The maximum over $c$ inherits both properties, so it is
+convex and has a minimiser in $[\min\varphi,\max\varphi]$. \hfill$\blacksquare$
+
+\section{Proof of Theorem~\ref{thm:coverage} and Corollary~\ref{cor:rate}}
+\label{app:coverage}
+
+\begin{lemma}[Bennett's moment bound~\cite{bennett1962}]\label{lem:bennett}
+Let $X$ satisfy $\E[X\mid\G]=0$, $\E[X^2\mid\G]\le v$ and $X\le b$, where $v\ge0$
+and $b\ge0$ are $\G$-measurable. Then for every $\lambda\ge0$,
+$\E[e^{\lambda X}\mid\G]\le\exp(v\,\psi(\lambda,b))$.
+\end{lemma}
+\begin{IEEEproof}
+Let $g(y)=(e^y-1-y)/y^2$ with $g(0)=1/2$. It is non-decreasing on $\R$, and
+$\psi(\lambda,b)=\lambda^2g(\lambda b)$. Since $\lambda X\le\lambda b$,
+$e^{\lambda X}=1+\lambda X+\lambda^2X^2g(\lambda X)\le1+\lambda X+X^2\psi(\lambda,b)$.
+Taking conditional expectations gives
+$\E[e^{\lambda X}\mid\G]\le1+v\psi(\lambda,b)\le e^{v\psi(\lambda,b)}$.
+\end{IEEEproof}
+
+\emph{Proof of (i).} The clip in~\eqref{eq:aci} only lowers $\alpha_{t+1}$, so
+$\alpha_{t+1}\le\alpha_t+\gamma(\alpha-\eh_t)$ for all $t$. Summing over $t\le T$,
+\begin{equation}\label{eq:tele}
+  \sum_{t\le T}\eh_t\le T\alpha+\frac{\alpha_1-\alpha_{T+1}}{\gamma}.
+\end{equation}
+We show $\alpha_t\ge-\gamma(\ehmax-\alpha)^+$ for all $t$, by induction. It holds
+at $t=1$ since $\alpha_1\ge0$. If $\alpha_t\le0$, then $S_t=[M]$, the target
+$\varphi_t$ is identically zero, the weights are $\kappa_t=0$, $w_t=0$, and
+$\eh_t=0$. Then $\alpha_{t+1}=\min\{\alpha_t+\gamma\alpha,1\}\ge\alpha_t$. If
+$\alpha_t>0$, then $\alpha_{t+1}\ge\min\{\gamma(\alpha-\eh_t),1\}
+\ge-\gamma(\ehmax-\alpha)^+$. Substituting the lower bound on $\alpha_{T+1}$
+into~\eqref{eq:tele} and dividing by $T$ gives~\eqref{eq:det}. Negative values of
+$\eh_t$ only raise $\alpha_t$, and the clip at one handles them.
+
+\emph{Proof of (ii).} Let $X_t=e_t-\eh_t$. By~\eqref{eq:unbiased},
+$\E[X_t\mid\G_t]=0$. By Assumption~A1 and~\eqref{eq:varc},
+$\E[X_t^2\mid\G_t]=V_t(c_t)\le v_t$. Since $e_t\le1$ and $\eh_t\ge\ell_t$,
+$X_t\le1-\ell_t=b_t$. The quantities $e_t$, $v_t$ and $b_t$ are $\G_t$-measurable,
+because $c_t\in\G_t$ and $v_t$, $\ell_t$ are functions of $(S_t,x_t)$; and $X_t$ is
+$\G_{t+1}$-measurable. For each $k$ let
+\begin{equation}
+  M^{(k)}_t=\exp\Bigl(\lambda_k\sum_{s\le t}X_s-\sum_{s\le t}v_s\psi(\lambda_k,b_s)\Bigr),
+  \qquad M^{(k)}_0=1.
+\end{equation}
+By Lemma~\ref{lem:bennett},
+$\E[M^{(k)}_t\mid\G_t]=M^{(k)}_{t-1}\E[e^{\lambda_kX_t-v_t\psi(\lambda_k,b_t)}\mid\G_t]
+\le M^{(k)}_{t-1}$, so $M^{(k)}$ is a non-negative supermartingale. So is the
+mixture $\bar M_t=\sum_kw_kM^{(k)}_t$, with $\bar M_0=\sum_kw_k\le1$. Ville's
+inequality~\cite{ville1939etude} gives
+$\Pr(\exists t:\bar M_t\ge1/\delta)\le\delta\bar M_0\le\delta$. On the complement,
+$w_kM^{(k)}_t<1/\delta$ for every $k$ and $t$, that is,
+\begin{equation}
+  \lambda_k\sum_{s\le t}(e_s-\eh_s)<\log\frac1{w_k\delta}+\sum_{s\le t}v_s\psi(\lambda_k,b_s).
+\end{equation}
+Dividing by $\lambda_k$, minimising over $k$ and dividing by $t$
+gives~\eqref{eq:cs}.
+
+\emph{Proof of (ii').} Let $\tilde v_t=\vhit_t+e_t\Delta v_t$. If $e_t=0$ then
+$c_t\in S_t$ and $V_t(c_t)\le\vhit_t=\tilde v_t$; if $e_t=1$ then $c_t\notin S_t$
+and $V_t(c_t)\le\vmiss_t=\tilde v_t$. Thus $\E[X_t^2\mid\G_t]\le\tilde v_t$, and
+$\tilde v_t$ is $\G_t$-measurable although it depends on the unobserved $e_t$.
+Lemma~\ref{lem:bennett} needs only this. Repeating the construction of~(ii) with
+$\tilde v_s$ in place of $v_s$ gives, on one event of probability at least
+$1-\delta$, for all $t$ and $k$,
+$\lambda_k\sum_{s\le t}(e_s-\eh_s)<\log\frac1{w_k\delta}
++\sum_{s\le t}\psi_{ks}(\vhit_s+e_s\Delta v_s)$, which rearranges
+to~\eqref{eq:csreal}. On that event the true miss vector $(e_s)_{s\le t}\in[0,1]^t$
+is feasible for every constraint in~\eqref{eq:knap}, so
+$\sum_{s\le t}e_s\le K_k(t)$ for every $k$. The fractional knapsack is solved
+exactly by taking every item with $a_{ks}\le0$ and then the remaining items in
+increasing order of $a_{ks}$.
+
+For the comparison with~(ii), let $x\in[0,1]^t$ be feasible for~\eqref{eq:knap}.
+Since $\psi_{ks}\ge0$ and $x_s\le1$,
+$\lambda_k\sum_sx_s\le R_k(t)+\sum_s\psi_{ks}(\Delta v_s)^+
+=\lambda_k\sum_s\eh_s+\sum_s\psi_{ks}v_s+\log\frac1{w_k\delta}$, because
+$\vhit_s+(\Delta v_s)^+=\max\{\vhit_s,\vmiss_s\}=v_s$. Dividing by $\lambda_k$ and
+minimising over $k$ shows that $\min_kK_k(t)$ is at most $t$ times the right side
+of~\eqref{eq:cs}. \hfill$\blacksquare$
+
+\emph{Proof of Corollary~\ref{cor:rate}.} With $g$ as in Lemma~\ref{lem:bennett},
+$g(y)=\sum_{m\ge0}y^m/(m+2)!\le e^y/2$ for $y\ge0$, so
+$\psi(\lambda,b)\le\frac{\lambda^2}2e^{\lambda b}$; and $\psi$ is non-decreasing in
+$b$. Taking $k$ with $\lambda_k=\lambda^\star$ in~\eqref{eq:cs} at $t=T$, the
+margin above $\frac1T\sum_t\eh_t$ is at most
+\begin{equation}
+  \frac{L}{T\lambda^\star}+\frac{\bar v\lambda^\star}{2}e^{\lambda^\star\bar b}
+  =\sqrt{\frac{\bar vL}{2T}}\bigl(1+e^{\lambda^\star\bar b}\bigr).
+\end{equation}
+For $0\le x\le1$, $e^x-1\le(e-1)x\le2x$. With $x=\lambda^\star\bar b$ the margin is
+at most $\sqrt{2\bar vL/T}+2\sqrt{\bar vL/(2T)}\,\lambda^\star\bar b
+=\sqrt{2\bar vL/T}+2\bar bL/T$. Adding~\eqref{eq:det} gives~\eqref{eq:rate}.
+\hfill$\blacksquare$
+
+\section{Proof of Theorem~\ref{thm:floor}}\label{app:floor}
+
+\emph{Reduction.} If $h$ uses the past or independent randomisation $U$, then
+$\bar h(D)=\E[h\mid D,\F^-]$ is unbiased and, by the law of total variance,
+$\Var_c(\bar h)\le\Var_c(h)$. It suffices to treat functions of $D$.
+
+(i) Let $Q=\sum_{a\in\mathrm{Opp}(c)}\pi_aP_a$ with $\chisq(Q\|P_c)<\infty$ and
+$L=dQ/dP_c$, so $\E_c[L]=1$ and $\Var_c(L)=\chisq(Q\|P_c)$. By unbiasedness,
+$\E_c[hL]=\E_Q[h]=\sum_a\pi_a\varphi(a)=1-\varphi(c)$, so
+$\mathrm{Cov}_c(h,L)=1-2\varphi(c)=\pm1$. The Cauchy--Schwarz inequality gives
+$1\le\Var_c(h)\chisq(Q\|P_c)$. Optimising over $Q$ gives~\eqref{eq:hcr}. If
+$\chisq(Q\|P_c)=0$ for some $Q$, then $Q=P_c$, the covariance is zero, and no
+unbiased $h$ exists, in agreement with Proposition~\ref{prop:ident}(i). With
+$L_a=dP_a/dP_c$ and $G_{ab}=\E_c[L_aL_b]$,
+$\chisq(Q\|P_c)=\pi^\top G\pi-1$.
+
+(ii) Binary blanking, $S$ fully funded. Every channel of $S$ reports $0$ under
+every hypothesis. Let $\chisq(\Bern(p)\|\Bern(q))=(p-q)^2/(q(1-q))$.
+
+\emph{Hit, $c\in S$.} Then $\mathrm{Opp}(c)=S^c$. Under $P_c$ every channel of
+$S^c$ is $\Bern(\Pfa)$. Under $P_a$, $a\in S^c$, channel $a$ is $\Bern(\Pd)$ and
+the others are as under $P_c$. So $L_a=r(D_a)$ with
+$r=\Bern(\Pd)/\Bern(\Pfa)$, which has mean one. For $a\ne b$ the factors are
+independent and $G_{ab}=1$; $G_{aa}=1+\chi^2_1$ with
+$\chi^2_1=\Delta^2/(\Pfa(1-\Pfa))$. Then $\pi^\top G\pi-1=\chi^2_1\sum_a\pi_a^2\ge
+\chi^2_1/A$, with equality at the uniform $\pi$. This gives~\eqref{eq:floorhit}.
+CaM's hit variance~\eqref{eq:varhit} is the same number.
+
+\emph{Miss, $c\notin S$.} Then $\mathrm{Opp}(c)=S$. For $a\in S$, channel $a$
+reports $0$ under both $P_a$ and $P_c$, channel $c$ is $\Bern(\Pfa)$ under $P_a$ and
+$\Bern(\Pd)$ under $P_c$, and all other channels agree. So every $P_a$, $a\in S$, is
+the same law $P'$, and
+$\chisq(P'\|P_c)=\chisq(\Bern(\Pfa)\|\Bern(\Pd))=\Delta^2/(\Pd(1-\Pd))$. This
+gives~\eqref{eq:floormiss}, and~\eqref{eq:varmiss} gives CaM's variance.
+
+\emph{Factor two.} By~\eqref{eq:varmiss},
+$\Var_{\mathrm{miss}}(\eh)=\mathrm{floor}_{\mathrm{miss}}+\frac{A-1}A
+\mathrm{floor}_{\mathrm{hit}}\le2\max\{\mathrm{floor}_{\mathrm{hit}},
+\mathrm{floor}_{\mathrm{miss}}\}$, and
+$\Var_{\mathrm{hit}}(\eh)=\mathrm{floor}_{\mathrm{hit}}$. Since every unbiased $h$
+has $\Var_c(h)\ge\mathrm{floor}_c$ for every $c$,
+$\max_c\mathrm{floor}_c\le\min_h\max_c\Var_c(h)$. The argument needs only
+$\Pd,\Pfa\in(0,1)$, $\Delta\ne0$ and $A\ge1$; $\Pd<\Pfa$ and $\Pd+\Pfa>1$ are
+allowed.
+
+(iii) The channels of $S$ are zero under both classes. Given a hit, the pattern on
+$S^c$ is i.i.d.\ $\Bern(\Pfa)$. Given a miss, it is a uniform mixture over the
+position $a\in S^c$ of the hop, with probability
+$\Pfa^N(1-\Pfa)^{A-N}\frac1A\bigl[N\frac{\Pd}{\Pfa}+(A-N)\frac{1-\Pd}{1-\Pfa}\bigr]$.
+Both depend on the pattern only through $N$, so by factorisation $N$ is sufficient
+for $p$ in the mixture $pP_{\mathrm{in}}+(1-p)P_{\mathrm{out}}$. Differentiating
+the log-likelihood in $p$ gives~\eqref{eq:fisher}. The family is smooth in
+$p\in(0,1)$ with full support, so the local asymptotic minimax
+theorem~\cite{hajek1972lam,lecam1986asymptotic} applies to $T$ i.i.d.\ slots.
+\hfill$\blacksquare$
+
+\section{Proofs for the Tone-Spend Converse}\label{app:tones}
+
+\emph{Proof of Lemma~\ref{lem:list}.} Let $K$ be the set of size $k$ and
+$B=\ind{X\in K}$, so $\Pr(B=0)=\varepsilon$. By the chain rule,
+$H(X)=H(X,B)=H(B)+H(X\mid B)=\hb(\varepsilon)+(1-\varepsilon)H(X\mid B=1)
++\varepsilon H(X\mid B=0)$. A law on $k$ symbols has entropy at most $\log k$ and
+a law on $M-k$ symbols at most $\log(M-k)$. \hfill$\blacksquare$
+
+\emph{Proof of Theorem~\ref{thm:tones}.} Let
+$\varepsilon_t=\Pr(c_t\notin S_t\mid\F_t)$. Since $S_t$ is $\F_t$-measurable,
+Lemma~\ref{lem:list} applies to the conditional law of $c_t$ given $\F_t$ with
+$k=|S_t|\ge1$:
+\begin{equation}
+  h_t\le\hb(\varepsilon_t)+(1-\varepsilon_t)\log|S_t|+\varepsilon_t\log M
+  \quad\text{a.s.}
+\end{equation}
+(When $|S_t|=M$, $\varepsilon_t=0$ and the last term vanishes.) Because
+$|S_t|\ge1$, $\log|S_t|\ge0$ and $(1-\varepsilon_t)\log|S_t|\le\log|S_t|$, so
+$\log|S_t|\ge h_t-\hb(\varepsilon_t)-\varepsilon_t\log M$. Take expectations and
+average over $t$. Since $\E\varepsilon_t=\Pr(c_t\notin S_t)$ and $\hb$ is concave,
+Jensen's inequality over the uniform mixture of $t$ and the expectation gives
+$\frac1T\sum_t\E\,\hb(\varepsilon_t)\le\hb(\bar\varepsilon)$, hence
+$\frac1T\sum_t\E\log|S_t|\ge\bar h-\hb(\bar\varepsilon)-\bar\varepsilon\log M$.
+Finally, by Jensen's inequality for the exponential,
+$\frac1T\sum_t\E|S_t|\ge\exp(\frac1T\sum_t\E\log|S_t|)$. \hfill$\blacksquare$
+
+The step $(1-\varepsilon_t)\log|S_t|\le\log|S_t|$ is where $|S_t|\ge1$ is used.
+If $|S_t|=0$ were allowed, $\log|S_t|=-\infty$ on that event and the averaging
+step would fail; Section~\ref{sec:lower} notes that the bound itself then fails
+for large miss rates.
+
+\emph{Proof of Corollary~\ref{cor:tones}.} Let $S'_t=\mathcal D_t$ if
+$\mathcal D_t\ne\emptyset$ and $S'_t=\{1\}$ otherwise. Then $S'_t$ is
+$\F_t$-measurable and non-empty, and $c_t\notin S'_t$ implies that the hop is not
+denied, so $\bar\varepsilon'=\frac1T\sum_t\Pr(c_t\notin S'_t)\le\varepsilon$. The
+function $q(x)=\hb(x)+x\log M$ has $q'(x)=\log\frac{1-x}x+\log M\ge0$ for $x\le
+M/(M+1)$, so $q(\bar\varepsilon')\le q(\varepsilon)$. Theorem~\ref{thm:tones}
+applied to $S'_t$ and $|S'_t|=\max\{|\mathcal D_t|,1\}\le\max\{n_t,1\}$ give the
+claim. \hfill$\blacksquare$
+
+\emph{Achievability.} Let the hop be uniform on a support of size $L$ known to the
+jammer, so $h_t=\log L$. Draw $S_t$ as a uniformly random subset of the support
+whose size is $\lfloor(1-\varepsilon)L\rfloor$ or $\lceil(1-\varepsilon)L\rceil$,
+randomised so that $\E|S_t|=(1-\varepsilon)L$. Then $\Pr(c_t\notin
+S_t)=1-\E|S_t|/L=\varepsilon$, and the ratio to the floor~\eqref{eq:tones} is
+$(1-\varepsilon)L/\exp(\log L-\hb(\varepsilon)-\varepsilon\log M)
+=(1-\varepsilon)e^{\hb(\varepsilon)}M^\varepsilon$.
+
+\section{Proof of Proposition~\ref{prop:robust}}\label{app:robust}
+
+(i) For fixed power, each $f_j(\theta)$ and $d_j(\theta)$ is affine in $\theta$ or
+constant, so $\Delta_c(\theta)$ and $\mu_c(\theta)$ in~\eqref{eq:mutheta} are
+affine. For each $c$, $\varphi_t(c)-\mu_c(\theta)$ is affine on the box and attains
+its maximum at a corner, so $\varphi_t(c)-\mu_c(\theta)\le\beta_t$ for every
+$\theta\in\Theta$. Hence $\E_\theta[u_t\mid c]=\mu_c(\theta)+\beta_t\ge\varphi_t(c)$.
+
+(ii) Under Assumption~A1 at $\theta$,
+$\Var_\theta(u_t\mid c)=\sum_{j\ne c}w_j^2f_j(\theta)(1-f_j(\theta))
++w_c^2d_c(\theta)(1-d_c(\theta))$. An affine function on a box takes values in the
+hull of its corner values, so $f_j(\theta)\in I^f_j$ and $d_c(\theta)\in I^d_c$,
+and each term is at most its interval maximum.
+
+(iii) The proof of Theorem~\ref{thm:coverage}(i) uses only $u_t\le u_{\max}$ and the
+branch $\alpha_t\le0$. In that branch $S_t=[M]$, so $\varphi_t\equiv0$, $\kappa=0$,
+$w=0$, $\mu_c\equiv0$ and $\beta_t=0$, hence $u_t=0$. For part~(ii), let
+$\mu_t=\E_{\theta_t}[u_t\mid\G_t]=\mu_{c_t}(\theta_t)+\beta_t$, which is
+$\G_t$-measurable because $c_t$ and $\theta_t$ are. By~(i), $e_t\le\mu_t$. Let
+$Y_t=\mu_t-u_t$. Then $\E[Y_t\mid\G_t]=0$, $\E[Y_t^2\mid\G_t]\le v^{\mathrm{rob}}_t$
+by~(ii), and
+$Y_t\le\max_{\theta\in\Theta,c}\mu_c(\theta)+\beta_t-(\ell_t+\beta_t)=b_t$, where
+the maximum over $\Theta$ is attained at a corner. The supermartingale argument of
+Appendix~\ref{app:coverage} applied to $Y_t$ gives, with probability at least
+$1-\delta$ for all $t$, $\sum_{s\le t}Y_s\le\min_k(\log\frac1{w_k\delta}+\sum_s
+v^{\mathrm{rob}}_s\psi(\lambda_k,b_s))/\lambda_k$. Since
+$\sum_se_s\le\sum_s\mu_s=\sum_su_s+\sum_sY_s$, the claim follows. If $b_t=0$, then
+$Y_t\le0$ with mean zero, so $Y_t=0$ and Lemma~\ref{lem:bennett} holds trivially.
+None of $\beta_t$, $v^{\mathrm{rob}}_t$, $b_t$ and $\ell_t$ depends on $\theta_t$,
+so the bounds hold uniformly over sequences in $\Theta$.
+
+\emph{Corner design.} With $w_j=1/\Delta^-$ and $\tilde f_j=\Pfa^-$ on $S_t^c$, and
+$d_j=f_j=0$ on the blanked set, \eqref{eq:mutheta} gives~\eqref{eq:corner}. Since
+$\Pfa(\theta)\ge\Pfa^-$ and $\Delta(\theta)\ge\Pd^--\Pfa^+=\Delta^->0$, both terms
+are non-negative and the first is at least $\ind{c\notin S_t}$, so $\beta_t=0$.
+\hfill$\blacksquare$

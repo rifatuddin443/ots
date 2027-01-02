@@ -1,0 +1,41 @@
+\section{Limitations}\label{sec:limits}
+
+\emph{Receiver memory breaks Assumption~A1.} CaM needs fresh sensor noise on every
+slot. A receiver that recovers slowly from its own transmission carries part of the
+last slot's leak into the next one, which makes the detections depend on the past
+beyond what the sensor map predicts. In a stress test in which the true receiver
+keeps a fraction $\rho$ of the previous leak and the jammer believes it is
+memoryless (exp68, panel~C, self-interference at $10$~dB isolation, target
+coverage $0.9$), full-stream coverage against the CSPRNG hopper is $0.89$ at
+$\rho=0$, $0.84$ at $\rho=0.3$, $0.74$ at $\rho=0.6$ and $0.42$ at $\rho=0.9$. The
+guarantee should not be relied on for $\rho\ge0.6$ unless the memory is modelled.
+% NUMBERS: 3 seeds; update from the 30-seed rerun.
+
+\emph{Worst-case variance.} The certificate~\eqref{eq:cs} charges every slot the
+worst-case variance $v_t$, which is the miss-slot variance when $\Pd+\Pfa<1$, even
+when the jam succeeds. The realised-variance form~(ii') removes most of this
+slack, at the cost of a knapsack per update.
+
+\emph{Look-through slots.} Without blanking, the minimum-variance linear unbiased
+estimator is not optimal. At $M=16$, $|S_t|=4$ and $(\Pd,\Pfa)=(0.8,0.02)$ its
+worst-case variance is $0.19$. The exact minimax unbiased variance over all
+estimators is $0.130$ and the HCR floor is $0.062$, so a non-linear estimator would
+gain about $30\%$ on such slots, and the HCR floor is not attained there.
+
+\emph{Non-reactive replay.} The recorded emitters of Section~\ref{sec:real} are
+replayed and do not react to the jammer. The reactive case is simulated
+(Section~\ref{sec:sim}). The guarantee itself does not need a non-reactive emitter.
+
+\emph{Non-empty sets.} Theorem~\ref{thm:tones} needs $|S_t|\ge1$. With empty sets
+allowed the bound can fail for miss rates above one half. The tone
+corollary therefore counts $\max\{n_t,1\}$.
+
+\emph{Known sensor family.} Proposition~\ref{prop:robust} removes the need for a
+known operating point, but not for a known family: the sensor map must be affine in
+$(\Pd,\Pfa)$ for fixed power, and the box must be valid. A box built from a
+confidence interval holds only with the interval's confidence, and that
+probability should be added to $\delta$.
+
+\emph{Separation.} All bounds scale as $1/\Delta^2$. A jammer whose sensor barely
+separates detections from false alarms cannot certify its own success, and
+Theorem~\ref{thm:floor} shows that this is not a weakness of CaM.

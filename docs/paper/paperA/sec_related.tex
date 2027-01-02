@@ -1,0 +1,103 @@
+\section{Related Work}\label{sec:related}
+
+\emph{Online conformal prediction.} ACI~\cite{gibbs2021aci} updates the
+miscoverage level by a gradient step on the pinball loss and controls the long-run
+miss rate under arbitrary shift. DtACI~\cite{gibbs2024dtaci},
+AgACI~\cite{zaffran2022agaci}, strongly adaptive online
+learning~\cite{bhatnagar2023saocp}, conformal PID control~\cite{angelopoulos2023pid}
+and decaying step sizes~\cite{angelopoulos2024decaying} refine the update. Rolling
+risk control~\cite{feldman2023rolling}, conformal risk
+control~\cite{angelopoulos2024crc} and conformal decision
+theory~\cite{lekeufack2024cdt} extend it from coverage to general losses. All of
+these methods consume the miss bit, or the loss, on every slot. The CaM measurement
+can drive any of them in place of the observed bit; we use plain ACI because its
+telescoping argument transfers directly.
+
+\emph{Online conformal prediction with corrupted or absent feedback.} This is the
+closest line of work, and we state the differences one by one. Xi
+et~al.~\cite{xi2025nrocp} study ACI under uniform label noise with a known rate.
+They debias the pinball gradient and prove $O(T^{-1/2})$ coverage error. In their
+setting every label is observed through a fixed noise channel. Here the label is
+absent on every covered slot, the channel depends on the committed set and the
+power, and some functions of the label are not identifiable at all
+(Proposition~\ref{prop:ident}(i)). Wang, Zecchin and
+Simeone~\cite{wang2026corrupted} let the miss bit itself reach the learner through
+a flip channel and compensate with a known or estimated flip rate after a training
+phase. Their flips are independent of coverage. Here the ``corruption'' is the
+jammer's own blanking, so the observation law depends on whether the hop was
+covered; CaM inverts the known sensor map slot by slot, without a training phase
+and against an adaptive emitter. Qiao et~al.~\cite{qiao2026counterfactualocp}
+(PW-OCP and DR-OCP) put an IPW or DR estimate of the miscoverage into the ACI
+recursion. They assume no unmeasured confounding and a propensity bounded below by
+$\pi_{\min}>0$, and they prove high-probability coverage and a minimax lower bound
+in $T\pi_{\min}$. Under self-blanking the propensity is $\Pd\,\ind{c_t\notin S_t}$,
+which is zero on every covered slot, so positivity fails wherever the jam succeeds
+and no reweighting applies. The same holds for anytime-valid off-policy
+inference~\cite{waudbysmith2024offpolicy}. Skalse et~al.~\cite{skalse2026ocpq}
+(OCPQ) consider rounds that are either deployed, with no observation, or queried,
+with the label revealed. They prove expected full-stream coverage $\beta -
+O(T^{-1/3})$ against an oblivious adversary. Their query rounds correspond to our
+look-through slots. CaM also extracts an unbiased miss measurement from every
+deployed slot through the sensor, which gives $O(T^{-1/2})$ high-probability,
+anytime-valid coverage against an adaptive emitter. In mirror online conformal
+prediction with intermittent feedback~\cite{wang2025mirror} and in conformalised
+interactive imitation learning~\cite{zhao2025ciil}, feedback arrives with an
+exogenous probability; here its absence is caused by coverage itself. In
+semi-bandit online conformal
+prediction~\cite{ge2025semibandit,yang2026advsemibandit} the label is revealed only
+when it lies in the set, so the miss indicator is always observed. In our setting
+the miss indicator is not observed: a silent slot is consistent with a hit and with
+a missed detection. Bandit feedback for set-valued
+classification~\cite{wang2024bandit} reveals $\ind{y=\hat y}$, a different model
+again. Yang et~al.~\cite{yang2026advsemibandit} is also the closest precedent for
+coverage against an adaptive adversary under partial feedback.
+
+\emph{Noisy labels, censoring and missing outcomes.} Natarajan
+et~al.~\cite{natarajan2013noisy} correct a loss without bias through a known
+class-conditional flip channel. Under binary blanking, CaM is the analogue of this
+correction for the miss bit, with a channel that varies from slot to slot and can
+degenerate ($\Delta_{t,j}=0$). Batch conformal prediction with noisy labels is
+studied in~\cite{einbinder2024label,sesia2025noisy}, and with noisy or missing labels
+and robust reweighting over an uncertainty set in~\cite{feldman2025corrupted}.
+Conformalised survival analysis~\cite{candes2023survival,gui2024survival,sesia2025drsurvival}
+assumes that censoring is independent of the outcome given the covariates; here
+censoring is caused by the outcome. Sesia and Svetnik~\cite{sesia2026clipped}
+handle outcomes clipped at known thresholds, which is outcome-dependent censoring,
+by partial identification in the batch setting. We treat outcome-dependent
+censoring online, against an adaptive emitter, and restore point identification of
+the miss bit through a known sensor. Conformal risk control with coarsened
+data~\cite{paul2025coarsened} and the reweighting methods for covariate shift and
+counterfactuals~\cite{tibshirani2019covshift,lei2021counterfactual} require
+coarsening or missingness at random~\cite{little2019missing}. Self-masking MNAR is
+in general not identifiable from the missingness graph~\cite{mohan2021graphical};
+in our setting identification comes from a known measurement channel. The
+classical one-sided feedback model is apple
+tasting~\cite{helmbold2000apple}, where the label is seen only after a positive
+prediction; here even the miss event is seen only through a noisy sensor.
+Label-efficient prediction~\cite{cesabianchi2005label} is the basis of query-based
+calibration and corresponds to look-through.
+
+\emph{Confidence sequences and estimation bounds.} Our anytime bound is an instance
+of the mixture-supermartingale boundaries of Howard
+et~al.~\cite{howard2021timeuniform}, built from Bennett's moment
+bound~\cite{bennett1962} and Ville's inequality~\cite{ville1939etude}. Betting
+confidence sequences~\cite{waudbysmith2024betting} could tighten it. The variance
+floor uses the HCR bound~\cite{hammersley1950,chapman1951}, and the coverage-rate
+floor uses the local asymptotic minimax theorem~\cite{hajek1972lam,lecam1986asymptotic}.
+The tone-spend converse rests on an entropy bound of list-size type, in the family
+of Ar{\i}kan's guessing inequality~\cite{arikan1996guessing}; see
+also~\cite{cover2006elements}.
+
+\emph{Jamming and look-through.} Jamming and anti-jamming in wireless networks are
+surveyed in~\cite{pelechrinis2011dos,xu2005jamming}, and electronic-warfare
+practice in~\cite{poisel2011jamming,adamy2001ew101}; look-through is the standard
+way for a jammer to check its own effect~\cite[Sec.~9.4.3]{adamy2001ew101}.
+Amuru et~al.~\cite{amuru2016jamming} learn a jamming policy from reward feedback
+with bandit methods; they give no coverage guarantee and do not model
+self-blinding. Zhang et~al.~\cite{zhang2026tsj} optimise the transmit/receive time
+split of a time-sharing jammer by reinforcement learning. We show when look-through
+is needed at all (Proposition~\ref{prop:ident}) and certify coverage without it.
+Full-duplex jammer-receivers~\cite{marin2023jamceiver} are the hardware route to
+partial desensitisation, which our self-interference model captures. We found no
+jamming or spectrum paper that uses conformal prediction or online coverage control
+for the jammer's own feedback.
